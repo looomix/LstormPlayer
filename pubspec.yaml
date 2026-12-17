@@ -19,7 +19,7 @@ dependencies:
   shared_preferences: ^2.3.2
   path_provider: ^2.1.4
   # 桌面端窗口管理：无边框标题栏、置顶、迷你模式、全屏
-  window_manager: ^0.5.0
+  window_manager: ^0.7.2
   # 桌面端拖拽文件打开
   desktop_drop: ^0.5.0
   # 移动端手势调节屏幕亮度（仅 Android / iOS）
