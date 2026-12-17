@@ -26,3 +26,11 @@ android/key.properties
 Thumbs.db
 # 构建产物与本地安装包
 dist/
+
+# Flutter 自动生成的插件注册文件与测试覆盖率
+coverage/
+**/generated_plugin_registrant.cc
+**/generated_plugin_registrant.h
+**/generated_plugins.cmake
+**/GeneratedPluginRegistrant.swift
+**/generated_plugin_registrant.dart

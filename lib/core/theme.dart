@@ -127,7 +127,7 @@ class StormPalette extends ThemeExtension<StormPalette> {
       (c.b * 255).round();
 
   static Color _colorFrom(Object? v, Color fallback) =>
-      v is num ? Color(v.toInt()) : fallback;
+      v is num ? Color(v.toInt().clamp(0, 0xFFFFFFFF)) : fallback;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -152,14 +152,19 @@ class StormPalette extends ThemeExtension<StormPalette> {
       final map = jsonDecode(raw);
       if (map is! Map) return null;
       final m = Map<String, dynamic>.from(map);
-      final isDark = m['isDark'] as bool? ?? true;
+      final isDark = m['isDark'] is bool ? m['isDark'] as bool : true;
       final fallback = isDark ? classicBlue : anniversary;
-      final label = (m['label'] as String?)?.trim();
-      if (label == null || label.isEmpty) return null;
+      final rawLabel = m['label'];
+      final label = rawLabel is String ? rawLabel.trim() : '';
+      if (label.isEmpty || label.length > 40) return null;
+      final rawDesc = m['description'];
+      final description = rawDesc is String && rawDesc.trim().isNotEmpty
+          ? rawDesc.trim()
+          : '用户导入的主题';
       return StormPalette(
         id: '$customPrefix$label',
         label: label,
-        description: m['description'] as String? ?? '用户导入的主题',
+        description: description,
         brightness: isDark ? Brightness.dark : Brightness.light,
         background: _colorFrom(m['background'], fallback.background),
         surface: _colorFrom(m['surface'], fallback.surface),

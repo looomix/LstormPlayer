@@ -16,11 +16,13 @@ class PlaybackService {
 
   static bool _sessionConfigured = false;
   static bool _interrupted = false;
-  static bool _wasPlayingBeforeInterruption = false;
-  static Future<void> Function(bool play)? _onInterruption;
+  static Future<void> Function(bool resume)? _onInterruption;
   static bool _screenOn = false;
 
-  /// 配置音频会话并监听焦点变化。[onInterruption] 参数为 true 表示应暂停，false 表示可恢复。
+  /// 配置音频会话并监听焦点变化。
+  ///
+  /// [onInterruption] 参数语义：`false` = 音频焦点被抢占（应暂停），
+  /// `true` = 焦点归还（若被抢占前正在播放则可恢复，由控制器判断）。
   static Future<void> init({
     required Future<void> Function(bool resume) onInterruption,
   }) async {
@@ -36,23 +38,19 @@ class PlaybackService {
         if (cb == null) return;
         if (event.begin) {
           _interrupted = true;
-          if (event.type == AudioInterruptionType.duck) {
-            _wasPlayingBeforeInterruption = false;
-            return;
-          }
-          _wasPlayingBeforeInterruption = true;
+          if (event.type == AudioInterruptionType.duck) return;
           cb(false);
         } else {
           if (!_interrupted) return;
           _interrupted = false;
+          // duck 结束只是恢复原音量，不需要也不应该触发播放。
           if (event.type == AudioInterruptionType.duck) return;
-          if (_wasPlayingBeforeInterruption) {
-            _wasPlayingBeforeInterruption = false;
-            cb(true);
-          }
+          cb(true);
         }
       });
       session.becomingNoisyEventStream.listen((_) {
+        // 拔出耳机 / 蓝牙断开：立即暂停，且不设置焦点归还恢复标记。
+        _interrupted = false;
         _onInterruption?.call(false);
       });
       _sessionConfigured = true;
@@ -64,12 +62,12 @@ class PlaybackService {
   /// 按需开启/关闭屏幕常亮。
   static Future<void> setScreenOn(bool on) async {
     if (on == _screenOn) return;
-    _screenOn = on;
     if (kIsWeb) return;
     try {
       await WakelockPlus.toggle(enable: on);
+      _screenOn = on;
     } catch (_) {
-      // 不支持时忽略。
+      // 不支持时忽略，保持原状态以便下次重试。
     }
   }
 

@@ -100,6 +100,9 @@ class PlayerController extends ChangeNotifier {
   Duration? _abStart;
   Duration? _abEnd;
 
+  // 音频焦点：记录被抢占前是否正在播放，用于焦点归还后决定是否恢复
+  bool _resumeAfterInterruption = false;
+
   // 解码回退 / 错误跳过
   String _hwDecodeMode = 'auto-safe';
   bool _softwareFallback = false;
@@ -217,16 +220,25 @@ class PlayerController extends ChangeNotifier {
     // 同步播放器实时状态到设置（音量 / 倍速 / 循环模式）。
     // 静音（音量 0）不写回设置，避免下次启动时仍处于静音状态。
     final liveVolume = _player.state.volume;
-    final synced = _settings.copyWith(
-      volume: liveVolume > 0
-          ? liveVolume.clamp(0, 100).toDouble()
-          : _settings.volume,
-      rate: _player.state.rate,
-      playlistMode: _playlistModeToString(_player.state.playlistMode),
-      shuffle: _player.state.shuffle,
-    );
-    _settings = synced;
-    _storage.writeSettings(synced);
+    final volume = liveVolume > 0
+        ? liveVolume.clamp(0, 100).toDouble()
+        : _settings.volume;
+    final rate = _player.state.rate;
+    final mode = _playlistModeToString(_player.state.playlistMode);
+    final shuffle = _player.state.shuffle;
+    // 仅在实时状态与已保存设置确实不同时才落盘，避免每 5 秒无意义写磁盘。
+    if (volume != _settings.volume ||
+        rate != _settings.rate ||
+        mode != _settings.playlistMode ||
+        shuffle != _settings.shuffle) {
+      _settings = _settings.copyWith(
+        volume: volume,
+        rate: rate,
+        playlistMode: mode,
+        shuffle: shuffle,
+      );
+      _storage.writeSettings(_settings);
+    }
   }
 
   void _accumulateWatchTime(Duration delta) {
@@ -277,12 +289,18 @@ class PlayerController extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   /// 由 [PlaybackService] 在音频焦点被抢占/归还时调用。
+  ///
+  /// 只有「被抢占前确实在播放」时才在焦点归还后恢复播放，避免把用户手动暂停的
+  /// 播放器在来电结束后意外唤醒。
   Future<void> handleAudioInterruption(bool resume) async {
     if (_disposed) return;
     if (resume) {
-      if (_player.state.playing) return;
+      final shouldResume = _resumeAfterInterruption;
+      _resumeAfterInterruption = false;
+      if (!shouldResume || _player.state.playing) return;
       await _player.play().catchError((_) {});
     } else {
+      _resumeAfterInterruption = _player.state.playing;
       if (!_player.state.playing) return;
       await _player.pause().catchError((_) {});
     }
@@ -718,12 +736,16 @@ class PlayerController extends ChangeNotifier {
   Future<void> openPaths(List<String> paths, {int index = 0}) async {
     final valid = dedupePaths(paths);
     if (valid.isEmpty) return;
+    // 去重可能删掉 index 之前的重复项：按原目标路径重新定位起始项。
+    final target = (index >= 0 && index < paths.length) ? paths[index].trim() : '';
+    final resolved = target.isEmpty ? -1 : valid.indexOf(target);
+    final start = resolved >= 0
+        ? resolved
+        : (index < 0 ? 0 : (index >= valid.length ? valid.length - 1 : index));
     _error = null;
     _failedPaths.clear();
     _lastMediaPath = '';
     final list = valid.map(Media.new).toList();
-    final start =
-        index < 0 ? 0 : (index >= list.length ? list.length - 1 : index);
     await _player.open(Playlist(list, index: start), play: true);
     _persistPlaylist();
     notifyListeners();
@@ -868,7 +890,7 @@ class PlayerController extends ChangeNotifier {
     final entries = parseM3u(content, baseDir: baseDir);
     final paths = entries.map((e) => e.path).toList();
     if (paths.isEmpty) {
-      _notice('未在播放列表中解析到媒体条目');
+      _notice('未在 M3U 内容中解析到媒体条目');
       return 0;
     }
     if (!hasMedia) {
@@ -1452,8 +1474,10 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> _applySharpen(double amount) async {
     // mpv 新版已移除 `sharpen` 属性，改用 ffmpeg unsharp 视频滤镜。
+    // 关闭时必须把 `vf` 设为空串以清空滤镜链（`lavfi=[]` 是非法滤镜图，会被 mpv 拒绝，
+    // 导致旧滤镜残留无法撤销）。
     if (amount <= 0.001) {
-      await _setMpv('vf', 'lavfi=[]');
+      await _setMpv('vf', '');
     } else {
       final luma = (amount * 1.5).clamp(0.1, 2.0).toStringAsFixed(2);
       await _setMpv('vf', 'lavfi=[unsharp=5:5:$luma]');
@@ -1464,13 +1488,12 @@ class PlayerController extends ChangeNotifier {
     if (mode == 'off') {
       await _setMpv('tone-mapping', 'auto');
       await _setMpv('target-colorspace-hint', 'no');
+      await _setMpv('hdr-compute-peak', 'no');
       return;
     }
     await _setMpv('target-colorspace-hint', 'yes');
     await _setMpv('tone-mapping', mode == 'auto' ? 'auto' : mode);
-    if (mode != 'clip') {
-      await _setMpv('hdr-compute-peak', 'yes');
-    }
+    await _setMpv('hdr-compute-peak', mode == 'clip' ? 'no' : 'yes');
   }
 
   Future<void> _applyShaderPreset(String id) async {

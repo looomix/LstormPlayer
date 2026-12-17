@@ -182,9 +182,10 @@ void main() {
     });
 
     test('buildAudioFilter 组合 EQ 与 loudnorm', () {
+      // 无滤镜时必须返回空串：mpv 用空串清空 af 滤镜链，`lavfi=[]` 是非法滤镜图。
       expect(
         buildAudioFilter(eqPresetId: 'off', loudNorm: false),
-        'lavfi=[]',
+        '',
       );
       final onlyLoud = buildAudioFilter(eqPresetId: 'off', loudNorm: true);
       expect(onlyLoud, contains('loudnorm=I=-16'));

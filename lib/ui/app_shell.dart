@@ -448,7 +448,7 @@ class _SideNav extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: Text(
-              'v2.0.0',
+              'v2.0.1',
               style: TextStyle(color: p.textSecondary, fontSize: 11),
             ),
           ),

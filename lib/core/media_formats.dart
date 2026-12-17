@@ -40,8 +40,26 @@ bool isMediaFile(String path) {
 bool isSubtitleFile(String path) => kSubtitleExtensions.contains(extensionOf(path));
 
 /// 取路径最后一段作为显示名，兼容 `/` 与 `\`。
+///
+/// Android `content://` URI 会先做百分号解码并取 `document/` 之后的文件名
+/// （例如 `content://.../document/primary%3AMovies%2Ffoo.mkv` → `foo.mkv`）。
 String displayNameOf(String path) {
-  final normalized = path.replaceAll('\\', '/');
+  var normalized = path;
+  if (normalized.startsWith('content://')) {
+    var decoded = normalized;
+    try {
+      decoded = Uri.decodeFull(normalized);
+    } catch (_) {}
+    // 去掉查询参数后取最后一段；部分 provider 的路径里仍带 `/`。
+    final q = decoded.indexOf('?');
+    if (q >= 0) decoded = decoded.substring(0, q);
+    final tail = decoded.substring(decoded.lastIndexOf('/') + 1);
+    final lastColon = tail.lastIndexOf(':');
+    final cleaned = lastColon >= 0 ? tail.substring(lastColon + 1) : tail;
+    final slash = cleaned.lastIndexOf('/');
+    return slash >= 0 ? cleaned.substring(slash + 1) : cleaned;
+  }
+  normalized = path.replaceAll('\\', '/');
   final idx = normalized.lastIndexOf('/');
   return idx < 0 ? normalized : normalized.substring(idx + 1);
 }

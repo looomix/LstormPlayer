@@ -43,7 +43,7 @@ class Bookmark {
 
   factory Bookmark.fromJson(Map<String, dynamic> json) => Bookmark(
         positionMs: (json['p'] as num?)?.toInt() ?? 0,
-        note: json['n'] as String? ?? '',
+        note: json['n'] is String ? json['n'] as String : '',
         createdAt: (json['t'] as num?)?.toInt() ?? 0,
       );
 
@@ -94,8 +94,8 @@ class TrackMemory {
   final String? subtitleId;
 
   factory TrackMemory.fromJson(Map<String, dynamic> json) => TrackMemory(
-        audioId: json['a'] as String?,
-        subtitleId: json['s'] as String?,
+        audioId: json['a'] is String ? json['a'] as String : null,
+        subtitleId: json['s'] is String ? json['s'] as String : null,
       );
 
   Map<String, dynamic> toJson() => {
@@ -125,7 +125,7 @@ class WindowBounds {
         y: (json['y'] as num?)?.toDouble() ?? 0,
         width: (json['w'] as num?)?.toDouble() ?? 1240,
         height: (json['h'] as num?)?.toDouble() ?? 780,
-        maximized: json['m'] as bool? ?? false,
+        maximized: json['m'] is bool ? json['m'] as bool : false,
       );
 
   Map<String, dynamic> toJson() => {
@@ -574,6 +574,19 @@ class AppSettings {
   static double _d(Object? v, double fallback) =>
       v is num ? v.toDouble() : fallback;
 
+  static bool _b(Object? v, bool fallback) => v is bool ? v : fallback;
+
+  static String _s(Object? v, String fallback) =>
+      v is String ? v : fallback;
+
+  /// 首选语言代码：缺失或非法时回退 `zh`，限制长度并小写。
+  static String _lang(Object? v) {
+    if (v is! String) return 'zh';
+    final t = v.trim().toLowerCase();
+    if (t.isEmpty) return 'zh';
+    return t.length > 16 ? t.substring(0, 16) : t;
+  }
+
   static String _enum(Object? v, Set<String> allowed, String fallback) =>
       v is String && allowed.contains(v) ? v : fallback;
 
@@ -591,12 +604,12 @@ class AppSettings {
   }
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
-        resumePlayback: json['resumePlayback'] as bool? ?? true,
-        autoSubtitle: json['autoSubtitle'] as bool? ?? true,
+        resumePlayback: _b(json['resumePlayback'], true),
+        autoSubtitle: _b(json['autoSubtitle'], true),
         skinId: kSkinIds.contains(json['skinId'])
             ? json['skinId'] as String
             : kSkinClassicBlue,
-        customSkinJson: json['customSkinJson'] as String? ?? '',
+        customSkinJson: _s(json['customSkinJson'], ''),
         language: _enum(json['language'], kLanguages, 'zh'),
         subtitleFontSize:
             _d(json['subtitleFontSize'], 22).clamp(12, 48).toDouble(),
@@ -605,49 +618,49 @@ class AppSettings {
             _d(json['subtitleDelayMs'], 0).clamp(-30000, 30000).toDouble(),
         subtitleEncoding:
             _enum(json['subtitleEncoding'], kSubtitleEncodings, 'auto'),
-        subtitleBold: json['subtitleBold'] as bool? ?? true,
+        subtitleBold: _b(json['subtitleBold'], true),
         subtitleColor: _color(json['subtitleColor'], 'FFFFFF'),
         subtitleBorder:
             _d(json['subtitleBorder'], 3).clamp(0, 8).toDouble(),
         subtitleFontFamily: _fontFamily(json['subtitleFontFamily']),
-        keepAssStyle: json['keepAssStyle'] as bool? ?? false,
-        secondarySubtitle: json['secondarySubtitle'] as bool? ?? false,
+        keepAssStyle: _b(json['keepAssStyle'], false),
+        secondarySubtitle: _b(json['secondarySubtitle'], false),
         brightness: _d(json['brightness'], 0).clamp(-100, 100).toDouble(),
         contrast: _d(json['contrast'], 0).clamp(-100, 100).toDouble(),
         saturation: _d(json['saturation'], 0).clamp(-100, 100).toDouble(),
         gamma: _d(json['gamma'], 0).clamp(-100, 100).toDouble(),
         hue: _d(json['hue'], 0).clamp(-100, 100).toDouble(),
         sharpen: _d(json['sharpen'], 0).clamp(0, 1).toDouble(),
-        deinterlace: json['deinterlace'] as bool? ?? false,
+        deinterlace: _b(json['deinterlace'], false),
         toneMapping: _enum(json['toneMapping'], kToneMappingModes, 'off'),
         shaderPreset: kShaderPresets.any((s) => s.id == json['shaderPreset'])
             ? json['shaderPreset'] as String
             : 'off',
-        frameSync: json['frameSync'] as bool? ?? false,
+        frameSync: _b(json['frameSync'], false),
         aspectMode: kAspectModes.any((m) => m.id == json['aspectMode'])
             ? json['aspectMode'] as String
             : 'auto',
         volume: _d(json['volume'], 100).clamp(0, 100).toDouble(),
         rate: _d(json['rate'], 1.0).clamp(0.25, 4.0).toDouble(),
-        pitchCorrection: json['pitchCorrection'] as bool? ?? true,
+        pitchCorrection: _b(json['pitchCorrection'], true),
         playlistMode: const {'none', 'loop', 'single'}
                 .contains(json['playlistMode'])
             ? json['playlistMode'] as String
             : 'none',
-        shuffle: json['shuffle'] as bool? ?? false,
+        shuffle: _b(json['shuffle'], false),
         audioDelayMs:
             _d(json['audioDelayMs'], 0).clamp(-10000, 10000).toDouble(),
         eqPreset: kEqPresets.any((e) => e.id == json['eqPreset'])
             ? json['eqPreset'] as String
             : 'off',
-        loudNorm: json['loudNorm'] as bool? ?? false,
-        downmixStereo: json['downmixStereo'] as bool? ?? false,
+        loudNorm: _b(json['loudNorm'], false),
+        downmixStereo: _b(json['downmixStereo'], false),
         hardwareDecode:
             _enum(json['hardwareDecode'], kHardwareDecodeModes, 'auto-safe'),
-        autoSkipOnError: json['autoSkipOnError'] as bool? ?? true,
-        keepScreenOn: json['keepScreenOn'] as bool? ?? true,
-        preferredAudioLang: json['preferredAudioLang'] as String? ?? 'zh',
-        preferredSubtitleLang: json['preferredSubtitleLang'] as String? ?? 'zh',
+        autoSkipOnError: _b(json['autoSkipOnError'], true),
+        keepScreenOn: _b(json['keepScreenOn'], true),
+        preferredAudioLang: _lang(json['preferredAudioLang']),
+        preferredSubtitleLang: _lang(json['preferredSubtitleLang']),
       );
 
   Map<String, dynamic> toJson() => {

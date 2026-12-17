@@ -17,7 +17,7 @@ String buildEqualizerFilter(List<double> gains) {
   return parts.join(',');
 }
 
-/// 组合 mpv `af` 属性值（空滤镜用 `lavfi=[]` 清空）。
+/// 组合 mpv `af` 属性值；没有启用任何滤镜时返回空串，mpv 会据此清空滤镜链。
 String buildAudioFilter({
   required String eqPresetId,
   required bool loudNorm,
@@ -40,7 +40,7 @@ String buildAudioFilter({
   if (loudNorm) {
     filters.add('loudnorm=I=-16:TP=-1.5:LRA=11');
   }
-  if (filters.isEmpty) return 'lavfi=[]';
+  if (filters.isEmpty) return '';
   // 多个滤镜用 lavfi 图串联，保证被 mpv 作为单个滤镜层接受。
   return 'lavfi=[${filters.join(',')}]';
 }

@@ -86,9 +86,10 @@ MpvConfResult parseMpvConf(String text, {Set<String>? allowedKeys}) {
   for (var i = 0; i < lines.length; i++) {
     var line = lines[i].trim();
     if (line.isEmpty || line.startsWith('#')) continue;
-    // 去掉行内注释（保留被引号包裹的 # 不处理——mpv.conf 极少用到）。
-    final hash = line.indexOf('#');
-    if (hash >= 0) line = line.substring(0, hash).trim();
+    // 去掉行内注释：只有位于空白之后的 `#` 才算注释，避免把颜色值
+    // （如 `sub-color=#FF0000`）误当成注释截断。
+    final comment = RegExp(r'\s#').firstMatch(line);
+    if (comment != null) line = line.substring(0, comment.start).trim();
     if (line.isEmpty) continue;
 
     String key;

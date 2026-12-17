@@ -2,11 +2,11 @@
 
 一套 Dart 代码（Flutter + media_kit / libmpv）实现的**纯本地跨端播放器**，覆盖 Android 与 Windows / macOS / Linux 桌面端。向早年 "打开就能播、什么格式都能播" 的本地播放体验致敬；界面、图标、LOGO 均为原创，与原暴风影音软件无任何代码或素材复用，也无任何关联（见[免责声明](#免责声明)）。
 
-当前版本：**v2.0.0** · [MIT License](LICENSE) · [完整免责声明 DISCLAIMER.md](DISCLAIMER.md)
+当前版本：**v2.0.1** · [MIT License](LICENSE) · [完整免责声明 DISCLAIMER.md](DISCLAIMER.md)
 
 ## 下载
 
-所有安装包发布在 [GitHub Releases](https://github.com/looomix/Stormplayer/releases/latest)：
+所有安装包发布在 [GitHub Releases](https://github.com/looomix/StormPlayer/releases/latest)：
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
@@ -37,12 +37,12 @@
 
 | 平台 | 最低版本 | 构建方式 | 验证状态 |
 | --- | --- | --- | --- |
-| Android | 7.0（API 24） | 本地 / CI | ✅ 本地及 CI 构建成功；权限已核对无 `INTERNET` |
-| Windows | 10 x64 | CI（`windows-latest`） | ✅ CI 构建产出 portable zip |
+| Android | 7.0（API 24） | CI（`ubuntu-latest` + Android SDK） | ✅ CI 构建产出 4 个 APK；已核对合并清单无 `INTERNET` 权限；待真机实测 |
+| Windows | 10 x64 | CI（`windows-latest`） | ✅ CI 构建产出 portable zip；本地启动冒烟通过 |
 | macOS | 11+ | CI（`macos-latest`） | ✅ CI 构建产出 zip |
-| Linux | x64（GTK3） | CI（`ubuntu-latest`） | ✅ CI 构建产出 tar.gz |
+| Linux | x64（GTK3） | 本地 / CI | ✅ 本地 Release 构建通过并完成无头冒烟启动；CI 构建产出 tar.gz；纯无头环境无 GPU，界面绘制需实体桌面验证 |
 
-代码质量门禁：`flutter analyze` 0 issues；`flutter test` 65 个用例全部通过；行覆盖率 84.0%（`flutter test --coverage` + `bash tool/check_coverage.sh 75` 门禁）。本仓库未在真机 / 实体桌面环境逐一运行测试，如遇问题请提 Issue。
+代码质量门禁：`flutter analyze` 0 issues；`flutter test` 72 个用例全部通过；行覆盖率 84.3%（`flutter test --coverage` + `bash tool/check_coverage.sh 75` 门禁）。真机 / 实体桌面环境表现请以实际运行反馈为准，如遇问题请提 Issue。
 
 ## 从源码构建
 
@@ -80,14 +80,14 @@ lib/
 │   ├── subtitle_finder.dart / subtitle_encoding.dart / subtitle_style.dart / lrc.dart
 │   ├── m3u.dart / chapters.dart / eq.dart / mpv_conf.dart
 │   ├── theme.dart              # 三套皮肤 + 自定义主题
-│   ├── window_service.dart / playback_service.dart / pip_service.dart / intent_service.dart
+│   ├── window_service.dart / playback_service.dart / pip_service.dart / intent_service.dart / device_picker.dart
 │   └── legal.dart / format.dart
 └── ui/
     ├── app_shell.dart          # 外壳：标题栏 / 导航 / 拖拽 / 迷你模式
     ├── player_page.dart        # 播放页：渲染 + 控制层 + 手势 + 快捷键 + 歌词 / 统计
     ├── tabs/                   # 首页播放列表 / 媒体库 / 设置
     └── widgets/                # LOGO / 轨道面板 / 画面音频字幕面板
-test/                         # core / media_formats / features / mpv_conf / subtitle_style / widget（65 用例）
+test/                         # core / media_formats / features / mpv_conf / subtitle_style / robustness / widget（72 用例）
 tool/check_coverage.sh        # 行覆盖率门禁脚本
 .github/workflows/build.yml   # 质量门禁（analyze/test/覆盖率/许可证）+ 四端构建 + Release
 .github/dependabot.yml        # 依赖与 Actions 月度更新检查

@@ -8,9 +8,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 
 import '../core/chapters.dart';
+import '../core/device_picker.dart';
 import '../core/format.dart';
 import '../core/media_formats.dart';
 import '../core/pip_service.dart';
@@ -205,15 +207,9 @@ class _PlayerPageState extends State<PlayerPage> {
       _showHud(Icons.fast_forward_rounded, '快进 10 秒', sticky: true);
       _hideHudSoon();
     } else if (key == LogicalKeyboardKey.arrowUp) {
-      c.adjustVolume(5);
-      _showHud(Icons.volume_up_rounded, '音量 ${player.state.volume.round()}%',
-          sticky: true);
-      _hideHudSoon();
+      _adjustVolumeWithHud(5);
     } else if (key == LogicalKeyboardKey.arrowDown) {
-      c.adjustVolume(-5);
-      _showHud(Icons.volume_down_rounded, '音量 ${player.state.volume.round()}%',
-          sticky: true);
-      _hideHudSoon();
+      _adjustVolumeWithHud(-5);
     } else if (key == LogicalKeyboardKey.keyM) {
       c.toggleMute();
     } else if (key == LogicalKeyboardKey.keyF) {
@@ -258,6 +254,19 @@ class _PlayerPageState extends State<PlayerPage> {
     }
     _showControls();
     return KeyEventResult.handled;
+  }
+
+  /// 调整音量并等播放器状态更新后再显示 HUD，保证百分比是调整后的真实值。
+  Future<void> _adjustVolumeWithHud(double delta) async {
+    await c.adjustVolume(delta);
+    if (!mounted) return;
+    final volume = player.state.volume.round();
+    _showHud(
+      delta >= 0 ? Icons.volume_up_rounded : Icons.volume_down_rounded,
+      '音量 $volume%',
+      sticky: true,
+    );
+    _hideHudSoon();
   }
 
   // ---------------------------------------------------------------------------
@@ -444,7 +453,7 @@ class _PlayerPageState extends State<PlayerPage> {
       return;
     }
     try {
-      final dir = _picturesDirectory();
+      final dir = await _picturesDirectory();
       await dir.create(recursive: true);
       final sep = Platform.pathSeparator;
       final name = 'storm_${DateTime.now().millisecondsSinceEpoch}.png';
@@ -456,7 +465,16 @@ class _PlayerPageState extends State<PlayerPage> {
     }
   }
 
-  Directory _picturesDirectory() {
+  Future<Directory> _picturesDirectory() async {
+    // Android：系统 Pictures 目录需要 MediaStore 或存储权限，这里落到应用专属外部目录，
+    // 无需任何额外权限且卸载前一直可访问。
+    if (Platform.isAndroid) {
+      try {
+        final dir = await getExternalStorageDirectory();
+        if (dir != null) return Directory('${dir.path}/Pictures');
+      } catch (_) {}
+      return Directory.systemTemp;
+    }
     final env = Platform.environment;
     final home = env['USERPROFILE'] ?? env['HOME'];
     if (home != null && home.isNotEmpty) {
@@ -755,15 +773,21 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   Future<void> _addFiles() async {
-    final result = await FilePicker.platform.pickFiles(
-      allowMultiple: true,
-      type: FileType.any,
-    );
-    final paths = result?.files
-            .map((f) => f.path)
-            .whereType<String>()
-            .toList() ??
-        const <String>[];
+    final List<String> paths;
+    if (DevicePicker.isSupported) {
+      // Android 走 SAF，直接拿到 content:// URI，不复制大文件到缓存。
+      paths = await DevicePicker.pickFiles(multiple: true);
+    } else {
+      final result = await FilePicker.platform.pickFiles(
+        allowMultiple: true,
+        type: FileType.any,
+      );
+      paths = result?.files
+              .map((f) => f.path)
+              .whereType<String>()
+              .toList() ??
+          const <String>[];
+    }
     if (paths.isEmpty) return;
     await c.addPaths(paths);
     if (!mounted) return;

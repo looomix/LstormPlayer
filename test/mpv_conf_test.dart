@@ -45,6 +45,14 @@ volume=70
       expect(r.blockedLines, 2);
     });
 
+    test('颜色值 # 不被误判为行内注释', () {
+      final r = parseMpvConf('sub-color=#FFCC00\nsub-back-color=#000000  # 注释');
+      expect(r.accepted.length, 2);
+      expect(r.accepted[0].value, '#FFCC00');
+      expect(r.accepted[1].value, '#000000');
+      expect(r.blockedLines, 0);
+    });
+
     test('collapseMpvConf 同键取最后一次', () {
       final r = parseMpvConf('volume=80\nvolume=55');
       final map = collapseMpvConf(r.accepted);

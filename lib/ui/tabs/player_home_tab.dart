@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/device_picker.dart';
 import '../../core/format.dart';
 import '../../core/m3u.dart';
 import '../../core/media_formats.dart';
@@ -33,15 +34,21 @@ class PlayerHomeTab extends StatelessWidget {
   PlayerController get c => controller;
 
   Future<void> _pickFiles(BuildContext context) async {
-    final result = await FilePicker.platform.pickFiles(
-      allowMultiple: true,
-      type: FileType.any,
-    );
-    final paths = result?.files
-            .map((f) => f.path)
-            .whereType<String>()
-            .toList() ??
-        const <String>[];
+    final List<String> paths;
+    if (DevicePicker.isSupported) {
+      // Android 走 SAF：返回 content:// URI，避免 file_picker 把大视频复制到缓存目录。
+      paths = await DevicePicker.pickFiles(multiple: true);
+    } else {
+      final result = await FilePicker.platform.pickFiles(
+        allowMultiple: true,
+        type: FileType.any,
+      );
+      paths = result?.files
+              .map((f) => f.path)
+              .whereType<String>()
+              .toList() ??
+          const <String>[];
+    }
     if (paths.isEmpty) return;
     if (!c.hasMedia) {
       await c.openPaths(paths);

@@ -30,6 +30,16 @@ void main() {
       expect(displayNameOf(r'E:\下载\名称.mkv'), '名称.mkv');
       expect(displayNameOf('/tmp/a/b.mp4'), 'b.mp4');
       expect(displayNameOf('plain.mp4'), 'plain.mp4');
+      expect(
+        displayNameOf(
+          'content://com.android.externalstorage.documents/document/primary%3AMovies%2F%E7%94%B5%E5%BD%B1.mkv',
+        ),
+        '电影.mkv',
+      );
+      expect(
+        displayNameOf('content://media/external/video/media/12345'),
+        '12345',
+      );
     });
   });
 }
