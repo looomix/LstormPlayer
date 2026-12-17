@@ -2,7 +2,7 @@
 library;
 
 const String kAppName = 'StormPlayer';
-const String kAppVersion = '1.0.0';
+const String kAppVersion = '2.0.0';
 const String kAppTagline = '纯粹 · 本地 · 全格式';
 
 const String kDisclaimerZh = '''

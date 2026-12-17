@@ -1,0 +1,122 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+
+jobs:
+  quality:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  android:
+    name: Android APK
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # 可选正式签名：在仓库 Secrets 中配置 ANDROID_KEYSTORE_BASE64 / KEY_ALIAS / KEY_PASSWORD / STORE_PASSWORD
+      - name: Configure release signing (optional)
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/storm-release.jks
+          cat > android/key.properties <<EOF
+          storePassword=${{ secrets.STORE_PASSWORD }}
+          keyPassword=${{ secrets.KEY_PASSWORD }}
+          keyAlias=${{ secrets.KEY_ALIAS }}
+          storeFile=storm-release.jks
+          EOF
+      - run: flutter build apk --release --split-per-abi
+      - run: flutter build apk --release
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist-ci
+          cp build/app/outputs/flutter-apk/app-release.apk dist-ci/StormPlayer-android-universal.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist-ci/StormPlayer-android-arm64-v8a.apk || true
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk dist-ci/StormPlayer-android-armeabi-v7a.apk || true
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk dist-ci/StormPlayer-android-x86_64.apk || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StormPlayer-android
+          path: dist-ci/*
+
+  desktop:
+    name: Desktop (${{ matrix.os }})
+    needs: quality
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows
+            artifact: StormPlayer-windows
+          - os: macos-latest
+            target: macos
+            artifact: StormPlayer-macos
+          - os: ubuntu-latest
+            target: linux
+            artifact: StormPlayer-linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux dependencies
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev mpv ffmpeg
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build ${{ matrix.target }} --release
+      - name: Package (Windows portable zip)
+        if: matrix.os == 'windows-latest'
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath StormPlayer-windows-portable.zip
+      - name: Package (macOS dmg)
+        if: matrix.os == 'macos-latest'
+        run: |
+          brew install create-dmg || true
+          create-dmg --volname StormPlayer --window-size 600 400 --app-drop-link 450 200 \
+            StormPlayer-macos.dmg build/macos/Build/Products/Release/stormplayer.app || \
+            (cd build/macos/Build/Products/Release && zip -ry -q ../../../../../StormPlayer-macos.zip stormplayer.app)
+      - name: Package (Linux tar.gz)
+        if: matrix.os == 'ubuntu-latest'
+        run: tar -czf StormPlayer-linux.tar.gz -C build/linux/x64/release/bundle .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            StormPlayer-windows-portable.zip
+            StormPlayer-macos.dmg
+            StormPlayer-macos.zip
+            StormPlayer-linux.tar.gz
+          if-no-files-found: ignore

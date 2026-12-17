@@ -1,7 +1,7 @@
 name: stormplayer
 description: "StormPlayer —— 一套代码覆盖 Android 与桌面端（Windows/macOS/Linux）的纯本地媒体播放器，基于 Flutter + media_kit(libmpv)。"
 publish_to: 'none'
-version: 1.0.0+1
+version: 2.0.0+3
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -24,6 +24,10 @@ dependencies:
   desktop_drop: ^0.5.0
   # 移动端手势调节屏幕亮度（仅 Android / iOS）
   screen_brightness: ^2.1.6
+  # 音频焦点（来电/其他 App 播放时自动暂停与恢复）
+  audio_session: ^0.2.2
+  # 播放期间保持屏幕常亮（Android / iOS / 桌面）
+  wakelock_plus: ^1.3.2
 
 dev_dependencies:
   flutter_test:

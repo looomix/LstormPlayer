@@ -1,8 +1,12 @@
 // ignore_for_file: deprecated_member_use
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
+import '../../core/m3u.dart';
 import '../../core/media_formats.dart';
 import '../../core/media_scanner.dart';
 import '../../core/player_controller.dart';
@@ -77,6 +81,52 @@ class PlayerHomeTab extends StatelessWidget {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _importM3u(BuildContext context) async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        allowMultiple: false,
+        type: FileType.custom,
+        allowedExtensions: const ['m3u', 'm3u8'],
+      );
+      final path = result?.files.single.path;
+      if (path == null) return;
+      final bytes = await File(path).readAsBytes();
+      final content = decodeM3uBytes(bytes);
+      final baseDir = File(path).parent.path;
+      final count = await c.importM3u(content, baseDir: baseDir);
+      if (!context.mounted) return;
+      if (count > 0) {
+        _toast(context, '已从 M3U 导入 $count 个条目');
+        if (!c.hasMedia) return;
+      }
+    } catch (e) {
+      if (context.mounted) _toast(context, 'M3U 导入失败：$e');
+    }
+  }
+
+  Future<void> _exportM3u(BuildContext context) async {
+    if (!c.hasMedia) return;
+    try {
+      final text = c.exportM3u();
+      final path = await FilePicker.platform.saveFile(
+        dialogTitle: '导出播放列表',
+        fileName: 'stormplayer-playlist.m3u',
+        bytes: utf8.encode(text),
+      );
+      if (!context.mounted) return;
+      if (path != null) {
+        try {
+          await File(path).writeAsString(text, flush: true);
+        } catch (_) {
+          // saveFile 在部分平台已自动写入，忽略重复写入失败。
+        }
+        if (context.mounted) _toast(context, '播放列表已导出：$path');
+      }
+    } catch (e) {
+      if (context.mounted) _toast(context, 'M3U 导出失败：$e');
+    }
   }
 
   @override
@@ -228,32 +278,106 @@ class PlayerHomeTab extends StatelessWidget {
                 onPressed: () => _pickFolder(context),
               ),
               IconButton(
-                tooltip: '清空列表',
-                icon: const Icon(Icons.delete_sweep_outlined, size: 20),
-                onPressed: c.clearPlaylist,
+                tooltip: c.settings.shuffle ? '关闭随机播放' : '随机播放',
+                icon: Icon(
+                  Icons.shuffle_rounded,
+                  size: 20,
+                  color: c.settings.shuffle ? p.accent : null,
+                ),
+                onPressed: c.toggleShuffle,
+              ),
+              PopupMenuButton<String>(
+                tooltip: '播放列表操作',
+                icon: const Icon(Icons.more_horiz_rounded, size: 20),
+                onSelected: (value) async {
+                  switch (value) {
+                    case 'import':
+                      await _importM3u(context);
+                    case 'export':
+                      await _exportM3u(context);
+                    case 'sort_name':
+                      await c.sortPlaylist(PlaylistSort.name);
+                    case 'sort_path':
+                      await c.sortPlaylist(PlaylistSort.path);
+                    case 'dedupe':
+                      await c.dedupePlaylist();
+                    case 'missing':
+                      await c.removeMissingFromPlaylist();
+                    case 'clear':
+                      await c.clearPlaylist();
+                  }
+                },
+                itemBuilder: (ctx) => [
+                  const PopupMenuItem(value: 'import', child: Text('导入 M3U 播放列表')),
+                  PopupMenuItem(
+                    value: 'export',
+                    enabled: medias.isNotEmpty,
+                    child: const Text('导出为 M3U'),
+                  ),
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(value: 'sort_name', child: Text('按文件名排序')),
+                  const PopupMenuItem(value: 'sort_path', child: Text('按路径排序')),
+                  const PopupMenuItem(value: 'dedupe', child: Text('去除重复项')),
+                  const PopupMenuItem(value: 'missing', child: Text('清理失效文件')),
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(value: 'clear', child: Text('清空列表')),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+          child: Row(
+            children: [
+              Icon(Icons.drag_indicator_rounded,
+                  size: 14, color: p.textSecondary),
+              const SizedBox(width: 4),
+              Text(
+                '拖动右侧手柄可调整播放顺序',
+                style: TextStyle(color: p.textSecondary, fontSize: 11),
               ),
             ],
           ),
         ),
         Expanded(
-          child: ListView.separated(
+          child: ReorderableListView.builder(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            buildDefaultDragHandles: false,
             itemCount: medias.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 6),
+            onReorder: (oldIndex, newIndex) {
+              if (oldIndex < newIndex) newIndex -= 1;
+              c.moveInPlaylist(oldIndex, newIndex);
+            },
             itemBuilder: (context, index) {
               final path = c.pathAt(index);
               final isCurrent = index == c.currentIndex;
-              return _PlaylistTile(
-                index: index,
-                path: path,
-                isCurrent: isCurrent,
-                isFavorite: c.isFavorite(path),
-                onTap: () async {
-                  await c.jumpTo(index);
-                  onOpenPlayer();
-                },
-                onToggleFavorite: () => c.toggleFavorite(path),
-                onRemove: () => c.removeAt(index),
+              return Padding(
+                key: ValueKey('playlist-$path-$index'),
+                padding: const EdgeInsets.only(bottom: 6),
+                child: _PlaylistTile(
+                  index: index,
+                  path: path,
+                  isCurrent: isCurrent,
+                  isFavorite: c.isFavorite(path),
+                  onTap: () async {
+                    await c.jumpTo(index);
+                    onOpenPlayer();
+                  },
+                  onToggleFavorite: () => c.toggleFavorite(path),
+                  onRemove: () => c.removeAt(index),
+                  dragHandle: ReorderableDragStartListener(
+                    index: index,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Icon(
+                        Icons.drag_handle_rounded,
+                        size: 18,
+                        color: p.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
               );
             },
           ),
@@ -656,6 +780,7 @@ class _PlaylistTile extends StatelessWidget {
     required this.onTap,
     required this.onToggleFavorite,
     required this.onRemove,
+    this.dragHandle,
   });
 
   final int index;
@@ -665,6 +790,7 @@ class _PlaylistTile extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onToggleFavorite;
   final VoidCallback onRemove;
+  final Widget? dragHandle;
 
   @override
   Widget build(BuildContext context) {
@@ -739,6 +865,7 @@ class _PlaylistTile extends StatelessWidget {
                 icon: Icon(Icons.close_rounded, size: 18, color: p.textSecondary),
                 onPressed: onRemove,
               ),
+              if (dragHandle != null) dragHandle!,
             ],
           ),
         ),

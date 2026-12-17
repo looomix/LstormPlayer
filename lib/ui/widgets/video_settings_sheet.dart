@@ -6,10 +6,10 @@ import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../../core/theme.dart';
 
-/// 画面与字幕快捷设置面板的返回值。
-enum DisplaySheetResult { pickSubtitle }
+/// 画面 / 音频 / 字幕快捷设置面板的返回值。
+enum DisplaySheetResult { pickSubtitle, pickSecondarySubtitle }
 
-/// 播放页内的「画面与字幕」快捷设置（P4 画质增强 + P1 字幕调节 + AB 循环）。
+/// 播放页内的「画面、音频与字幕」快捷设置面板。
 class VideoSettingsSheet extends StatelessWidget {
   const VideoSettingsSheet({
     super.key,
@@ -20,12 +20,16 @@ class VideoSettingsSheet extends StatelessWidget {
   final PlayerController controller;
   final int initialTab;
 
+  static const List<String> _subtitleColors = [
+    'FFFFFF', 'FFE082', '80D8FF', 'A5D6A7', 'FFAB91', 'F48FB1',
+  ];
+
   @override
   Widget build(BuildContext context) {
     final p = StormPalette.of(context);
     return DefaultTabController(
-      length: 2,
-      initialIndex: initialTab,
+      length: 3,
+      initialIndex: initialTab.clamp(0, 2),
       child: Column(
         children: [
           Padding(
@@ -35,7 +39,7 @@ class VideoSettingsSheet extends StatelessWidget {
                 Icon(Icons.tune_rounded, size: 20, color: p.accent),
                 const SizedBox(width: 8),
                 Text(
-                  '画面与字幕',
+                  '画面 · 音频 · 字幕',
                   style: TextStyle(
                     color: p.textPrimary,
                     fontSize: 16,
@@ -56,7 +60,8 @@ class VideoSettingsSheet extends StatelessWidget {
             unselectedLabelColor: p.textSecondary,
             indicatorColor: p.accent,
             tabs: const [
-              Tab(text: '画面增强'),
+              Tab(text: '画面'),
+              Tab(text: '音频'),
               Tab(text: '字幕'),
             ],
           ),
@@ -67,6 +72,7 @@ class VideoSettingsSheet extends StatelessWidget {
                 return TabBarView(
                   children: [
                     _buildVideoTab(context),
+                    _buildAudioTab(context),
                     _buildSubtitleTab(context),
                   ],
                 );
@@ -79,7 +85,7 @@ class VideoSettingsSheet extends StatelessWidget {
   }
 
   // ---------------------------------------------------------------------------
-  // 画面增强
+  // 画面
   // ---------------------------------------------------------------------------
 
   Widget _buildVideoTab(BuildContext context) {
@@ -90,6 +96,7 @@ class VideoSettingsSheet extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
+        const _GroupTitle('画质预设'),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -115,9 +122,8 @@ class VideoSettingsSheet extends StatelessWidget {
           min: -50,
           max: 50,
           valueText: s.brightness.round().toString(),
-          onChanged: (v) => controller.updateSettings(
-            s.copyWith(brightness: v.roundToDouble()),
-          ),
+          onChanged: (v) =>
+              controller.updateSettings(s.copyWith(brightness: v.roundToDouble())),
         ),
         _SheetSlider(
           label: '对比度',
@@ -125,9 +131,8 @@ class VideoSettingsSheet extends StatelessWidget {
           min: -50,
           max: 50,
           valueText: s.contrast.round().toString(),
-          onChanged: (v) => controller.updateSettings(
-            s.copyWith(contrast: v.roundToDouble()),
-          ),
+          onChanged: (v) =>
+              controller.updateSettings(s.copyWith(contrast: v.roundToDouble())),
         ),
         _SheetSlider(
           label: '饱和度',
@@ -135,9 +140,8 @@ class VideoSettingsSheet extends StatelessWidget {
           min: -50,
           max: 50,
           valueText: s.saturation.round().toString(),
-          onChanged: (v) => controller.updateSettings(
-            s.copyWith(saturation: v.roundToDouble()),
-          ),
+          onChanged: (v) =>
+              controller.updateSettings(s.copyWith(saturation: v.roundToDouble())),
         ),
         _SheetSlider(
           label: '伽马',
@@ -145,9 +149,17 @@ class VideoSettingsSheet extends StatelessWidget {
           min: -50,
           max: 50,
           valueText: s.gamma.round().toString(),
-          onChanged: (v) => controller.updateSettings(
-            s.copyWith(gamma: v.roundToDouble()),
-          ),
+          onChanged: (v) =>
+              controller.updateSettings(s.copyWith(gamma: v.roundToDouble())),
+        ),
+        _SheetSlider(
+          label: '色相',
+          value: s.hue.clamp(-50, 50).toDouble(),
+          min: -50,
+          max: 50,
+          valueText: s.hue.round().toString(),
+          onChanged: (v) =>
+              controller.updateSettings(s.copyWith(hue: v.roundToDouble())),
         ),
         _SheetSlider(
           label: '锐化',
@@ -171,10 +183,79 @@ class VideoSettingsSheet extends StatelessWidget {
             style: TextStyle(color: p.textSecondary, fontSize: 11),
           ),
           value: s.deinterlace,
-          onChanged: (v) =>
-              controller.updateSettings(s.copyWith(deinterlace: v)),
+          onChanged: (v) => controller.updateSettings(s.copyWith(deinterlace: v)),
         ),
         const SizedBox(height: 6),
+        const _GroupTitle('画面比例与旋转'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final mode in kAspectModes)
+              ChoiceChip(
+                label: Text(mode.label),
+                selected: s.aspectMode == mode.id,
+                onSelected: (_) => controller.setAspectMode(mode.id),
+              ),
+            ActionChip(
+              avatar: const Icon(Icons.rotate_right_rounded, size: 16),
+              label: Text('旋转 90°（当前 ${controller.rotation}°）'),
+              onPressed: controller.rotateVideo,
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        const _GroupTitle('HDR / 色调映射'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final mode in const [
+              ('off', '关闭'),
+              ('auto', '自动'),
+              ('spline', 'Spline'),
+              ('bt.2390', 'BT.2390'),
+              ('reinhard', 'Reinhard'),
+              ('mobius', 'Mobius'),
+              ('clip', 'Clip'),
+            ])
+              ChoiceChip(
+                label: Text(mode.$2),
+                selected: s.toneMapping == mode.$1,
+                onSelected: (_) => controller.setToneMapping(mode.$1),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        const _GroupTitle('着色器预设（GLSL）'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final preset in kShaderPresets)
+              ChoiceChip(
+                label: Text(preset.label),
+                selected: s.shaderPreset == preset.id,
+                onSelected: (_) => controller.setShaderPreset(preset.id),
+              ),
+          ],
+        ),
+        SwitchListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            '帧同步 / 运动补帧',
+            style: TextStyle(color: p.textPrimary, fontSize: 13),
+          ),
+          subtitle: Text(
+            'video-sync=display-resample + interpolation，改善高速运动画面抖动',
+            style: TextStyle(color: p.textSecondary, fontSize: 11),
+          ),
+          value: s.frameSync,
+          onChanged: controller.setFrameSync,
+        ),
+        const SizedBox(height: 6),
+        const _GroupTitle('AB 片段循环'),
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
@@ -189,27 +270,19 @@ class VideoSettingsSheet extends StatelessWidget {
                 children: [
                   Icon(Icons.repeat_rounded, size: 16, color: p.accent),
                   const SizedBox(width: 6),
-                  Text(
-                    'AB 片段循环',
-                    style: TextStyle(
-                      color: p.textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                  Expanded(
+                    child: Text(
+                      'A 点：${abStart == null ? '未设置' : formatDuration(abStart)}'
+                      '    B 点：${abEnd == null ? '未设置' : formatDuration(abEnd)}',
+                      style: TextStyle(color: p.textSecondary, fontSize: 12),
                     ),
                   ),
-                  const Spacer(),
                   if (abStart != null || abEnd != null)
                     TextButton(
                       onPressed: controller.clearAbLoop,
                       child: const Text('清除'),
                     ),
                 ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'A 点：${abStart == null ? '未设置' : formatDuration(abStart)}'
-                '    B 点：${abEnd == null ? '未设置' : formatDuration(abEnd)}',
-                style: TextStyle(color: p.textSecondary, fontSize: 12),
               ),
               const SizedBox(height: 8),
               Row(
@@ -242,6 +315,89 @@ class VideoSettingsSheet extends StatelessWidget {
             icon: const Icon(Icons.restart_alt_rounded, size: 18),
             label: const Text('恢复默认画质'),
           ),
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 音频
+  // ---------------------------------------------------------------------------
+
+  Widget _buildAudioTab(BuildContext context) {
+    final p = StormPalette.of(context);
+    final s = controller.settings;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: [
+        _SheetSlider(
+          label: '音频延迟',
+          value: (s.audioDelayMs / 1000).clamp(-5, 5).toDouble(),
+          min: -5,
+          max: 5,
+          valueText: '${(s.audioDelayMs / 1000).toStringAsFixed(2)}s',
+          onChanged: (v) => controller.setAudioDelayMs(v * 1000),
+        ),
+        SwitchListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            '音调修正',
+            style: TextStyle(color: p.textPrimary, fontSize: 13),
+          ),
+          subtitle: Text(
+            '变速时保持原始音调（关闭则变速同时变调）',
+            style: TextStyle(color: p.textSecondary, fontSize: 11),
+          ),
+          value: s.pitchCorrection,
+          onChanged: controller.setPitchCorrection,
+        ),
+        const SizedBox(height: 6),
+        const _GroupTitle('均衡器（EQ 预设）'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final preset in kEqPresets)
+              ChoiceChip(
+                label: Text(preset.label),
+                selected: s.eqPreset == preset.id,
+                onSelected: (_) => controller.setEqPreset(preset.id),
+              ),
+          ],
+        ),
+        SwitchListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            '响度归一化（loudnorm）',
+            style: TextStyle(color: p.textPrimary, fontSize: 13),
+          ),
+          subtitle: Text(
+            '统一不同片源音量，避免切换时忽大忽小',
+            style: TextStyle(color: p.textSecondary, fontSize: 11),
+          ),
+          value: s.loudNorm,
+          onChanged: controller.setLoudNorm,
+        ),
+        SwitchListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            '声道下混为立体声',
+            style: TextStyle(color: p.textPrimary, fontSize: 13),
+          ),
+          subtitle: Text(
+            '5.1 / 7.1 片源在没有多声道设备时下混为 2 声道',
+            style: TextStyle(color: p.textSecondary, fontSize: 11),
+          ),
+          value: s.downmixStereo,
+          onChanged: controller.setDownmixStereo,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '提示：均衡器与响度归一化通过 libmpv 的 af 滤镜链实现；音频延迟为正数表示声音延后。',
+          style: TextStyle(color: p.textSecondary, fontSize: 11, height: 1.5),
         ),
       ],
     );
@@ -282,6 +438,84 @@ class VideoSettingsSheet extends StatelessWidget {
           onChanged: (v) => controller.setSubtitleDelayMs(v * 1000),
         ),
         const SizedBox(height: 4),
+        const _GroupTitle('字幕样式'),
+        SwitchListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            '粗体字幕',
+            style: TextStyle(color: p.textPrimary, fontSize: 13),
+          ),
+          value: s.subtitleBold,
+          onChanged: controller.setSubtitleBold,
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              Text(
+                '字幕颜色',
+                style: TextStyle(color: p.textPrimary, fontSize: 13),
+              ),
+              const SizedBox(width: 16),
+              for (final hex in _subtitleColors)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () => controller.setSubtitleColor(hex),
+                    child: Container(
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        color: Color(int.parse('FF$hex', radix: 16)),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: s.subtitleColor == hex
+                              ? p.accent
+                              : p.divider,
+                          width: s.subtitleColor == hex ? 2.5 : 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const _GroupTitle('字幕编码'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final enc in const [
+              ('auto', '自动探测'),
+              ('utf-8', 'UTF-8'),
+              ('gb18030', 'GBK / GB18030'),
+              ('big5', 'Big5'),
+              ('shift_jis', 'Shift_JIS'),
+            ])
+              ChoiceChip(
+                label: Text(enc.$2),
+                selected: s.subtitleEncoding == enc.$1,
+                onSelected: (_) => controller.setSubtitleEncoding(enc.$1),
+              ),
+          ],
+        ),
+        SwitchListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            '双语双字幕（第二字幕叠加）',
+            style: TextStyle(color: p.textPrimary, fontSize: 13),
+          ),
+          subtitle: Text(
+            '主字幕 + 第二字幕同时显示（secondary-sid）',
+            style: TextStyle(color: p.textSecondary, fontSize: 11),
+          ),
+          value: s.secondarySubtitle,
+          onChanged: controller.setSecondarySubtitle,
+        ),
         ListTile(
           contentPadding: EdgeInsets.zero,
           dense: true,
@@ -293,6 +527,18 @@ class VideoSettingsSheet extends StatelessWidget {
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () =>
               Navigator.of(context).pop(DisplaySheetResult.pickSubtitle),
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          leading: Icon(Icons.subtitles_rounded, color: p.accent),
+          title: Text(
+            '加载第二字幕（双语）…',
+            style: TextStyle(color: p.textPrimary, fontSize: 13),
+          ),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => Navigator.of(context)
+              .pop(DisplaySheetResult.pickSecondarySubtitle),
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,
@@ -325,6 +571,28 @@ class VideoSettingsSheet extends StatelessWidget {
   }
 }
 
+class _GroupTitle extends StatelessWidget {
+  const _GroupTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = StormPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 6),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: p.textPrimary,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
 class _SheetSlider extends StatelessWidget {
   const _SheetSlider({
     required this.label,
@@ -349,7 +617,7 @@ class _SheetSlider extends StatelessWidget {
     return Row(
       children: [
         SizedBox(
-          width: 56,
+          width: 64,
           child: Text(
             label,
             style: TextStyle(color: p.textPrimary, fontSize: 13),

@@ -1,4 +1,6 @@
 // ignore_for_file: deprecated_member_use
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import 'models.dart';
@@ -98,11 +100,83 @@ class StormPalette extends ThemeExtension<StormPalette> {
 
   static const List<StormPalette> all = [classicBlue, midnight, anniversary];
 
+  /// 自定义主题的 id 前缀，导入的 JSON 主题使用 `custom:<名称>` 形式。
+  static const String customPrefix = 'custom:';
+
+  static bool isCustomId(String id) => id.startsWith(customPrefix);
+
   static StormPalette byId(String id) => switch (id) {
         kSkinMidnight => midnight,
         kSkinAnniversary => anniversary,
         _ => classicBlue,
       };
+
+  /// 根据设置解析当前皮肤：若为自定义主题且 JSON 合法则使用之，否则回退到内置皮肤。
+  static StormPalette fromSettings(AppSettings s) {
+    if (isCustomId(s.skinId) && s.customSkinJson.isNotEmpty) {
+      final custom = StormPalette.tryFromJson(s.customSkinJson);
+      if (custom != null) return custom;
+    }
+    return byId(s.skinId);
+  }
+
+  static int _colorToInt(Color c) =>
+      ((c.a * 255).round() << 24) |
+      ((c.r * 255).round() << 16) |
+      ((c.g * 255).round() << 8) |
+      (c.b * 255).round();
+
+  static Color _colorFrom(Object? v, Color fallback) =>
+      v is num ? Color(v.toInt()) : fallback;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'label': label,
+        'description': description,
+        'isDark': isDark,
+        'background': _colorToInt(background),
+        'surface': _colorToInt(surface),
+        'surfaceAlt': _colorToInt(surfaceAlt),
+        'titleBar': _colorToInt(titleBar),
+        'accent': _colorToInt(accent),
+        'accentAlt': _colorToInt(accentAlt),
+        'textPrimary': _colorToInt(textPrimary),
+        'textSecondary': _colorToInt(textSecondary),
+        'divider': _colorToInt(divider),
+        'danger': _colorToInt(danger),
+      };
+
+  /// 从 JSON 解析自定义主题；缺字段时补齐默认色，非法内容返回 null。
+  static StormPalette? tryFromJson(String raw) {
+    try {
+      final map = jsonDecode(raw);
+      if (map is! Map) return null;
+      final m = Map<String, dynamic>.from(map);
+      final isDark = m['isDark'] as bool? ?? true;
+      final fallback = isDark ? classicBlue : anniversary;
+      final label = (m['label'] as String?)?.trim();
+      if (label == null || label.isEmpty) return null;
+      return StormPalette(
+        id: '$customPrefix$label',
+        label: label,
+        description: m['description'] as String? ?? '用户导入的主题',
+        brightness: isDark ? Brightness.dark : Brightness.light,
+        background: _colorFrom(m['background'], fallback.background),
+        surface: _colorFrom(m['surface'], fallback.surface),
+        surfaceAlt: _colorFrom(m['surfaceAlt'], fallback.surfaceAlt),
+        titleBar: _colorFrom(m['titleBar'], fallback.titleBar),
+        accent: _colorFrom(m['accent'], fallback.accent),
+        accentAlt: _colorFrom(m['accentAlt'], fallback.accentAlt),
+        textPrimary: _colorFrom(m['textPrimary'], fallback.textPrimary),
+        textSecondary: _colorFrom(m['textSecondary'], fallback.textSecondary),
+        divider: _colorFrom(m['divider'], fallback.divider),
+        danger: _colorFrom(m['danger'], fallback.danger),
+        isDark: isDark,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 
   static StormPalette of(BuildContext context) =>
       Theme.of(context).extension<StormPalette>() ?? classicBlue;

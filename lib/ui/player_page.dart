@@ -10,6 +10,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 
+import '../core/chapters.dart';
 import '../core/format.dart';
 import '../core/media_formats.dart';
 import '../core/pip_service.dart';
@@ -48,6 +49,10 @@ class _PlayerPageState extends State<PlayerPage> {
 
   bool _controlsVisible = true;
   bool _immersive = false;
+  bool _showStats = false;
+  bool _showLyrics = true;
+  bool _portraitLocked = false;
+  Offset? _doubleTapPos;
   double? _seekingMs;
 
   // HUD
@@ -93,6 +98,9 @@ class _PlayerPageState extends State<PlayerPage> {
     _focusNode.dispose();
     if (!isDesktopPlatform && _immersive) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
+    if (!isDesktopPlatform && _portraitLocked) {
+      SystemChrome.setPreferredOrientations(const []);
     }
     if (isDesktopPlatform && WindowService.fullScreen.value) {
       WindowService.setFullScreen(false);
@@ -212,6 +220,21 @@ class _PlayerPageState extends State<PlayerPage> {
       _toggleImmersive();
     } else if (key == LogicalKeyboardKey.keyS) {
       _takeScreenshot();
+    } else if (key == LogicalKeyboardKey.keyL) {
+      setState(() => _showLyrics = !_showLyrics);
+      _showHud(
+        Icons.lyrics_rounded,
+        _showLyrics ? '歌词已开启' : '歌词已关闭',
+        sticky: true,
+      );
+      _hideHudSoon();
+    } else if (key == LogicalKeyboardKey.keyI) {
+      setState(() => _showStats = !_showStats);
+      _showControls();
+    } else if (key == LogicalKeyboardKey.keyR) {
+      _rotateWithHud();
+    } else if (key == LogicalKeyboardKey.keyB) {
+      c.addBookmark();
     } else if (key == LogicalKeyboardKey.bracketLeft) {
       c.setSubtitleDelayMs(c.settings.subtitleDelayMs - 100);
       _showHud(Icons.subtitles_rounded,
@@ -240,6 +263,52 @@ class _PlayerPageState extends State<PlayerPage> {
   // ---------------------------------------------------------------------------
   // 移动端手势
   // ---------------------------------------------------------------------------
+
+  Future<void> _rotateWithHud() async {
+    final deg = await c.rotateVideo();
+    _showHud(Icons.rotate_right_rounded, '画面旋转至 $deg°', sticky: true);
+    _hideHudSoon();
+  }
+
+  void _onDoubleTap() {
+    final size = context.size;
+    final pos = _doubleTapPos;
+    // 移动端双击左右两侧：快退 / 快进 10 秒；中间或桌面端：播放 / 暂停。
+    if (!isDesktopPlatform && size != null && pos != null) {
+      if (pos.dx < size.width * 0.35) {
+        c.seekBy(const Duration(seconds: -10));
+        _showHud(Icons.fast_rewind_rounded, '快退 10 秒', sticky: true);
+        _hideHudSoon();
+        _showControls();
+        return;
+      }
+      if (pos.dx > size.width * 0.65) {
+        c.seekBy(const Duration(seconds: 10));
+        _showHud(Icons.fast_forward_rounded, '快进 10 秒', sticky: true);
+        _hideHudSoon();
+        _showControls();
+        return;
+      }
+    }
+    c.togglePlay();
+    _showControls();
+  }
+
+  Future<void> _toggleOrientationLock() async {
+    if (isDesktopPlatform) return;
+    final next = !_portraitLocked;
+    setState(() => _portraitLocked = next);
+    if (next) {
+      await SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.portraitUp,
+      ]);
+      _showHud(Icons.screen_lock_portrait_rounded, '已锁定竖屏', sticky: true);
+    } else {
+      await SystemChrome.setPreferredOrientations(const []);
+      _showHud(Icons.screen_rotation_rounded, '已恢复自动旋转', sticky: true);
+    }
+    _hideHudSoon();
+  }
 
   void _onPanStart(DragStartDetails details) {
     if (isDesktopPlatform) return;
@@ -446,10 +515,12 @@ class _PlayerPageState extends State<PlayerPage> {
     if (!mounted || result == null) return;
     if (result == DisplaySheetResult.pickSubtitle) {
       await _pickSubtitle();
+    } else if (result == DisplaySheetResult.pickSecondarySubtitle) {
+      await _pickSubtitle(secondary: true);
     }
   }
 
-  Future<void> _pickSubtitle() async {
+  Future<void> _pickSubtitle({bool secondary = false}) async {
     final result = await FilePicker.platform.pickFiles(
       allowMultiple: false,
       type: FileType.custom,
@@ -457,9 +528,230 @@ class _PlayerPageState extends State<PlayerPage> {
     );
     final path = result?.files.single.path;
     if (path == null) return;
-    await c.loadExternalSubtitle(path);
+    await c.loadExternalSubtitle(path, secondary: secondary);
     if (!mounted) return;
-    _toast('已加载字幕：${displayNameOf(path)}');
+    _toast(
+      secondary
+          ? '已加载第二字幕：${displayNameOf(path)}'
+          : '已加载字幕：${displayNameOf(path)}',
+    );
+  }
+
+  Future<void> _showRateSheet() async {
+    final current = player.state.rate;
+    final picked = await showModalBottomSheet<double>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        final palette = StormPalette.of(ctx);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(left: 6, bottom: 10),
+                  child: Text(
+                    '播放速度',
+                    style: TextStyle(
+                      color: palette.textPrimary,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final r in kPlaybackRates)
+                      ChoiceChip(
+                        label: Text('${formatRate(r)}x'),
+                        selected: (r - current).abs() < 0.01,
+                        onSelected: (_) => Navigator.of(ctx).pop(r),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (picked != null) await c.setRate(picked);
+  }
+
+  Future<void> _showChaptersBookmarks() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) {
+        final palette = StormPalette.of(ctx);
+        return SizedBox(
+          height: MediaQuery.sizeOf(ctx).height * 0.62,
+          child: AnimatedBuilder(
+            animation: c,
+            builder: (context, _) {
+              final chapters = c.chapters;
+              final bookmarks = c.bookmarksForCurrent;
+              final posMs = player.state.position.inMilliseconds;
+              final currentChapter =
+                  chapters.isEmpty ? -1 : _chapterIndex(chapters, posMs);
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.list_alt_rounded,
+                          size: 20, color: palette.accent),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '章节与书签',
+                          style: TextStyle(
+                            color: palette.textPrimary,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: () async {
+                          await c.addBookmark();
+                        },
+                        icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                        label: const Text('添加书签'),
+                      ),
+                    ],
+                  ),
+                  Divider(height: 1, color: palette.divider),
+                  if (chapters.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Text(
+                        '当前媒体没有内嵌章节信息',
+                        style:
+                            TextStyle(color: palette.textSecondary, fontSize: 12),
+                      ),
+                    )
+                  else
+                    for (var i = 0; i < chapters.length; i++)
+                      ListTile(
+                        dense: true,
+                        selected: i == currentChapter,
+                        leading: Icon(
+                          i == currentChapter
+                              ? Icons.play_circle_fill_rounded
+                              : Icons.circle_outlined,
+                          size: 20,
+                          color: i == currentChapter
+                              ? palette.accent
+                              : palette.textSecondary,
+                        ),
+                        title: Text(
+                          chapters[i].label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: i == currentChapter
+                                ? palette.accent
+                                : palette.textPrimary,
+                            fontSize: 13,
+                          ),
+                        ),
+                        trailing: Text(
+                          formatDuration(Duration(milliseconds: chapters[i].startMs)),
+                          style: TextStyle(
+                            color: palette.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                        onTap: () {
+                          c.seekToChapter(i);
+                          Navigator.of(ctx).pop();
+                        },
+                      ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(Icons.bookmark_rounded,
+                          size: 18, color: palette.accent),
+                      const SizedBox(width: 8),
+                      Text(
+                        '书签（${bookmarks.length}）',
+                        style: TextStyle(
+                          color: palette.textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (bookmarks.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text(
+                        '还没有书签。播放到想记住的位置时，点击「添加书签」（桌面端快捷键 B）。',
+                        style:
+                            TextStyle(color: palette.textSecondary, fontSize: 12),
+                      ),
+                    )
+                  else
+                    for (var i = 0; i < bookmarks.length; i++)
+                      ListTile(
+                        dense: true,
+                        leading: Icon(Icons.bookmark_rounded,
+                            size: 18, color: palette.accentAlt),
+                        title: Text(
+                          formatDuration(
+                            Duration(milliseconds: bookmarks[i].positionMs),
+                          ),
+                          style: TextStyle(
+                            color: palette.textPrimary,
+                            fontSize: 13,
+                          ),
+                        ),
+                        subtitle: bookmarks[i].note.isEmpty
+                            ? null
+                            : Text(
+                                bookmarks[i].note,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                        trailing: IconButton(
+                          tooltip: '删除书签',
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(Icons.close_rounded,
+                              size: 18, color: palette.textSecondary),
+                          onPressed: () => c.removeBookmarkAt(i),
+                        ),
+                        onTap: () {
+                          c.seekToBookmark(i);
+                          Navigator.of(ctx).pop();
+                        },
+                      ),
+                ],
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  int _chapterIndex(List<Chapter> chapters, int posMs) {
+    var idx = -1;
+    for (var i = 0; i < chapters.length; i++) {
+      if (chapters[i].startMs <= posMs) {
+        idx = i;
+      } else {
+        break;
+      }
+    }
+    return idx;
   }
 
   Future<void> _addFiles() async {
@@ -610,6 +902,9 @@ class _PlayerPageState extends State<PlayerPage> {
             autofocus: true,
             onKeyEvent: _onKeyEvent,
             child: MouseRegion(
+              cursor: isDesktopPlatform && !_controlsVisible
+                  ? SystemMouseCursors.none
+                  : SystemMouseCursors.basic,
               onHover: (_) => _showControls(),
               child: Stack(
                 fit: StackFit.expand,
@@ -623,8 +918,9 @@ class _PlayerPageState extends State<PlayerPage> {
                       style: TextStyle(
                         height: 1.35,
                         fontSize: s.subtitleFontSize,
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
+                        color: _subtitleColor(s.subtitleColor),
+                        fontWeight:
+                            s.subtitleBold ? FontWeight.w700 : FontWeight.w500,
                         backgroundColor: const Color(0x99000000),
                       ),
                       textAlign: TextAlign.center,
@@ -641,10 +937,9 @@ class _PlayerPageState extends State<PlayerPage> {
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: _toggleControls,
-                    onDoubleTap: () {
-                      c.togglePlay();
-                      _showControls();
-                    },
+                    onDoubleTapDown: (details) =>
+                        _doubleTapPos = details.localPosition,
+                    onDoubleTap: _onDoubleTap,
                     onLongPressStart: _onLongPressStart,
                     onLongPressEnd: _onLongPressEnd,
                     onPanStart: _onPanStart,
@@ -716,6 +1011,12 @@ class _PlayerPageState extends State<PlayerPage> {
                   // 5. 错误提示
                   _buildErrorBanner(),
 
+                  // 5.1 歌词（LRC 侧边歌词）
+                  if (_showLyrics && c.hasLyrics) _buildLyricsOverlay(palette),
+
+                  // 5.2 统计 / 诊断 OSD
+                  if (_showStats) _buildStatsOsd(palette),
+
                   // 6. 控制层
                   IgnorePointer(
                     ignoring: !_controlsVisible,
@@ -758,6 +1059,140 @@ class _PlayerPageState extends State<PlayerPage> {
           ),
         );
       },
+    );
+  }
+
+  Color _subtitleColor(String hex) {
+    try {
+      return Color(int.parse('FF$hex', radix: 16));
+    } catch (_) {
+      return Colors.white;
+    }
+  }
+
+  Widget _buildLyricsOverlay(StormPalette palette) {
+    return Positioned(
+      right: 16,
+      bottom: 132,
+      child: IgnorePointer(
+        child: StreamBuilder<Duration>(
+          stream: player.stream.position,
+          initialData: player.state.position,
+          builder: (context, snap) {
+            final lines = c.lyrics;
+            final idx = c.lyricIndex;
+            if (lines.isEmpty) return const SizedBox.shrink();
+            final prev = idx > 0 ? lines[idx - 1].text : '';
+            final cur = idx >= 0 ? lines[idx].text : lines.first.text;
+            final next = idx >= 0 && idx + 1 < lines.length
+                ? lines[idx + 1].text
+                : '';
+            return Container(
+              constraints: const BoxConstraints(maxWidth: 340),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0x99000000),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: palette.accent.withValues(alpha: 0.35)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (prev.isNotEmpty)
+                    Text(
+                      prev,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white38, fontSize: 11),
+                    ),
+                  const SizedBox(height: 3),
+                  Text(
+                    cur,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      color: palette.accentAlt,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (next.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      next,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white54, fontSize: 11),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatsOsd(StormPalette palette) {
+    return Positioned(
+      left: 12,
+      top: 64,
+      child: IgnorePointer(
+        child: StreamBuilder<bool>(
+          stream: player.stream.buffering,
+          builder: (context, _) {
+            final s = c.settings;
+            final w = player.state.width ?? 0;
+            final h = player.state.height ?? 0;
+            final pos = player.state.position;
+            final dur = player.state.duration;
+            final stat = c.statFor(c.currentPath);
+            final chapterIdx = c.chapters.isEmpty
+                ? -1
+                : _chapterIndex(c.chapters, pos.inMilliseconds);
+            final lines = <String>[
+              '分辨率: ${w > 0 && h > 0 ? '${w}x$h' : '—'}',
+              '进度: ${formatDuration(pos)} / ${formatDuration(dur)}',
+              '倍速: ${formatRate(player.state.rate)}x · 音量: ${player.state.volume.round()}%',
+              '解码: ${c.engineDescription}',
+              '比例: ${s.aspectMode} · 旋转: ${c.rotation}° · 色调映射: ${s.toneMapping}',
+              '字幕: ${s.subtitleEncoding}${s.secondarySubtitle ? ' · 双语' : ''} · EQ: ${s.eqPreset}',
+              if (chapterIdx >= 0) '章节: ${c.chapters[chapterIdx].label}',
+              if (stat != null)
+                '统计: 播放 ${stat.playCount} 次 · 累计 ${formatDuration(Duration(milliseconds: stat.watchedMs))}',
+            ];
+            return Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xCC000000),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: palette.accent.withValues(alpha: 0.3)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final line in lines)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 1),
+                      child: Text(
+                        line,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 
@@ -907,6 +1342,52 @@ class _PlayerPageState extends State<PlayerPage> {
             tooltip: '音轨',
             onTap: () => _showTracks(subtitle: false),
           ),
+          if (isDesktopPlatform) ...[
+            _OverlayIconButton(
+              icon: Icons.list_alt_rounded,
+              tooltip: '章节与书签（B 添加书签）',
+              onTap: _showChaptersBookmarks,
+            ),
+            _OverlayIconButton(
+              icon: Icons.insights_rounded,
+              tooltip: '播放统计 OSD（I）',
+              active: _showStats,
+              onTap: () => setState(() => _showStats = !_showStats),
+            ),
+            _OverlayIconButton(
+              icon: Icons.rotate_right_rounded,
+              tooltip: '旋转画面（R）',
+              onTap: _rotateWithHud,
+            ),
+          ] else
+            PopupMenuButton<String>(
+              tooltip: '更多',
+              icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
+              onSelected: (value) {
+                switch (value) {
+                  case 'rotate':
+                    _rotateWithHud();
+                  case 'chapters':
+                    _showChaptersBookmarks();
+                  case 'stats':
+                    setState(() => _showStats = !_showStats);
+                  case 'lyrics':
+                    setState(() => _showLyrics = !_showLyrics);
+                  case 'orientation':
+                    _toggleOrientationLock();
+                  case 'rate':
+                    _showRateSheet();
+                }
+              },
+              itemBuilder: (ctx) => const [
+                PopupMenuItem(value: 'rotate', child: Text('旋转画面 90°')),
+                PopupMenuItem(value: 'chapters', child: Text('章节与书签')),
+                PopupMenuItem(value: 'stats', child: Text('播放统计信息')),
+                PopupMenuItem(value: 'lyrics', child: Text('显示 / 隐藏歌词')),
+                PopupMenuItem(value: 'orientation', child: Text('锁定 / 解锁屏幕方向')),
+                PopupMenuItem(value: 'rate', child: Text('选择播放速度')),
+              ],
+            ),
         ],
       ),
     );
@@ -1093,10 +1574,10 @@ class _PlayerPageState extends State<PlayerPage> {
           builder: (context, snapshot) {
             final rate = snapshot.data ?? 1.0;
             return Tooltip(
-              message: '倍速播放（点击切换）',
+              message: '倍速播放（0.25x–4.0x）',
               child: TextButton(
                 onPressed: () {
-                  c.cycleRate();
+                  _showRateSheet();
                   _showControls();
                 },
                 style: TextButton.styleFrom(
@@ -1223,19 +1704,23 @@ class _OverlayIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = StormPalette.of(context);
-    return Tooltip(
-      message: tooltip,
-      waitDuration: const Duration(milliseconds: 500),
-      child: InkResponse(
-        onTap: onTap,
-        radius: 22,
-        child: SizedBox(
-          width: 38,
-          height: 38,
-          child: Icon(
-            icon,
-            size: iconSize,
-            color: active ? palette.accent : Colors.white,
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: Tooltip(
+        message: tooltip,
+        waitDuration: const Duration(milliseconds: 500),
+        child: InkResponse(
+          onTap: onTap,
+          radius: 22,
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: Icon(
+              icon,
+              size: iconSize,
+              color: active ? palette.accent : Colors.white,
+            ),
           ),
         ),
       ),
