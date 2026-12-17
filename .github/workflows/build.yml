@@ -9,6 +9,7 @@ on:
       - 'DISCLAIMER.md'
       - 'docs/**'
       - 'LICENSE'
+      - 'dist/**'
   pull_request:
     branches: [main]
   workflow_dispatch:
