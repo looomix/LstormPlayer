@@ -52,7 +52,7 @@ StormPlayer 是一个独立的开源本地播放器项目：用 **Flutter** 编�
 
 | 平台 | 工程目录 | 本仓库验证情况 |
 | --- | --- | --- |
-| Android | `android/` | ✅ `flutter build apk --release` 构建成功（见 Releases） |
+| Android | `android/` | ✅ `flutter build apk --release` 构建成功（安装包见 `dist/`，发布说明见 Releases） |
 | Windows | `windows/` | ⚠️ 代码通过 `flutter analyze`；本机无 Visual Studio C++ 工具链，未在本机构建 |
 | macOS | `macos/` | ⚠️ 同上（需在 macOS + Xcode 上构建） |
 | Linux | `linux/` | ⚠️ 同上（需在 Linux 上安装 clang / cmake / ninja / GTK3 开发包后构建） |
@@ -86,7 +86,8 @@ flutter build linux --release    # Linux
 > Windows 构建需要安装 Visual Studio 2022 的"使用 C++ 的桌面开发"工作负载；Linux 需要 `clang cmake ninja-build pkg-config libgtk-3-dev`。
 
 ### Android 安装包
-- 仓库 Releases 中提供 `StormPlayer-v1.0.0-android.apk`（通用架构，release 构建，使用 Flutter 模板默认的 debug 签名，仅供侧载测试；正式分发请自行配置签名 `android/key.properties`）
+- 仓库 [`dist/StormPlayer-v1.0.0-android.apk`](dist/StormPlayer-v1.0.0-android.apk) 提供通用架构安装包（87.4 MB，含 arm64-v8a / armeabi-v7a / x86_64，release 构建，使用 Flutter 模板默认的 debug 签名，仅供侧载测试；正式分发请自行配置签名 `android/key.properties`）
+- SHA-256：`86A9DAC648898AF33D1D0BE6FED15C6EE0A1F0F6BCF7B9E2818E4EBEE58B554B`
 - 权限：`INTERNET`（media_kit 初始化）、`WAKE_LOCK`、`READ_MEDIA_VIDEO`、`READ_MEDIA_AUDIO`、`READ_EXTERNAL_STORAGE`（Android ≤12）
 - 画中画：`MainActivity.kt` 通过 `MethodChannel("stormplayer/pip")` 暴露 `enterPip` 与 `setAutoPip`
 
@@ -125,6 +126,7 @@ stormplayer/
 │           ├── track_sheet.dart     # 音轨 / 字幕轨道面板
 │           └── video_settings_sheet.dart # 播放页内画面与字幕快捷面板
 ├── assets/logo.png                  # 原创 ICON（1024×1024）
+├── dist/StormPlayer-v1.0.0-android.apk # 已构建的 Android 通用安装包（87.4 MB）
 ├── android/ windows/ macos/ linux/  # 各平台工程（flutter create 生成并二次定制）
 ├── test/                            # 单元测试
 ├── DISCLAIMER.md                    # 中英双语法律免责声明（正式版）
