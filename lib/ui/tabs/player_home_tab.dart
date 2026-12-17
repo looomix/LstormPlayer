@@ -1,0 +1,748 @@
+// ignore_for_file: deprecated_member_use
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+
+import '../../core/format.dart';
+import '../../core/media_formats.dart';
+import '../../core/media_scanner.dart';
+import '../../core/player_controller.dart';
+import '../../core/theme.dart';
+import '../widgets/storm_logo.dart';
+
+/// 首页「播放」标签：欢迎引导 / 继续播放 / 当前播放列表。
+class PlayerHomeTab extends StatelessWidget {
+  const PlayerHomeTab({
+    super.key,
+    required this.controller,
+    required this.onOpenPlayer,
+  });
+
+  final PlayerController controller;
+  final VoidCallback onOpenPlayer;
+
+  static const List<String> _showcaseFormats = [
+    'mp4', 'mkv', 'avi', 'rmvb', 'flv', 'mov', 'wmv', 'ts', 'm2ts', 'webm',
+    'mp3', 'flac', 'ape', 'aac', 'wav', 'ogg', 'dts', 'ac3',
+    'srt', 'ass', 'ssa', 'sub', 'smi', 'vtt',
+  ];
+
+  PlayerController get c => controller;
+
+  Future<void> _pickFiles(BuildContext context) async {
+    final result = await FilePicker.platform.pickFiles(
+      allowMultiple: true,
+      type: FileType.any,
+    );
+    final paths = result?.files
+            .map((f) => f.path)
+            .whereType<String>()
+            .toList() ??
+        const <String>[];
+    if (paths.isEmpty) return;
+    if (!c.hasMedia) {
+      await c.openPaths(paths);
+      onOpenPlayer();
+    } else {
+      await c.addPaths(paths);
+      if (!context.mounted) return;
+      _toast(context, '已添加 ${paths.length} 个文件到播放列表');
+    }
+  }
+
+  Future<void> _pickFolder(BuildContext context) async {
+    final dirPath = await FilePicker.platform.getDirectoryPath();
+    if (dirPath == null) return;
+    final files = await scanMediaFolder(dirPath);
+    if (!context.mounted) return;
+    if (files.isEmpty) {
+      _toast(context, '该文件夹下没有找到可播放的媒体文件');
+      return;
+    }
+    if (!c.hasMedia) {
+      await c.openPaths(files);
+      onOpenPlayer();
+    } else {
+      await c.addPaths(files);
+      if (!context.mounted) return;
+      _toast(context, '已添加 ${files.length} 个文件到播放列表');
+    }
+  }
+
+  Future<void> _openSingle(BuildContext context, String path) async {
+    await c.openPaths([path]);
+    onOpenPlayer();
+  }
+
+  void _toast(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: c,
+      builder: (context, _) {
+        return c.hasMedia ? _buildPlaylist(context) : _buildWelcome(context);
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 欢迎页
+  // ---------------------------------------------------------------------------
+
+  Widget _buildWelcome(BuildContext context) {
+    final p = StormPalette.of(context);
+    final resumePath = c.latestResumePath;
+    final resumeEntry = c.resumeFor(resumePath);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: Column(
+            children: [
+              const StormLogo(size: 92),
+              const SizedBox(height: 16),
+              Text(
+                'StormPlayer',
+                style: TextStyle(
+                  fontSize: 30,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.2,
+                  color: p.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '纯粹 · 本地 · 全格式',
+                style: TextStyle(color: p.textSecondary, fontSize: 14),
+              ),
+              const SizedBox(height: 26),
+              Wrap(
+                spacing: 14,
+                runSpacing: 12,
+                alignment: WrapAlignment.center,
+                children: [
+                  _GradientButton(
+                    icon: Icons.folder_open_rounded,
+                    label: '打开文件',
+                    onTap: () => _pickFiles(context),
+                  ),
+                  _GhostButton(
+                    icon: Icons.create_new_folder_outlined,
+                    label: '打开文件夹',
+                    onTap: () => _pickFolder(context),
+                  ),
+                ],
+              ),
+              if (resumePath.isNotEmpty && resumeEntry != null) ...[
+                const SizedBox(height: 24),
+                _ResumeCard(
+                  name: displayNameOf(resumePath),
+                  positionMs: resumeEntry.positionMs,
+                  durationMs: resumeEntry.durationMs,
+                  onTap: () => _openSingle(context, resumePath),
+                ),
+              ],
+              const SizedBox(height: 28),
+              _FeatureGrid(palette: p),
+              const SizedBox(height: 24),
+              Text(
+                '支持格式（由 libmpv / FFmpeg 提供解码）',
+                style: TextStyle(color: p.textSecondary, fontSize: 12),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final ext in _showcaseFormats)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.surface,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: p.divider),
+                      ),
+                      child: Text(
+                        ext,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: p.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 播放列表
+  // ---------------------------------------------------------------------------
+
+  Widget _buildPlaylist(BuildContext context) {
+    final p = StormPalette.of(context);
+    final medias = c.medias;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+          child: _NowPlayingCard(controller: c, onOpenPlayer: onOpenPlayer),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 12, 4),
+          child: Row(
+            children: [
+              Icon(Icons.queue_music_rounded, size: 18, color: p.accent),
+              const SizedBox(width: 6),
+              Text(
+                '播放列表（${medias.length}）',
+                style: TextStyle(
+                  color: p.textPrimary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                tooltip: '添加文件',
+                icon: const Icon(Icons.add_rounded, size: 20),
+                onPressed: () => _pickFiles(context),
+              ),
+              IconButton(
+                tooltip: '添加文件夹',
+                icon: const Icon(Icons.create_new_folder_outlined, size: 20),
+                onPressed: () => _pickFolder(context),
+              ),
+              IconButton(
+                tooltip: '清空列表',
+                icon: const Icon(Icons.delete_sweep_outlined, size: 20),
+                onPressed: c.clearPlaylist,
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            itemCount: medias.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 6),
+            itemBuilder: (context, index) {
+              final path = c.pathAt(index);
+              final isCurrent = index == c.currentIndex;
+              return _PlaylistTile(
+                index: index,
+                path: path,
+                isCurrent: isCurrent,
+                isFavorite: c.isFavorite(path),
+                onTap: () async {
+                  await c.jumpTo(index);
+                  onOpenPlayer();
+                },
+                onToggleFavorite: () => c.toggleFavorite(path),
+                onRemove: () => c.removeAt(index),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 子组件
+// -----------------------------------------------------------------------------
+
+class _GradientButton extends StatelessWidget {
+  const _GradientButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = StormPalette.of(context);
+    return Material(
+      borderRadius: BorderRadius.circular(28),
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: p.brandGradient),
+          borderRadius: BorderRadius.circular(28),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, color: Colors.white, size: 20),
+                const SizedBox(width: 8),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GhostButton extends StatelessWidget {
+  const _GhostButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = StormPalette.of(context);
+    return OutlinedButton.icon(
+      onPressed: onTap,
+      icon: Icon(icon, size: 20),
+      label: Text(
+        label,
+        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      ),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: p.textPrimary,
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        side: BorderSide(color: p.accent.withValues(alpha: 0.55)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      ),
+    );
+  }
+}
+
+class _ResumeCard extends StatelessWidget {
+  const _ResumeCard({
+    required this.name,
+    required this.positionMs,
+    required this.durationMs,
+    required this.onTap,
+  });
+
+  final String name;
+  final int positionMs;
+  final int durationMs;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = StormPalette.of(context);
+    final progress = durationMs > 0 ? (positionMs / durationMs).clamp(0.0, 1.0) : 0.0;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 520),
+      child: Material(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: p.divider),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: p.brandGradient),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.play_arrow_rounded,
+                    color: Colors.white,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '继续播放',
+                        style: TextStyle(
+                          color: p.accent,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: p.textPrimary,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 3,
+                          backgroundColor: p.surfaceAlt,
+                          color: p.accent,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '上次看到 ${formatDuration(Duration(milliseconds: positionMs))}'
+                        ' / ${formatDuration(Duration(milliseconds: durationMs))}',
+                        style: TextStyle(color: p.textSecondary, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: p.textSecondary),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FeatureGrid extends StatelessWidget {
+  const _FeatureGrid({required this.palette});
+
+  final StormPalette palette;
+
+  static const _features = [
+    (Icons.speed_rounded, '全格式硬解', 'MP4/MKV/RMVB/FLV/TS…'),
+    (Icons.subtitles_rounded, '同名字幕', '自动匹配 SRT/ASS/双语'),
+    (Icons.history_rounded, '续播记忆', '下次打开接着看'),
+    (Icons.auto_awesome_rounded, '画质增强', '色彩/锐化/反交错'),
+    (Icons.picture_in_picture_alt_rounded, '画中画', '手机端小窗播放'),
+    (Icons.touch_app_rounded, '手势控制', '亮度/音量/进度'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      alignment: WrapAlignment.center,
+      children: [
+        for (final f in _features)
+          Container(
+            width: 210,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: palette.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: palette.divider),
+            ),
+            child: Row(
+              children: [
+                Icon(f.$1, color: palette.accent, size: 22),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        f.$2,
+                        style: TextStyle(
+                          color: palette.textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        f.$3,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: palette.textSecondary,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _NowPlayingCard extends StatelessWidget {
+  const _NowPlayingCard({required this.controller, required this.onOpenPlayer});
+
+  final PlayerController controller;
+  final VoidCallback onOpenPlayer;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = StormPalette.of(context);
+    final player = controller.player;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            p.accent.withValues(alpha: 0.22),
+            p.surface,
+          ],
+        ),
+        border: Border.all(color: p.accent.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: p.brandGradient),
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: p.accent.withValues(alpha: 0.35),
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: StreamBuilder<bool>(
+              stream: player.stream.playing,
+              initialData: player.state.playing,
+              builder: (context, snap) {
+                final playing = snap.data ?? false;
+                return IconButton(
+                  tooltip: playing ? '暂停' : '播放',
+                  icon: Icon(
+                    playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                    color: Colors.white,
+                    size: 30,
+                  ),
+                  onPressed: controller.togglePlay,
+                );
+              },
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  controller.hasMedia
+                      ? displayNameOf(controller.currentPath)
+                      : '未在播放',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: p.textPrimary,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                StreamBuilder<Duration>(
+                  stream: player.stream.position,
+                  initialData: player.state.position,
+                  builder: (context, posSnap) {
+                    return StreamBuilder<Duration>(
+                      stream: player.stream.duration,
+                      initialData: player.state.duration,
+                      builder: (context, durSnap) {
+                        final pos = posSnap.data ?? Duration.zero;
+                        final dur = durSnap.data ?? Duration.zero;
+                        final progress = dur.inMilliseconds > 0
+                            ? (pos.inMilliseconds / dur.inMilliseconds)
+                                .clamp(0.0, 1.0)
+                            : 0.0;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(
+                                value: progress,
+                                minHeight: 4,
+                                backgroundColor: p.surfaceAlt,
+                                color: p.accent,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              '${formatDuration(pos)} / ${formatDuration(dur)}',
+                              style: TextStyle(
+                                color: p.textSecondary,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          FilledButton.icon(
+            onPressed: onOpenPlayer,
+            icon: const Icon(Icons.open_in_full_rounded, size: 16),
+            label: const Text('进入播放页'),
+            style: FilledButton.styleFrom(
+              backgroundColor: p.accent,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PlaylistTile extends StatelessWidget {
+  const _PlaylistTile({
+    required this.index,
+    required this.path,
+    required this.isCurrent,
+    required this.isFavorite,
+    required this.onTap,
+    required this.onToggleFavorite,
+    required this.onRemove,
+  });
+
+  final int index;
+  final String path;
+  final bool isCurrent;
+  final bool isFavorite;
+  final VoidCallback onTap;
+  final VoidCallback onToggleFavorite;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = StormPalette.of(context);
+    return Material(
+      color: isCurrent ? p.accent.withValues(alpha: 0.12) : p.surface,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isCurrent ? p.accent.withValues(alpha: 0.5) : p.divider,
+            ),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 28,
+                child: Icon(
+                  isCurrent
+                      ? Icons.graphic_eq_rounded
+                      : Icons.play_arrow_outlined,
+                  size: 20,
+                  color: isCurrent ? p.accent : p.textSecondary,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      displayNameOf(path),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: isCurrent ? p.accent : p.textPrimary,
+                        fontSize: 13,
+                        fontWeight:
+                            isCurrent ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${index + 1} · $path',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: p.textSecondary, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: isFavorite ? '取消收藏' : '收藏',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  isFavorite
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
+                  size: 18,
+                  color: isFavorite ? p.danger : p.textSecondary,
+                ),
+                onPressed: onToggleFavorite,
+              ),
+              IconButton(
+                tooltip: '移除',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.close_rounded, size: 18, color: p.textSecondary),
+                onPressed: onRemove,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

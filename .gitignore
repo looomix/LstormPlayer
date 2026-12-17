@@ -1,0 +1,26 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+.idea/
+.vscode/
+
+# 本地生成物 / 凭据（切勿提交）
+android/local.properties
+android/.gradle/
+android/key.properties
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+.env
+*.log
+
+# 系统文件
+.DS_Store
+Thumbs.db

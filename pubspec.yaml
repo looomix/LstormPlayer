@@ -1,0 +1,51 @@
+name: stormplayer
+description: "StormPlayer —— 一套代码覆盖 Android 与桌面端（Windows/macOS/Linux）的纯本地媒体播放器，基于 Flutter + media_kit(libmpv)。"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # 播放内核：media_kit 封装 libmpv（FFmpeg），全格式 / 硬解 / ASS 字幕 / 多音轨
+  media_kit: ^1.2.6
+  media_kit_video: ^2.0.1
+  media_kit_libs_video: ^1.0.7
+  # 文件 / 文件夹选择（Android 走 SAF，桌面走原生对话框）
+  file_picker: ^8.1.2
+  # 本地持久化：偏好设置、续播位置、媒体库
+  shared_preferences: ^2.3.2
+  path_provider: ^2.1.4
+  # 桌面端窗口管理：无边框标题栏、置顶、迷你模式、全屏
+  window_manager: ^0.5.0
+  # 桌面端拖拽文件打开
+  desktop_drop: ^0.5.0
+  # 移动端手势调节屏幕亮度（仅 Android / iOS）
+  screen_brightness: ^2.1.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.1
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/logo.png"
+  adaptive_icon_background: "#0B1B3A"
+  adaptive_icon_foreground: "assets/logo.png"
+  windows:
+    generate: true
+    image_path: "assets/logo.png"
+    icon_size: 256
+  macos:
+    generate: true
+    image_path: "assets/logo.png"
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo.png

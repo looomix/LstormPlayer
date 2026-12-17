@@ -1,0 +1,455 @@
+// ignore_for_file: deprecated_member_use
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+
+import '../../core/format.dart';
+import '../../core/media_formats.dart';
+import '../../core/media_scanner.dart';
+import '../../core/player_controller.dart';
+import '../../core/theme.dart';
+
+/// 媒体库（P3）：收藏、最近播放、本地文件夹聚合。
+class LibraryTab extends StatefulWidget {
+  const LibraryTab({
+    super.key,
+    required this.controller,
+    required this.onOpenPlayer,
+  });
+
+  final PlayerController controller;
+  final VoidCallback onOpenPlayer;
+
+  @override
+  State<LibraryTab> createState() => _LibraryTabState();
+}
+
+class _LibraryTabState extends State<LibraryTab> {
+  final Map<String, List<String>> _scanned = {};
+  final Set<String> _loading = {};
+
+  PlayerController get c => widget.controller;
+
+  void _ensureScanned(List<String> folders) {
+    for (final folder in folders) {
+      if (!_scanned.containsKey(folder) && !_loading.contains(folder)) {
+        _loading.add(folder);
+        scanMediaFolder(folder).then((files) {
+          if (!mounted) return;
+          setState(() {
+            _scanned[folder] = files;
+            _loading.remove(folder);
+          });
+        });
+      }
+    }
+  }
+
+  Future<void> _rescan(String folder) async {
+    setState(() {
+      _scanned.remove(folder);
+      _loading.remove(folder);
+    });
+    _ensureScanned([folder]);
+  }
+
+  Future<void> _addFolder() async {
+    final dir = await FilePicker.platform.getDirectoryPath();
+    if (dir == null) return;
+    await c.addLibraryFolder(dir);
+  }
+
+  Future<void> _playList(List<String> list, int index) async {
+    if (index < 0 || index >= list.length) return;
+    await c.openPaths(list, index: index);
+    widget.onOpenPlayer();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: c,
+      builder: (context, _) {
+        final p = StormPalette.of(context);
+        final folders = c.libraryFolders;
+        _ensureScanned(folders);
+        final favorites = c.favorites.toList()..sort();
+        final recent = c.recentPaths;
+
+        return CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 22, 16, 8),
+                child: Row(
+                  children: [
+                    Text(
+                      '媒体库',
+                      style: TextStyle(
+                        color: p.textPrimary,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const Spacer(),
+                    FilledButton.icon(
+                      onPressed: _addFolder,
+                      icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+                      label: const Text('添加文件夹'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: p.accent,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (folders.isEmpty && favorites.isEmpty && recent.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.video_library_outlined,
+                        size: 64,
+                        color: p.textSecondary,
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        '媒体库还是空的',
+                        style: TextStyle(
+                          color: p.textPrimary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '添加一个文件夹，自动收录其中的视频与音乐',
+                        style: TextStyle(color: p.textSecondary, fontSize: 13),
+                      ),
+                      const SizedBox(height: 18),
+                      OutlinedButton.icon(
+                        onPressed: _addFolder,
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text('添加文件夹'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (recent.isNotEmpty)
+              SliverToBoxAdapter(
+                child: _Section(
+                  title: '最近播放',
+                  icon: Icons.history_rounded,
+                  trailing: TextButton(
+                    onPressed: c.clearRecent,
+                    child: const Text('清空'),
+                  ),
+                  child: Column(
+                    children: [
+                      for (final path in recent.take(8))
+                        _MediaRow(
+                          path: path,
+                          trailingText: _resumeLabel(path),
+                          onTap: () => _playList([path], 0),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            if (favorites.isNotEmpty)
+              SliverToBoxAdapter(
+                child: _Section(
+                  title: '我的收藏（${favorites.length}）',
+                  icon: Icons.favorite_rounded,
+                  child: Column(
+                    children: [
+                      for (final path in favorites.take(30))
+                        _MediaRow(
+                          path: path,
+                          leadingIcon: Icons.favorite_rounded,
+                          leadingColor: p.danger,
+                          onTap: () => _playList([path], 0),
+                          trailing: IconButton(
+                            tooltip: '取消收藏',
+                            icon: Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: p.textSecondary,
+                            ),
+                            onPressed: () => c.toggleFavorite(path),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            for (final folder in folders)
+              SliverToBoxAdapter(
+                child: _buildFolderCard(context, folder),
+              ),
+            const SliverToBoxAdapter(child: SizedBox(height: 24)),
+          ],
+        );
+      },
+    );
+  }
+
+  String? _resumeLabel(String path) {
+    final e = c.resumeFor(path);
+    if (e == null || e.positionMs < 5000) return null;
+    return '看到 ${formatDuration(Duration(milliseconds: e.positionMs))}';
+  }
+
+  Widget _buildFolderCard(BuildContext context, String folder) {
+    final p = StormPalette.of(context);
+    final files = _scanned[folder];
+    final loading = _loading.contains(folder) || files == null;
+    final folderName = folder
+        .replaceAll('\\', '/')
+        .split('/')
+        .where((s) => s.isNotEmpty)
+        .lastOrNull ??
+        folder;
+
+    return _Section(
+      title: folderName,
+      icon: Icons.folder_rounded,
+      subtitle: folder,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: '刷新',
+            icon: const Icon(Icons.refresh_rounded, size: 20),
+            onPressed: () => _rescan(folder),
+          ),
+          IconButton(
+            tooltip: '移除文件夹',
+            icon: const Icon(Icons.remove_circle_outline_rounded, size: 20),
+            onPressed: () {
+              setState(() => _scanned.remove(folder));
+              c.removeLibraryFolder(folder);
+            },
+          ),
+        ],
+      ),
+      child: loading
+          ? const Padding(
+              padding: EdgeInsets.all(20),
+              child: Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2.4),
+                ),
+              ),
+            )
+          : files.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    '没有找到可播放的媒体文件',
+                    style: TextStyle(color: p.textSecondary, fontSize: 13),
+                  ),
+                )
+              : Column(
+                  children: [
+                    for (var i = 0; i < files.length && i < 40; i++)
+                      _MediaRow(
+                        path: files[i],
+                        trailingText: _resumeLabel(files[i]),
+                        onTap: () => _playList(files, i),
+                        onFavorite: () => c.toggleFavorite(files[i]),
+                        isFavorite: c.isFavorite(files[i]),
+                      ),
+                    if (files.length > 40)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            '共 ${files.length} 个文件，仅展示前 40 个',
+                            style: TextStyle(
+                              color: p.textSecondary,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section({
+    required this.title,
+    required this.icon,
+    required this.child,
+    this.subtitle,
+    this.trailing,
+  });
+
+  final String title;
+  final IconData icon;
+  final Widget child;
+  final String? subtitle;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = StormPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+      child: Container(
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: p.divider),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 6, 6),
+              child: Row(
+                children: [
+                  Icon(icon, size: 18, color: p.accent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: p.textPrimary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (subtitle != null)
+                          Text(
+                            subtitle!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: p.textSecondary,
+                              fontSize: 11,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (trailing != null) trailing!,
+                ],
+              ),
+            ),
+            Divider(height: 1, color: p.divider),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MediaRow extends StatelessWidget {
+  const _MediaRow({
+    required this.path,
+    required this.onTap,
+    this.trailingText,
+    this.trailing,
+    this.onFavorite,
+    this.isFavorite = false,
+    this.leadingIcon,
+    this.leadingColor,
+  });
+
+  final String path;
+  final VoidCallback onTap;
+  final String? trailingText;
+  final Widget? trailing;
+  final VoidCallback? onFavorite;
+  final bool isFavorite;
+  final IconData? leadingIcon;
+  final Color? leadingColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = StormPalette.of(context);
+    final ext = extensionOf(path);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: p.surfaceAlt,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Icon(
+                leadingIcon ??
+                    (kAudioExtensions.contains(ext)
+                        ? Icons.music_note_rounded
+                        : Icons.movie_outlined),
+                size: 18,
+                color: leadingColor ?? p.accent,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    displayNameOf(path),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: p.textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  if (trailingText != null)
+                    Text(
+                      trailingText!,
+                      style: TextStyle(color: p.accent, fontSize: 11),
+                    ),
+                ],
+              ),
+            ),
+            if (onFavorite != null)
+              IconButton(
+                tooltip: isFavorite ? '取消收藏' : '收藏',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  isFavorite
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
+                  size: 18,
+                  color: isFavorite ? p.danger : p.textSecondary,
+                ),
+                onPressed: onFavorite,
+              ),
+            if (trailing != null) trailing!,
+          ],
+        ),
+      ),
+    );
+  }
+}
