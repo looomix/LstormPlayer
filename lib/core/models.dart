@@ -367,6 +367,9 @@ class AppSettings {
     this.subtitleEncoding = 'auto',
     this.subtitleBold = true,
     this.subtitleColor = 'FFFFFF',
+    this.subtitleBorder = 3,
+    this.subtitleFontFamily = '',
+    this.keepAssStyle = false,
     this.secondarySubtitle = false,
     this.brightness = 0,
     this.contrast = 0,
@@ -406,6 +409,9 @@ class AppSettings {
   final String subtitleEncoding;
   final bool subtitleBold;
   final String subtitleColor;
+  final double subtitleBorder;
+  final String subtitleFontFamily;
+  final bool keepAssStyle;
   final bool secondarySubtitle;
   final double brightness;
   final double contrast;
@@ -445,6 +451,9 @@ class AppSettings {
     String? subtitleEncoding,
     bool? subtitleBold,
     String? subtitleColor,
+    double? subtitleBorder,
+    String? subtitleFontFamily,
+    bool? keepAssStyle,
     bool? secondarySubtitle,
     double? brightness,
     double? contrast,
@@ -484,6 +493,9 @@ class AppSettings {
       subtitleEncoding: subtitleEncoding ?? this.subtitleEncoding,
       subtitleBold: subtitleBold ?? this.subtitleBold,
       subtitleColor: subtitleColor ?? this.subtitleColor,
+      subtitleBorder: subtitleBorder ?? this.subtitleBorder,
+      subtitleFontFamily: subtitleFontFamily ?? this.subtitleFontFamily,
+      keepAssStyle: keepAssStyle ?? this.keepAssStyle,
       secondarySubtitle: secondarySubtitle ?? this.secondarySubtitle,
       brightness: brightness ?? this.brightness,
       contrast: contrast ?? this.contrast,
@@ -570,6 +582,14 @@ class AppSettings {
     return RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(v) ? v.toUpperCase() : fallback;
   }
 
+  /// 字体族字符串：去除首尾空白并限制长度，非法值回退为空（跟随系统默认）。
+  static String _fontFamily(Object? v) {
+    if (v is! String) return '';
+    final trimmed = v.trim();
+    if (trimmed.isEmpty) return '';
+    return trimmed.length > 64 ? trimmed.substring(0, 64) : trimmed;
+  }
+
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
         resumePlayback: json['resumePlayback'] as bool? ?? true,
         autoSubtitle: json['autoSubtitle'] as bool? ?? true,
@@ -587,6 +607,10 @@ class AppSettings {
             _enum(json['subtitleEncoding'], kSubtitleEncodings, 'auto'),
         subtitleBold: json['subtitleBold'] as bool? ?? true,
         subtitleColor: _color(json['subtitleColor'], 'FFFFFF'),
+        subtitleBorder:
+            _d(json['subtitleBorder'], 3).clamp(0, 8).toDouble(),
+        subtitleFontFamily: _fontFamily(json['subtitleFontFamily']),
+        keepAssStyle: json['keepAssStyle'] as bool? ?? false,
         secondarySubtitle: json['secondarySubtitle'] as bool? ?? false,
         brightness: _d(json['brightness'], 0).clamp(-100, 100).toDouble(),
         contrast: _d(json['contrast'], 0).clamp(-100, 100).toDouble(),
@@ -638,6 +662,9 @@ class AppSettings {
         'subtitleEncoding': subtitleEncoding,
         'subtitleBold': subtitleBold,
         'subtitleColor': subtitleColor,
+        'subtitleBorder': subtitleBorder,
+        'subtitleFontFamily': subtitleFontFamily,
+        'keepAssStyle': keepAssStyle,
         'secondarySubtitle': secondarySubtitle,
         'brightness': brightness,
         'contrast': contrast,

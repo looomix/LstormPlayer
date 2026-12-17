@@ -39,6 +39,9 @@ void main() {
         subtitleFontSize: 30,
         subtitleBottom: 120,
         subtitleDelayMs: 500,
+        subtitleBorder: 5.5,
+        subtitleFontFamily: 'Microsoft YaHei',
+        keepAssStyle: true,
         brightness: 10,
         contrast: -5,
         saturation: 12,
@@ -57,6 +60,8 @@ void main() {
       final s = AppSettings.fromJson({
         'skinId': 'not-a-skin',
         'subtitleFontSize': 999,
+        'subtitleBorder': 999,
+        'subtitleFontFamily': 12345,
         'brightness': -999,
         'sharpen': 5,
         'volume': -20,
@@ -64,6 +69,8 @@ void main() {
       });
       expect(s.skinId, kSkinClassicBlue);
       expect(s.subtitleFontSize, 48);
+      expect(s.subtitleBorder, 8);
+      expect(s.subtitleFontFamily, '');
       expect(s.brightness, -100);
       expect(s.sharpen, 1);
       expect(s.volume, 0);

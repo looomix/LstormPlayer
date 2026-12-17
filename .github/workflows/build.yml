@@ -33,7 +33,11 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter analyze
-      - run: flutter test
+      - run: flutter test --coverage
+      - name: Coverage gate (>= 75%)
+        run: bash tool/check_coverage.sh 75
+      - name: License notices present
+        run: test -s THIRD_PARTY_NOTICES.md && echo "第三方许可证声明已就绪"
 
   android:
     name: Android APK

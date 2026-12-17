@@ -24,10 +24,10 @@
 
 - **格式全**：MP4 / MKV / AVI / WMV / FLV / MOV / RMVB / RM / TS / M2TS / WEBM / VOB / MPG / 3GP；MP3 / FLAC / APE / AAC / M4A / WAV / WMA / OGG / OPUS / AC3 / DTS 等（libmpv / FFmpeg）
 - **解码**：硬件解码可选策略，硬解失败自动回退软解；解码失败自动跳过；支持 `content://`（SAF）文件
-- **系统集成**：Android「打开方式 / 文件关联」、单实例、画中画（8.0+，12+ 自动进入）、音频焦点（来电自动暂停恢复）、播放常亮；桌面无边框自绘标题栏、窗口位置 / 尺寸记忆、迷你模式、拖拽打开、命令行参数打开、自动隐藏鼠标
+- **系统集成**：Android「打开方式 / 文件关联」、画中画（8.0+，12+ 自动进入）、音频焦点（来电自动暂停恢复）、播放常亮；桌面无边框自绘标题栏、窗口位置 / 尺寸记忆、迷你模式、拖拽打开、命令行参数打开、自动隐藏鼠标；macOS / Linux 随包提供文件关联声明
 - **播放**：0.25x–4.0x 倍速 + 音调修正、AB 循环、章节跳转与书签、画面比例 / 旋转 / 方向锁定、截图
 - **音频**：音频延迟、6 组均衡器预设、响度归一化、多声道下混、音轨切换、按文件记忆音轨 / 字幕与首选语言
-- **字幕**：同名字幕自动匹配、编码自动探测（UTF-8/16、GB18030、Big5、Shift_JIS）与手动指定、粗体 / 颜色 / 延迟、双语双字幕、LRC 歌词侧载与浮层
+- **字幕**：同名字幕自动匹配、编码自动探测（UTF-8/16、GB18030、Big5、Shift_JIS）与手动指定、字号 / 位置 / 描边 / 字体 / 粗体 / 颜色 / 延迟、内嵌 ASS 样式保留开关、双语双字幕、LRC 歌词侧载与浮层；支持导入 `mpv.conf` 安全白名单项
 - **画质**：亮度 / 对比度 / 饱和度 / 伽马 / 色相 / 锐化 / 反交错与 4 套预设、HDR 色调映射、GLSL 着色器预设、帧同步补帧
 - **媒体库与播放列表**：文件夹扫描（后台 isolate）、搜索、排序、拖拽排序、去重、清理失效、M3U / M3U8 导入导出、随机播放
 - **统计与主题**：播放次数 / 时长统计与本地诊断导出；三套内置皮肤 + 自定义主题 JSON 导入导出
@@ -42,7 +42,7 @@
 | macOS | 11+ | CI（`macos-latest`） | ✅ CI 构建产出 zip |
 | Linux | x64（GTK3） | CI（`ubuntu-latest`） | ✅ CI 构建产出 tar.gz |
 
-代码质量门禁：`flutter analyze` 0 issues；`flutter test` 47 个用例全部通过。本仓库未在真机 / 实体桌面环境逐一运行测试，如遇问题请提 Issue。
+代码质量门禁：`flutter analyze` 0 issues；`flutter test` 65 个用例全部通过；行覆盖率 84.0%（`flutter test --coverage` + `bash tool/check_coverage.sh 75` 门禁）。本仓库未在真机 / 实体桌面环境逐一运行测试，如遇问题请提 Issue。
 
 ## 从源码构建
 
@@ -77,8 +77,8 @@ lib/
 │   ├── storage.dart            # SharedPreferences 版本化 JSON 持久化（schema v2）
 │   ├── media_formats.dart      # 音视频 / 字幕扩展名
 │   ├── media_scanner.dart      # 文件夹扫描与媒体筛选排序
-│   ├── subtitle_finder.dart / subtitle_encoding.dart / lrc.dart
-│   ├── m3u.dart / chapters.dart / eq.dart
+│   ├── subtitle_finder.dart / subtitle_encoding.dart / subtitle_style.dart / lrc.dart
+│   ├── m3u.dart / chapters.dart / eq.dart / mpv_conf.dart
 │   ├── theme.dart              # 三套皮肤 + 自定义主题
 │   ├── window_service.dart / playback_service.dart / pip_service.dart / intent_service.dart
 │   └── legal.dart / format.dart
@@ -87,8 +87,11 @@ lib/
     ├── player_page.dart        # 播放页：渲染 + 控制层 + 手势 + 快捷键 + 歌词 / 统计
     ├── tabs/                   # 首页播放列表 / 媒体库 / 设置
     └── widgets/                # LOGO / 轨道面板 / 画面音频字幕面板
-test/                         # core_test / media_formats_test / features_test（47 用例）
-.github/workflows/build.yml   # 质量门禁 + Android / Windows / macOS / Linux 构建 + Release 发布
+test/                         # core / media_formats / features / mpv_conf / subtitle_style / widget（65 用例）
+tool/check_coverage.sh        # 行覆盖率门禁脚本
+.github/workflows/build.yml   # 质量门禁（analyze/test/覆盖率/许可证）+ 四端构建 + Release
+.github/dependabot.yml        # 依赖与 Actions 月度更新检查
+THIRD_PARTY_NOTICES.md        # 第三方依赖许可证清单
 ```
 
 ## 快捷键与手势
@@ -110,8 +113,10 @@ test/                         # core_test / media_formats_test / features_test�
 ## 已知限制
 
 - 进度条与媒体库暂无视频缩略图（图标占位）
-- 未接入 MediaSession 通知栏 / 锁屏控制、桌面托盘与系统媒体键、Android TV 遥控器专属焦点、`mpv.conf` 导入
+- 尚未接入 MediaSession 通知栏 / 锁屏控制、桌面系统托盘与全局媒体键、Android TV 遥控器专属焦点
+- 桌面端尚未实现「单实例」：重复启动会打开新窗口；文件关联声明可让系统用 StormPlayer 打开媒体，但已运行实例不会接收新文件
 - 界面文案以中文为主，中英语言偏好已持久化但未做完整 i18n
+- 数据层为 SharedPreferences 版本化 JSON（带上限裁剪），未迁移到 SQLite；超大媒体库场景下查询能力有限
 - Android 11+ 受分区存储限制，媒体库的「文件夹扫描」可能读不到任意目录，建议通过系统文件选择器或「打开方式」添加媒体
 - `player_controller.dart` 与 `player_page.dart` 仍为较大单文件，后续可按职责继续拆分
 - 版本号显示与说明以 `pubspec.yaml` 为准；iOS 未生成工程

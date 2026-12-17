@@ -97,6 +97,15 @@ class SettingsTab extends StatelessWidget {
                   value: s.pitchCorrection,
                   onChanged: controller.setPitchCorrection,
                 ),
+                ListTile(
+                  dense: true,
+                  leading: Icon(Icons.tune_rounded, color: p.accent),
+                  title: const Text('导入 mpv.conf 配置'),
+                  subtitle: const Text(
+                    '仅导入字幕 / 画质 / 音频等安全项；vo、hwdec、网络相关项会被忽略',
+                  ),
+                  onTap: () => _importMpvConf(context),
+                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
                   child: Column(
@@ -363,6 +372,27 @@ class SettingsTab extends StatelessWidget {
                   subtitle: '内封 / 外挂文本字幕使用粗体显示',
                   value: s.subtitleBold,
                   onChanged: controller.setSubtitleBold,
+                ),
+                _SliderRow(
+                  label: '字幕描边',
+                  valueText: s.subtitleBorder.toStringAsFixed(1),
+                  min: 0,
+                  max: 8,
+                  divisions: 16,
+                  value: s.subtitleBorder.clamp(0, 8).toDouble(),
+                  onChanged: controller.setSubtitleBorder,
+                ),
+                _TextFieldRow(
+                  label: '字幕字体',
+                  value: s.subtitleFontFamily,
+                  hint: '留空跟随系统默认',
+                  onCommit: controller.setSubtitleFontFamily,
+                ),
+                _SwitchRow(
+                  title: '保留内嵌 ASS 样式',
+                  subtitle: '关闭时用上面的字幕设置覆盖片源内嵌样式',
+                  value: s.keepAssStyle,
+                  onChanged: controller.setKeepAssStyle,
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -648,6 +678,25 @@ class SettingsTab extends StatelessWidget {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _importMpvConf(BuildContext context) async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        allowMultiple: false,
+        type: FileType.custom,
+        allowedExtensions: const ['conf', 'txt'],
+      );
+      if (result == null) return;
+      final path = result.files.single.path;
+      if (path == null) return;
+      final text = await File(path).readAsString();
+      final summary = await controller.applyMpvConf(text);
+      if (!context.mounted) return;
+      _toast(context, summary);
+    } catch (e) {
+      if (context.mounted) _toast(context, 'mpv.conf 导入失败：$e');
+    }
+  }
+
   Future<void> _exportTheme(BuildContext context) async {
     try {
       final palette = StormPalette.fromSettings(controller.settings);
@@ -849,6 +898,98 @@ class _SliderRow extends StatelessWidget {
               valueText,
               textAlign: TextAlign.right,
               style: TextStyle(color: p.textSecondary, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 单行文本设置：编辑框在失去焦点或按回车时提交。
+class _TextFieldRow extends StatefulWidget {
+  const _TextFieldRow({
+    required this.label,
+    required this.value,
+    required this.hint,
+    required this.onCommit,
+  });
+
+  final String label;
+  final String value;
+  final String hint;
+  final ValueChanged<String> onCommit;
+
+  @override
+  State<_TextFieldRow> createState() => _TextFieldRowState();
+}
+
+class _TextFieldRowState extends State<_TextFieldRow> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.value,
+  );
+
+  @override
+  void didUpdateWidget(covariant _TextFieldRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 外部值变化（如恢复默认）时同步，但不覆盖用户正在输入的内容。
+    if (oldWidget.value != widget.value && _controller.text != widget.value) {
+      _controller.text = widget.value;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _commit() {
+    final text = _controller.text.trim();
+    if (text != widget.value) widget.onCommit(text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = StormPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 128,
+            child: Text(
+              widget.label,
+              style: TextStyle(color: p.textPrimary, fontSize: 13),
+            ),
+          ),
+          Expanded(
+            child: SizedBox(
+              height: 38,
+              child: TextField(
+                controller: _controller,
+                onSubmitted: (_) => _commit(),
+                onTapOutside: (_) {
+                  _commit();
+                  FocusScope.of(context).unfocus();
+                },
+                style: TextStyle(color: p.textPrimary, fontSize: 13),
+                decoration: InputDecoration(
+                  hintText: widget.hint,
+                  hintStyle: TextStyle(color: p.textSecondary, fontSize: 12),
+                  isDense: true,
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: p.divider),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: p.accent),
+                  ),
+                ),
+              ),
             ),
           ),
         ],

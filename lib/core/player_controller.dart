@@ -13,11 +13,13 @@ import 'format.dart';
 import 'lrc.dart';
 import 'm3u.dart';
 import 'media_formats.dart';
+import 'mpv_conf.dart';
 import 'models.dart';
 import 'playback_service.dart';
 import 'storage.dart';
 import 'subtitle_encoding.dart';
 import 'subtitle_finder.dart';
+import 'subtitle_style.dart';
 import 'theme.dart';
 
 /// 播放速率档位（0.25x – 4.0x，覆盖慢放与快速浏览）。
@@ -322,7 +324,7 @@ class PlayerController extends ChangeNotifier {
         final idx = currentIndex;
         if (idx >= 0 && idx + 1 < medias.length) {
           _notice('已跳过无法播放的文件：${displayNameOf(path)}');
-          unawaited(_player.next());
+          unawaited(_skipToNextPlayable());
         }
       });
       return;
@@ -341,18 +343,44 @@ class PlayerController extends ChangeNotifier {
         m.contains('failed to initialize video');
   }
 
+  /// 是否存在可继续播放的下一项。
+  ///
+  /// 跳过本会话中已确认损坏的文件，避免自动跳过时在坏文件之间来回打转。
   bool _playlistHasNext() {
     final idx = currentIndex;
-    return idx >= 0 && idx + 1 < medias.length;
+    if (idx < 0) return false;
+    for (var i = idx + 1; i < medias.length; i++) {
+      if (!_failedPaths.contains(pathAt(i))) return true;
+    }
+    return false;
+  }
+
+  /// 跳转到当前之后第一个未标记为损坏的文件。
+  Future<void> _skipToNextPlayable() async {
+    final idx = currentIndex;
+    if (idx < 0) return;
+    for (var i = idx + 1; i < medias.length; i++) {
+      if (_failedPaths.contains(pathAt(i))) continue;
+      await _player.jump(i);
+      return;
+    }
   }
 
   Future<void> _retryCurrentWithSoftwareDecode() async {
     final path = currentPath;
     if (path.isEmpty) return;
     final pos = _player.state.position;
+    final index = currentIndex;
+    // 关键：media_kit 的 open(Media) 会用单个文件替换整个播放列表。
+    // 这里必须把原列表整体重新 open 并定位到当前项，避免回退软解后丢失队列。
+    final playlist = List<Media>.of(medias);
     try {
       await _setMpv('hwdec', 'no');
-      await _player.open(Media(path), play: true);
+      if (playlist.isNotEmpty && index >= 0 && index < playlist.length) {
+        await _player.open(Playlist(playlist, index: index), play: true);
+      } else {
+        await _player.open(Media(path), play: true);
+      }
       if (pos > const Duration(seconds: 1)) {
         await Future<void>.delayed(const Duration(milliseconds: 500));
         if (!_disposed) await _player.seek(pos);
@@ -365,7 +393,30 @@ class PlayerController extends ChangeNotifier {
   void clearError() {
     _error = null;
     _failedPaths.clear();
+    _skipTimer?.cancel();
+    _skipTimer = null;
     notifyListeners();
+  }
+
+  /// 从错误状态恢复：清除错误提示并从当前位置重新加载媒体。
+  /// 供播放页错误横幅的「重试」按钮使用。
+  Future<void> retryCurrent() async {
+    final path = currentPath;
+    clearError();
+    if (path.isEmpty) return;
+    final index = currentIndex;
+    final playlist = List<Media>.of(medias);
+    _lastMediaPath = ''; // 触发续播 / 字幕 / 轨道等媒体切换钩子重新执行
+    try {
+      if (playlist.isNotEmpty && index >= 0 && index < playlist.length) {
+        await _player.open(Playlist(playlist, index: index), play: true);
+      } else {
+        await _player.open(Media(path), play: true);
+      }
+    } catch (_) {
+      _error = '重试失败，仍无法播放：${displayNameOf(path)}';
+      notifyListeners();
+    }
   }
 
   void _notice(String message) {
@@ -1065,10 +1116,29 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 把当前字幕样式下发给 mpv（字号 / 位置 / 粗体 / 颜色 / 描边 / 字体 / ASS 样式）。
+  /// libass 渲染的字幕会即时应用；内嵌 ASS 自带样式是否保留由 [keepAssStyle] 决定。
+  Future<void> _applySubtitleStyle() async {
+    await _setMpv('sub-font-size', _settings.subtitleFontSize.round().toString());
+    await _setMpv(
+      'sub-pos',
+      subtitleBottomToMpvPos(_settings.subtitleBottom).round().toString(),
+    );
+    await _setMpv('sub-bold', subtitleBoldToMpv(_settings.subtitleBold));
+    await _setMpv('sub-color', subtitleColorToMpv(_settings.subtitleColor));
+    await _setMpv('sub-border-size', subtitleBorderToMpv(_settings.subtitleBorder));
+    await _setMpv('sub-font', subtitleFontToMpv(_settings.subtitleFontFamily));
+    await _setMpv(
+      'sub-ass-override',
+      subtitleAssOverrideToMpv(_settings.keepAssStyle),
+    );
+  }
+
   Future<void> setSubtitleFontSize(double size) async {
     _settings = _settings.copyWith(
       subtitleFontSize: size.clamp(12.0, 48.0).toDouble(),
     );
+    await _setMpv('sub-font-size', _settings.subtitleFontSize.round().toString());
     _storage.writeSettings(_settings);
     notifyListeners();
   }
@@ -1077,12 +1147,17 @@ class PlayerController extends ChangeNotifier {
     _settings = _settings.copyWith(
       subtitleBottom: bottom.clamp(0.0, 300.0).toDouble(),
     );
+    await _setMpv(
+      'sub-pos',
+      subtitleBottomToMpvPos(_settings.subtitleBottom).round().toString(),
+    );
     _storage.writeSettings(_settings);
     notifyListeners();
   }
 
   Future<void> setSubtitleBold(bool bold) async {
     _settings = _settings.copyWith(subtitleBold: bold);
+    await _setMpv('sub-bold', subtitleBoldToMpv(bold));
     _storage.writeSettings(_settings);
     notifyListeners();
   }
@@ -1090,6 +1165,33 @@ class PlayerController extends ChangeNotifier {
   Future<void> setSubtitleColor(String hex) async {
     if (!RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(hex)) return;
     _settings = _settings.copyWith(subtitleColor: hex.toUpperCase());
+    await _setMpv('sub-color', subtitleColorToMpv(hex));
+    _storage.writeSettings(_settings);
+    notifyListeners();
+  }
+
+  Future<void> setSubtitleBorder(double size) async {
+    _settings = _settings.copyWith(
+      subtitleBorder: size.clamp(0.0, 8.0).toDouble(),
+    );
+    await _setMpv('sub-border-size', subtitleBorderToMpv(size));
+    _storage.writeSettings(_settings);
+    notifyListeners();
+  }
+
+  Future<void> setSubtitleFontFamily(String family) async {
+    final value = family.trim().length > 64
+        ? family.trim().substring(0, 64)
+        : family.trim();
+    _settings = _settings.copyWith(subtitleFontFamily: value);
+    await _setMpv('sub-font', subtitleFontToMpv(value));
+    _storage.writeSettings(_settings);
+    notifyListeners();
+  }
+
+  Future<void> setKeepAssStyle(bool keep) async {
+    _settings = _settings.copyWith(keepAssStyle: keep);
+    await _setMpv('sub-ass-override', subtitleAssOverrideToMpv(keep));
     _storage.writeSettings(_settings);
     notifyListeners();
   }
@@ -1101,8 +1203,12 @@ class PlayerController extends ChangeNotifier {
       subtitleDelayMs: 0,
       subtitleBold: true,
       subtitleColor: 'FFFFFF',
+      subtitleBorder: 3,
+      subtitleFontFamily: '',
+      keepAssStyle: false,
     );
     await _setMpv('sub-delay', '0.00');
+    await _applySubtitleStyle();
     await _storage.writeSettings(_settings);
     notifyListeners();
   }
@@ -1189,6 +1295,15 @@ class PlayerController extends ChangeNotifier {
         (next.subtitleDelayMs / 1000).toStringAsFixed(2),
       );
     }
+    if (prev.subtitleFontSize != next.subtitleFontSize ||
+        prev.subtitleBottom != next.subtitleBottom ||
+        prev.subtitleBold != next.subtitleBold ||
+        prev.subtitleColor != next.subtitleColor ||
+        prev.subtitleBorder != next.subtitleBorder ||
+        prev.subtitleFontFamily != next.subtitleFontFamily ||
+        prev.keepAssStyle != next.keepAssStyle) {
+      await _applySubtitleStyle();
+    }
     if (prev.toneMapping != next.toneMapping) {
       await _applyToneMapping(next.toneMapping);
     }
@@ -1244,6 +1359,30 @@ class PlayerController extends ChangeNotifier {
         aspectMode: 'auto',
       ),
     );
+  }
+
+  /// 导入 mpv.conf 片段：只接受白名单属性，逐项下发到当前 libmpv 实例。
+  ///
+  /// 返回人工可读的结果摘要（接受数 / 被拒绝的键 / 非法行数）。该操作不影响
+  /// 已持久化的 AppSettings，也不接管 vo/hwdec 等由 UI 控制的关键项。
+  Future<String> applyMpvConf(String text) async {
+    final result = parseMpvConf(text);
+    final values = collapseMpvConf(result.accepted);
+    var applied = 0;
+    for (final entry in values.entries) {
+      await _setMpv(entry.key, entry.value);
+      applied++;
+    }
+    final sb = StringBuffer('已应用 $applied 项 mpv 配置');
+    if (result.rejectedKeys.isNotEmpty) {
+      sb.write('；忽略不支持项：${result.rejectedKeys.join(', ')}');
+    }
+    if (result.blockedLines > 0) {
+      sb.write('；跳过 ${result.blockedLines} 行非法配置');
+    }
+    final summary = sb.toString();
+    _notice(summary);
+    return summary;
   }
 
   Future<void> setSkin(String skinId) =>
@@ -1360,9 +1499,8 @@ class PlayerController extends ChangeNotifier {
   Future<void> _applyFrameSync(bool enabled) async {
     await _setMpv('video-sync', enabled ? 'display-resample' : 'audio');
     await _setMpv('interpolation', enabled ? 'yes' : 'no');
-    if (enabled) {
-      await _setMpv('tscale', 'oversample');
-    }
+    // 关闭时必须把补帧时改过的 tscale 复原为 mpv 默认，否则会残留 oversample。
+    await _setMpv('tscale', enabled ? 'oversample' : 'bilinear');
   }
 
   Future<void> _applyAspectMode(String mode) async {
@@ -1387,6 +1525,7 @@ class PlayerController extends ChangeNotifier {
     await _setMpv('sub-delay', (_settings.subtitleDelayMs / 1000).toStringAsFixed(2));
     await _setMpv('audio-delay', formatAudioDelay(_settings.audioDelayMs));
     await _setMpv('sub-codepage', _codepageValue(_settings.subtitleEncoding));
+    await _applySubtitleStyle();
     await _setMpv('audio-pitch-correction', _settings.pitchCorrection ? 'yes' : 'no');
     await _applyAudioPipeline();
     await _applyToneMapping(_settings.toneMapping);

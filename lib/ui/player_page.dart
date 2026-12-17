@@ -1222,6 +1222,13 @@ class _PlayerPageState extends State<PlayerPage> {
                       style: const TextStyle(color: Colors.white, fontSize: 13),
                     ),
                   ),
+                  if (c.hasMedia)
+                    IconButton(
+                      tooltip: '重试播放当前文件',
+                      icon: const Icon(Icons.replay_rounded,
+                          color: Colors.white, size: 18),
+                      onPressed: c.retryCurrent,
+                    ),
                   IconButton(
                     icon: const Icon(Icons.close, color: Colors.white, size: 18),
                     onPressed: c.clearError,
