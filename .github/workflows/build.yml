@@ -81,14 +81,14 @@ jobs:
         run: |
           mkdir -p dist-ci
           V=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
-          cp build/app/outputs/flutter-apk/app-release.apk "dist-ci/StormPlayer-${V}-android-universal.apk"
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist-ci/StormPlayer-${V}-android-arm64-v8a.apk" || true
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "dist-ci/StormPlayer-${V}-android-armeabi-v7a.apk" || true
-          cp build/app/outputs/flutter-apk/app-x86_64-release.apk "dist-ci/StormPlayer-${V}-android-x86_64.apk" || true
+          cp build/app/outputs/flutter-apk/app-release.apk "dist-ci/LstormPlayer-${V}-android-universal.apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist-ci/LstormPlayer-${V}-android-arm64-v8a.apk" || true
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "dist-ci/LstormPlayer-${V}-android-armeabi-v7a.apk" || true
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk "dist-ci/LstormPlayer-${V}-android-x86_64.apk" || true
           ls -lh dist-ci
       - uses: actions/upload-artifact@v7
         with:
-          name: StormPlayer-android
+          name: LstormPlayer-android
           path: dist-ci/*
 
   desktop:
@@ -100,13 +100,13 @@ jobs:
         include:
           - os: windows-latest
             target: windows
-            artifact: StormPlayer-windows
+            artifact: LstormPlayer-windows
           - os: macos-latest
             target: macos
-            artifact: StormPlayer-macos
+            artifact: LstormPlayer-macos
           - os: ubuntu-latest
             target: linux
-            artifact: StormPlayer-linux
+            artifact: LstormPlayer-linux
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -127,25 +127,25 @@ jobs:
         shell: pwsh
         run: |
           $v = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value.Split('+')[0]
-          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "StormPlayer-${v}-windows-x64-portable.zip"
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "LstormPlayer-${v}-windows-x64-portable.zip"
       - name: Package (macOS zip)
         if: matrix.os == 'macos-latest'
         run: |
           v=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
           APP=$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' | head -n 1)
-          ditto -c -k --keepParent "$APP" "StormPlayer-${v}-macos.zip"
+          ditto -c -k --keepParent "$APP" "LstormPlayer-${v}-macos.zip"
       - name: Package (Linux tar.gz)
         if: matrix.os == 'ubuntu-latest'
         run: |
           v=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
-          tar -czf "StormPlayer-${v}-linux-x64.tar.gz" -C build/linux/x64/release/bundle .
+          tar -czf "LstormPlayer-${v}-linux-x64.tar.gz" -C build/linux/x64/release/bundle .
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: |
-            StormPlayer-*-windows-x64-portable.zip
-            StormPlayer-*-macos.zip
-            StormPlayer-*-linux-x64.tar.gz
+            LstormPlayer-*-windows-x64-portable.zip
+            LstormPlayer-*-macos.zip
+            LstormPlayer-*-linux-x64.tar.gz
           if-no-files-found: error
 
   release:
@@ -165,5 +165,5 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           ls -lh release-assets
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "StormPlayer $TAG" --notes "StormPlayer $TAG"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "LstormPlayer $TAG" --notes "LstormPlayer $TAG"
           gh release upload "$TAG" release-assets/* --clobber

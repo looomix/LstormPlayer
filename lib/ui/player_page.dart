@@ -21,10 +21,11 @@ import '../core/theme.dart';
 import '../core/window_service.dart';
 import 'widgets/track_sheet.dart';
 import 'widgets/video_settings_sheet.dart';
+import '../core/l10n/l10n.dart';
 
 enum _PanMode { none, seek, volume, brightness }
 
-/// 播放页：Video 渲染 + 暴风风格自定义控制层 + 手势 / 快捷键 / 画质增强 / 画中画。
+/// 播放页：Video 渲染 + 自定义控制层 + 手势 / 快捷键 / 画质增强 / 画中画。
 ///
 /// 桌面快捷键：
 /// - 空格 / K：播放/暂停 · ← / →：±10 秒 · ↑ / ↓：音量 ±5
@@ -200,11 +201,11 @@ class _PlayerPageState extends State<PlayerPage> {
       c.togglePlay();
     } else if (key == LogicalKeyboardKey.arrowLeft) {
       c.seekBy(const Duration(seconds: -10));
-      _showHud(Icons.fast_rewind_rounded, '快退 10 秒', sticky: true);
+      _showHud(Icons.fast_rewind_rounded, tr('快退 10 秒'), sticky: true);
       _hideHudSoon();
     } else if (key == LogicalKeyboardKey.arrowRight) {
       c.seekBy(const Duration(seconds: 10));
-      _showHud(Icons.fast_forward_rounded, '快进 10 秒', sticky: true);
+      _showHud(Icons.fast_forward_rounded, tr('快进 10 秒'), sticky: true);
       _hideHudSoon();
     } else if (key == LogicalKeyboardKey.arrowUp) {
       _adjustVolumeWithHud(5);
@@ -220,7 +221,7 @@ class _PlayerPageState extends State<PlayerPage> {
       setState(() => _showLyrics = !_showLyrics);
       _showHud(
         Icons.lyrics_rounded,
-        _showLyrics ? '歌词已开启' : '歌词已关闭',
+        _showLyrics ? tr('歌词已开启') : tr('歌词已关闭'),
         sticky: true,
       );
       _hideHudSoon();
@@ -234,13 +235,13 @@ class _PlayerPageState extends State<PlayerPage> {
     } else if (key == LogicalKeyboardKey.bracketLeft) {
       c.setSubtitleDelayMs(c.settings.subtitleDelayMs - 100);
       _showHud(Icons.subtitles_rounded,
-          '字幕延迟 ${(c.settings.subtitleDelayMs / 1000).toStringAsFixed(1)}s',
+          trArgs('字幕延迟 {0}s', [(c.settings.subtitleDelayMs / 1000).toStringAsFixed(1)]),
           sticky: true);
       _hideHudSoon();
     } else if (key == LogicalKeyboardKey.bracketRight) {
       c.setSubtitleDelayMs(c.settings.subtitleDelayMs + 100);
       _showHud(Icons.subtitles_rounded,
-          '字幕延迟 ${(c.settings.subtitleDelayMs / 1000).toStringAsFixed(1)}s',
+          trArgs('字幕延迟 {0}s', [(c.settings.subtitleDelayMs / 1000).toStringAsFixed(1)]),
           sticky: true);
       _hideHudSoon();
     } else if (key == LogicalKeyboardKey.escape) {
@@ -263,7 +264,7 @@ class _PlayerPageState extends State<PlayerPage> {
     final volume = player.state.volume.round();
     _showHud(
       delta >= 0 ? Icons.volume_up_rounded : Icons.volume_down_rounded,
-      '音量 $volume%',
+      trArgs('音量 {0}%', [volume]),
       sticky: true,
     );
     _hideHudSoon();
@@ -275,7 +276,7 @@ class _PlayerPageState extends State<PlayerPage> {
 
   Future<void> _rotateWithHud() async {
     final deg = await c.rotateVideo();
-    _showHud(Icons.rotate_right_rounded, '画面旋转至 $deg°', sticky: true);
+    _showHud(Icons.rotate_right_rounded, trArgs('画面旋转至 {0}°', [deg]), sticky: true);
     _hideHudSoon();
   }
 
@@ -286,14 +287,14 @@ class _PlayerPageState extends State<PlayerPage> {
     if (!isDesktopPlatform && size != null && pos != null) {
       if (pos.dx < size.width * 0.35) {
         c.seekBy(const Duration(seconds: -10));
-        _showHud(Icons.fast_rewind_rounded, '快退 10 秒', sticky: true);
+        _showHud(Icons.fast_rewind_rounded, tr('快退 10 秒'), sticky: true);
         _hideHudSoon();
         _showControls();
         return;
       }
       if (pos.dx > size.width * 0.65) {
         c.seekBy(const Duration(seconds: 10));
-        _showHud(Icons.fast_forward_rounded, '快进 10 秒', sticky: true);
+        _showHud(Icons.fast_forward_rounded, tr('快进 10 秒'), sticky: true);
         _hideHudSoon();
         _showControls();
         return;
@@ -311,10 +312,10 @@ class _PlayerPageState extends State<PlayerPage> {
       await SystemChrome.setPreferredOrientations(const [
         DeviceOrientation.portraitUp,
       ]);
-      _showHud(Icons.screen_lock_portrait_rounded, '已锁定竖屏', sticky: true);
+      _showHud(Icons.screen_lock_portrait_rounded, tr('已锁定竖屏'), sticky: true);
     } else {
       await SystemChrome.setPreferredOrientations(const []);
-      _showHud(Icons.screen_rotation_rounded, '已恢复自动旋转', sticky: true);
+      _showHud(Icons.screen_rotation_rounded, tr('已恢复自动旋转'), sticky: true);
     }
     _hideHudSoon();
   }
@@ -367,7 +368,7 @@ class _PlayerPageState extends State<PlayerPage> {
         _panTarget = target;
         _showHud(
           seconds >= 0 ? Icons.fast_forward_rounded : Icons.fast_rewind_rounded,
-          '${seconds >= 0 ? '快进' : '快退'} ${formatSignedSeconds(seconds)}'
+          '${seconds >= 0 ? tr('快进') : tr('快退')} ${formatSignedSeconds(seconds)}'
           '  ·  ${formatDuration(target)}',
           sticky: true,
         );
@@ -381,7 +382,7 @@ class _PlayerPageState extends State<PlayerPage> {
               : (newVolume < 50
                   ? Icons.volume_down_rounded
                   : Icons.volume_up_rounded),
-          '音量 ${newVolume.round()}%',
+          trArgs('音量 {0}%', [newVolume.round()]),
           sticky: true,
         );
       case _PanMode.brightness:
@@ -395,7 +396,7 @@ class _PlayerPageState extends State<PlayerPage> {
           newBrightness < 0.4
               ? Icons.brightness_low_rounded
               : Icons.brightness_high_rounded,
-          '亮度 ${(newBrightness * 100).round()}%',
+          trArgs('亮度 {0}%', [(newBrightness * 100).round()]),
           sticky: true,
         );
       case _PanMode.none:
@@ -428,7 +429,7 @@ class _PlayerPageState extends State<PlayerPage> {
     _longPressing = true;
     _rateBeforeLongPress = player.state.rate;
     c.setRate(2.0);
-    _showHud(Icons.fast_forward_rounded, '2.0x 倍速中（松手恢复）', sticky: true);
+    _showHud(Icons.fast_forward_rounded, tr('2.0x 倍速中（松手恢复）'), sticky: true);
   }
 
   void _onLongPressEnd(LongPressEndDetails details) {
@@ -447,7 +448,7 @@ class _PlayerPageState extends State<PlayerPage> {
     final bytes = await c.screenshot();
     if (!mounted) return;
     if (bytes == null || bytes.isEmpty) {
-      _toast('当前画面无法截图（需要正在播放视频）');
+      _toast(tr('当前画面无法截图（需要正在播放视频）'));
       return;
     }
     try {
@@ -457,9 +458,9 @@ class _PlayerPageState extends State<PlayerPage> {
       final name = 'storm_${DateTime.now().millisecondsSinceEpoch}.png';
       final file = File('${dir.path}$sep$name');
       await file.writeAsBytes(bytes, flush: true);
-      _toast('截图已保存：${file.path}');
+      _toast(trArgs('截图已保存：{0}', [file.path]));
     } catch (e) {
-      _toast('截图保存失败：$e');
+      _toast(trArgs('截图保存失败：{0}', [e]));
     }
   }
 
@@ -548,8 +549,8 @@ class _PlayerPageState extends State<PlayerPage> {
     if (!mounted) return;
     _toast(
       secondary
-          ? '已加载第二字幕：${displayNameOf(path)}'
-          : '已加载字幕：${displayNameOf(path)}',
+          ? trArgs('已加载第二字幕：{0}', [displayNameOf(path)])
+          : trArgs('已加载字幕：{0}', [displayNameOf(path)]),
     );
   }
 
@@ -570,7 +571,7 @@ class _PlayerPageState extends State<PlayerPage> {
                 Padding(
                   padding: const EdgeInsets.only(left: 6, bottom: 10),
                   child: Text(
-                    '播放速度',
+                    tr('播放速度'),
                     style: TextStyle(
                       color: palette.textPrimary,
                       fontSize: 15,
@@ -626,7 +627,7 @@ class _PlayerPageState extends State<PlayerPage> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          '章节与书签',
+                          tr('章节与书签'),
                           style: TextStyle(
                             color: palette.textPrimary,
                             fontSize: 15,
@@ -639,7 +640,7 @@ class _PlayerPageState extends State<PlayerPage> {
                           await c.addBookmark();
                         },
                         icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-                        label: const Text('添加书签'),
+                        label: Text(tr('添加书签')),
                       ),
                     ],
                   ),
@@ -648,7 +649,7 @@ class _PlayerPageState extends State<PlayerPage> {
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       child: Text(
-                        '当前媒体没有内嵌章节信息',
+                        tr('当前媒体没有内嵌章节信息'),
                         style: TextStyle(
                             color: palette.textSecondary, fontSize: 12),
                       ),
@@ -668,7 +669,7 @@ class _PlayerPageState extends State<PlayerPage> {
                               : palette.textSecondary,
                         ),
                         title: Text(
-                          chapters[i].label,
+                          tr(chapters[i].label),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -698,7 +699,7 @@ class _PlayerPageState extends State<PlayerPage> {
                           size: 18, color: palette.accent),
                       const SizedBox(width: 8),
                       Text(
-                        '书签（${bookmarks.length}）',
+                        trArgs('书签（{0}）', [bookmarks.length]),
                         style: TextStyle(
                           color: palette.textPrimary,
                           fontSize: 13,
@@ -711,7 +712,7 @@ class _PlayerPageState extends State<PlayerPage> {
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Text(
-                        '还没有书签。播放到想记住的位置时，点击「添加书签」（桌面端快捷键 B）。',
+                        tr('还没有书签。播放到想记住的位置时，点击「添加书签」（桌面端快捷键 B）。'),
                         style: TextStyle(
                             color: palette.textSecondary, fontSize: 12),
                       ),
@@ -739,7 +740,7 @@ class _PlayerPageState extends State<PlayerPage> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                         trailing: IconButton(
-                          tooltip: '删除书签',
+                          tooltip: tr('删除书签'),
                           visualDensity: VisualDensity.compact,
                           icon: Icon(Icons.close_rounded,
                               size: 18, color: palette.textSecondary),
@@ -787,7 +788,7 @@ class _PlayerPageState extends State<PlayerPage> {
     if (paths.isEmpty) return;
     await c.addPaths(paths);
     if (!mounted) return;
-    _toast('已添加 ${paths.length} 个文件到播放列表');
+    _toast(trArgs('已添加 {0} 个文件到播放列表', [paths.length]));
   }
 
   Future<void> _showPlaylistSheet() async {
@@ -813,7 +814,7 @@ class _PlayerPageState extends State<PlayerPage> {
                             size: 20, color: palette.accent),
                         const SizedBox(width: 8),
                         Text(
-                          '播放列表（$count）',
+                          trArgs('播放列表（{0}）', [count]),
                           style: TextStyle(
                             color: palette.textPrimary,
                             fontSize: 15,
@@ -827,7 +828,7 @@ class _PlayerPageState extends State<PlayerPage> {
                             _addFiles();
                           },
                           icon: const Icon(Icons.playlist_add, size: 18),
-                          label: const Text('添加'),
+                          label: Text(tr('添加')),
                         ),
                       ],
                     ),
@@ -865,7 +866,7 @@ class _PlayerPageState extends State<PlayerPage> {
                             ),
                           ),
                           trailing: IconButton(
-                            tooltip: '移除',
+                            tooltip: tr('移除'),
                             visualDensity: VisualDensity.compact,
                             icon: Icon(Icons.close_rounded,
                                 size: 18, color: palette.textSecondary),
@@ -895,7 +896,7 @@ class _PlayerPageState extends State<PlayerPage> {
   Future<void> _enterPip() async {
     final ok = await PipService.enterPip();
     if (!mounted) return;
-    if (!ok) _toast('当前设备不支持画中画');
+    if (!ok) _toast(tr('当前设备不支持画中画'));
   }
 
   Future<void> _enterMini() async {
@@ -1177,15 +1178,27 @@ class _PlayerPageState extends State<PlayerPage> {
                 ? -1
                 : _chapterIndex(c.chapters, pos.inMilliseconds);
             final lines = <String>[
-              '分辨率: ${w > 0 && h > 0 ? '${w}x$h' : '—'}',
-              '进度: ${formatDuration(pos)} / ${formatDuration(dur)}',
-              '倍速: ${formatRate(player.state.rate)}x · 音量: ${player.state.volume.round()}%',
-              '解码: ${c.engineDescription}',
-              '比例: ${s.aspectMode} · 旋转: ${c.rotation}° · 色调映射: ${s.toneMapping}',
-              '字幕: ${s.subtitleEncoding}${s.secondarySubtitle ? ' · 双语' : ''} · EQ: ${s.eqPreset}',
-              if (chapterIdx >= 0) '章节: ${c.chapters[chapterIdx].label}',
+              trArgs('分辨率: {0}', [w > 0 && h > 0 ? '${w}x$h' : '—']),
+              trArgs('进度: {0} / {1}',
+                  [formatDuration(pos), formatDuration(dur)]),
+              trArgs('倍速: {0}x · 音量: {1}%', [
+                formatRate(player.state.rate),
+                player.state.volume.round(),
+              ]),
+              trArgs('解码: {0}', [c.engineDescription]),
+              trArgs('比例: {0} · 旋转: {1}° · 色调映射: {2}',
+                  [s.aspectMode, c.rotation, s.toneMapping]),
+              trArgs('字幕: {0}{1} · EQ: {2}', [
+                s.subtitleEncoding,
+                s.secondarySubtitle ? ' · ${tr('双语')}' : '',
+                s.eqPreset,
+              ]),
+              if (chapterIdx >= 0) trArgs('章节: {0}', [tr(c.chapters[chapterIdx].label)]),
               if (stat != null)
-                '统计: 播放 ${stat.playCount} 次 · 累计 ${formatDuration(Duration(milliseconds: stat.watchedMs))}',
+                trArgs('统计: 播放 {0} 次 · 累计 {1}', [
+                  stat.playCount,
+                  formatDuration(Duration(milliseconds: stat.watchedMs)),
+                ]),
             ];
             return Container(
               padding: const EdgeInsets.all(10),
@@ -1249,7 +1262,7 @@ class _PlayerPageState extends State<PlayerPage> {
                   ),
                   if (c.hasMedia)
                     IconButton(
-                      tooltip: '重试播放当前文件',
+                      tooltip: tr('重试播放当前文件'),
                       icon: const Icon(Icons.replay_rounded,
                           color: Colors.white, size: 18),
                       onPressed: c.retryCurrent,
@@ -1269,14 +1282,14 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   Widget _buildTopBar(StormPalette palette) {
-    final title = c.hasMedia ? c.displayNameFor(c.currentPath) : '未在播放';
+    final title = c.hasMedia ? c.displayNameFor(c.currentPath) : tr('未在播放');
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Row(
         children: [
           _OverlayIconButton(
             icon: Icons.arrow_back_rounded,
-            tooltip: '返回（Esc）',
+            tooltip: tr('返回（Esc）'),
             onTap: () => Navigator.of(context).maybePop(),
           ),
           Expanded(
@@ -1307,7 +1320,7 @@ class _PlayerPageState extends State<PlayerPage> {
                         .where((e) => e.trim().isNotEmpty)
                         .join(' · ');
                     return Text(
-                      '字幕：${label.isEmpty ? track.codec ?? track.id : label}',
+                      trArgs('字幕：{0}', [label.isEmpty ? track.codec ?? track.id : label]),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -1323,78 +1336,78 @@ class _PlayerPageState extends State<PlayerPage> {
           if (isDesktopPlatform) ...[
             _OverlayIconButton(
               icon: Icons.tune_rounded,
-              tooltip: '画面与字幕',
+              tooltip: tr('画面与字幕'),
               onTap: () => _showDisplaySettings(),
             ),
             _OverlayIconButton(
               icon: Icons.photo_camera_outlined,
-              tooltip: '截图（S）',
+              tooltip: tr('截图（S）'),
               onTap: _takeScreenshot,
             ),
             ValueListenableBuilder<bool>(
               valueListenable: WindowService.pinned,
               builder: (context, pinned, _) => _OverlayIconButton(
                 icon: pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-                tooltip: pinned ? '取消置顶' : '窗口置顶',
+                tooltip: pinned ? tr('取消置顶') : tr('窗口置顶'),
                 active: pinned,
                 onTap: WindowService.toggleAlwaysOnTop,
               ),
             ),
             _OverlayIconButton(
               icon: Icons.picture_in_picture_alt_rounded,
-              tooltip: '迷你模式',
+              tooltip: tr('迷你模式'),
               onTap: _enterMini,
             ),
           ] else ...[
             _OverlayIconButton(
               icon: Icons.tune_rounded,
-              tooltip: '画面与字幕',
+              tooltip: tr('画面与字幕'),
               onTap: () => _showDisplaySettings(),
             ),
             if (PipService.isSupported)
               _OverlayIconButton(
                 icon: Icons.picture_in_picture_alt_rounded,
-                tooltip: '画中画',
+                tooltip: tr('画中画'),
                 onTap: _enterPip,
               ),
             _OverlayIconButton(
               icon: c.isFavorite(c.currentPath)
                   ? Icons.favorite_rounded
                   : Icons.favorite_border_rounded,
-              tooltip: c.isFavorite(c.currentPath) ? '取消收藏' : '收藏',
+              tooltip: c.isFavorite(c.currentPath) ? tr('取消收藏') : tr('收藏'),
               onTap: () => c.toggleFavorite(c.currentPath),
             ),
           ],
           _OverlayIconButton(
             icon: Icons.subtitles_outlined,
-            tooltip: '字幕',
+            tooltip: tr('字幕'),
             onTap: () => _showTracks(subtitle: true),
           ),
           _OverlayIconButton(
             icon: Icons.audiotrack_rounded,
-            tooltip: '音轨',
+            tooltip: tr('音轨'),
             onTap: () => _showTracks(subtitle: false),
           ),
           if (isDesktopPlatform) ...[
             _OverlayIconButton(
               icon: Icons.list_alt_rounded,
-              tooltip: '章节与书签（B 添加书签）',
+              tooltip: tr('章节与书签（B 添加书签）'),
               onTap: _showChaptersBookmarks,
             ),
             _OverlayIconButton(
               icon: Icons.insights_rounded,
-              tooltip: '播放统计 OSD（I）',
+              tooltip: tr('播放统计 OSD（I）'),
               active: _showStats,
               onTap: () => setState(() => _showStats = !_showStats),
             ),
             _OverlayIconButton(
               icon: Icons.rotate_right_rounded,
-              tooltip: '旋转画面（R）',
+              tooltip: tr('旋转画面（R）'),
               onTap: _rotateWithHud,
             ),
           ] else
             PopupMenuButton<String>(
-              tooltip: '更多',
+              tooltip: tr('更多'),
               icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
               onSelected: (value) {
                 switch (value) {
@@ -1412,13 +1425,13 @@ class _PlayerPageState extends State<PlayerPage> {
                     _showRateSheet();
                 }
               },
-              itemBuilder: (ctx) => const [
-                PopupMenuItem(value: 'rotate', child: Text('旋转画面 90°')),
-                PopupMenuItem(value: 'chapters', child: Text('章节与书签')),
-                PopupMenuItem(value: 'stats', child: Text('播放统计信息')),
-                PopupMenuItem(value: 'lyrics', child: Text('显示 / 隐藏歌词')),
-                PopupMenuItem(value: 'orientation', child: Text('锁定 / 解锁屏幕方向')),
-                PopupMenuItem(value: 'rate', child: Text('选择播放速度')),
+              itemBuilder: (ctx) => [
+                PopupMenuItem(value: 'rotate', child: Text(tr('旋转画面 90°'))),
+                PopupMenuItem(value: 'chapters', child: Text(tr('章节与书签'))),
+                PopupMenuItem(value: 'stats', child: Text(tr('播放统计信息'))),
+                PopupMenuItem(value: 'lyrics', child: Text(tr('显示 / 隐藏歌词'))),
+                PopupMenuItem(value: 'orientation', child: Text(tr('锁定 / 解锁屏幕方向'))),
+                PopupMenuItem(value: 'rate', child: Text(tr('选择播放速度'))),
               ],
             ),
         ],
@@ -1544,7 +1557,7 @@ class _PlayerPageState extends State<PlayerPage> {
       children: [
         _OverlayIconButton(
           icon: Icons.skip_previous_rounded,
-          tooltip: '上一个',
+          tooltip: tr('上一个'),
           iconSize: 26,
           onTap: () {
             player.previous();
@@ -1568,7 +1581,7 @@ class _PlayerPageState extends State<PlayerPage> {
         ),
         _OverlayIconButton(
           icon: Icons.skip_next_rounded,
-          tooltip: '下一个',
+          tooltip: tr('下一个'),
           iconSize: 26,
           onTap: () {
             player.next();
@@ -1585,10 +1598,10 @@ class _PlayerPageState extends State<PlayerPage> {
             final (icon, tip) = switch (mode) {
               PlaylistMode.none => (
                   Icons.format_list_bulleted_rounded,
-                  '顺序播放（点击切换）',
+                  tr('顺序播放（点击切换）'),
                 ),
-              PlaylistMode.loop => (Icons.repeat_rounded, '列表循环'),
-              PlaylistMode.single => (Icons.repeat_one_rounded, '单曲循环'),
+              PlaylistMode.loop => (Icons.repeat_rounded, tr('列表循环')),
+              PlaylistMode.single => (Icons.repeat_one_rounded, tr('单曲循环')),
             };
             return _OverlayIconButton(
               icon: icon,
@@ -1607,7 +1620,7 @@ class _PlayerPageState extends State<PlayerPage> {
           builder: (context, snapshot) {
             final rate = snapshot.data ?? 1.0;
             return Tooltip(
-              message: '倍速播放（0.25x–4.0x）',
+              message: tr('倍速播放（0.25x–4.0x）'),
               child: TextButton(
                 onPressed: () {
                   _showRateSheet();
@@ -1633,7 +1646,7 @@ class _PlayerPageState extends State<PlayerPage> {
         if (isDesktopPlatform) _buildVolumeControl(),
         _OverlayIconButton(
           icon: Icons.playlist_play_rounded,
-          tooltip: '播放列表',
+          tooltip: tr('播放列表'),
           onTap: _showPlaylistSheet,
         ),
         ValueListenableBuilder<bool>(
@@ -1644,7 +1657,7 @@ class _PlayerPageState extends State<PlayerPage> {
               icon: active
                   ? Icons.fullscreen_exit_rounded
                   : Icons.fullscreen_rounded,
-              tooltip: active ? '退出全屏（F）' : '全屏（F）',
+              tooltip: active ? tr('退出全屏（F）') : tr('全屏（F）'),
               onTap: _toggleImmersive,
             );
           },
@@ -1668,7 +1681,7 @@ class _PlayerPageState extends State<PlayerPage> {
                   : (volume < 50
                       ? Icons.volume_down_rounded
                       : Icons.volume_up_rounded),
-              tooltip: '静音（M）',
+              tooltip: tr('静音（M）'),
               onTap: () {
                 c.toggleMute();
                 _showControls();
@@ -1775,7 +1788,7 @@ class _BigPlayButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: playing ? '暂停（空格）' : '播放（空格）',
+      message: playing ? tr('暂停（空格）') : tr('播放（空格）'),
       child: GestureDetector(
         onTap: onTap,
         child: Container(

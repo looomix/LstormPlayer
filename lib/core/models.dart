@@ -137,7 +137,7 @@ class WindowBounds {
       };
 }
 
-/// 画质预设（对应暴风影音「左眼键 / 画质增强」的思路，由 mpv 色彩参数实现）。
+/// 画质预设：由 mpv 色彩参数实现的常用画面风格。
 class VideoPreset {
   const VideoPreset({
     required this.id,
@@ -269,7 +269,7 @@ class ShaderPreset {
 
 /// 轻量锐化 + 对比度自适应锐化的 GLSL 片段（mpv 用户着色器语法）。
 const String _kCasLikeShader = '''
-//!DESC StormPlayer CAS
+//!DESC LstormPlayer CAS
 //!HOOK MAIN
 //!BIND HOOKED
 //!SIZE 384 216
@@ -289,7 +289,7 @@ vec4 hook() {
 ''';
 
 const String _kSharpenShader = '''
-//!DESC StormPlayer Sharpen
+//!DESC LstormPlayer Sharpen
 //!HOOK MAIN
 //!BIND HOOKED
 //!SIZE 384 216
@@ -327,11 +327,21 @@ const List<ShaderPreset> kShaderPresets = [
 /// 皮肤标识（与 theme.dart 中的皮肤定义一一对应）。
 const String kSkinClassicBlue = 'classicBlue';
 const String kSkinMidnight = 'midnight';
-const String kSkinAnniversary = 'anniversary';
+const String kSkinPorcelain = 'porcelain';
+const String kSkinAurora = 'aurora';
+const String kSkinEmerald = 'emerald';
+const String kSkinSunset = 'sunset';
+const String kSkinSakura = 'sakura';
+const String kSkinOcean = 'ocean';
 const List<String> kSkinIds = [
   kSkinClassicBlue,
   kSkinMidnight,
-  kSkinAnniversary,
+  kSkinPorcelain,
+  kSkinAurora,
+  kSkinEmerald,
+  kSkinSunset,
+  kSkinSakura,
+  kSkinOcean,
 ];
 
 const Set<String> kHardwareDecodeModes = {'auto-safe', 'auto', 'no'};
@@ -351,7 +361,31 @@ const Set<String> kSubtitleEncodings = {
   'big5',
   'shift_jis',
 };
-const Set<String> kLanguages = {'zh', 'en'};
+/// 界面支持的显示语言：简体中文、繁體中文、英语、韩语、日语、俄语、德语、法语、西班牙语、阿拉伯语。
+const List<String> kLanguageList = [
+  'zh',
+  'zh-Hant',
+  'en',
+  'ko',
+  'ja',
+  'ru',
+  'de',
+  'fr',
+  'es',
+  'ar',
+];
+const Set<String> kLanguages = {
+  'zh',
+  'zh-Hant',
+  'en',
+  'ko',
+  'ja',
+  'ru',
+  'de',
+  'fr',
+  'es',
+  'ar',
+};
 
 /// 应用偏好设置。
 class AppSettings {
@@ -608,7 +642,9 @@ class AppSettings {
         autoSubtitle: _b(json['autoSubtitle'], true),
         skinId: kSkinIds.contains(json['skinId'])
             ? json['skinId'] as String
-            : kSkinClassicBlue,
+            : (json['skinId'] == 'anniversary'
+                ? kSkinPorcelain
+                : kSkinClassicBlue),
         customSkinJson: _s(json['customSkinJson'], ''),
         language: _enum(json['language'], kLanguages, 'zh'),
         subtitleFontSize:

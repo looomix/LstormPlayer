@@ -4,10 +4,10 @@ project(runner LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "stormplayer")
+set(BINARY_NAME "lstormplayer")
 # The unique GTK application identifier for this application. See:
 # https://wiki.gnome.org/HowDoI/ChooseApplicationID
-set(APPLICATION_ID "com.looomix.stormplayer.stormplayer")
+set(APPLICATION_ID "com.looomix.lstormplayer")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
@@ -95,7 +95,7 @@ install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
 
 # 桌面项：随 bundle 一起分发，便于用户在桌面环境中注册文件关联。
-install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/stormplayer.desktop"
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/lstormplayer.desktop"
   DESTINATION "${CMAKE_INSTALL_PREFIX}" COMPONENT Runtime)
 
 install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"

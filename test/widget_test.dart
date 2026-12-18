@@ -1,29 +1,29 @@
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stormplayer/core/models.dart';
-import 'package:stormplayer/core/theme.dart';
-import 'package:stormplayer/ui/widgets/storm_logo.dart';
+import 'package:lstormplayer/core/models.dart';
+import 'package:lstormplayer/core/theme.dart';
+import 'package:lstormplayer/ui/widgets/lstorm_logo.dart';
 
 void main() {
-  testWidgets('StormLogo 在各尺寸下可渲染且不溢出', (tester) async {
+  testWidgets('LstormLogo 在各尺寸下可渲染且不溢出', (tester) async {
     for (final size in <double>[24, 64, 160]) {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: Center(child: StormLogo(size: size)),
+            body: Center(child: LstormLogo(size: size)),
           ),
         ),
       );
-      expect(find.byType(StormLogo), findsOneWidget);
-      final box = tester.renderObject<RenderBox>(find.byType(StormLogo));
+      expect(find.byType(LstormLogo), findsOneWidget);
+      final box = tester.renderObject<RenderBox>(find.byType(LstormLogo));
       expect(box.size.width, size);
       expect(box.size.height, size);
       await tester.pump();
     }
   });
 
-  testWidgets('三套内置皮肤均可构建 ThemeData 且调色板有效', (tester) async {
+  testWidgets('全部内置皮肤均可构建 ThemeData 且调色板有效', (tester) async {
     for (final id in kSkinIds) {
       final palette = StormPalette.fromSettings(
         AppSettings(skinId: id),

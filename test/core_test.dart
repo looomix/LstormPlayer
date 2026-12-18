@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stormplayer/core/format.dart';
-import 'package:stormplayer/core/models.dart';
-import 'package:stormplayer/core/storage.dart';
-import 'package:stormplayer/core/subtitle_finder.dart';
+import 'package:lstormplayer/core/format.dart';
+import 'package:lstormplayer/core/models.dart';
+import 'package:lstormplayer/core/storage.dart';
+import 'package:lstormplayer/core/subtitle_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -139,9 +139,9 @@ void main() {
     test('设置 / 续播 / 播放列表 / 媒体库读写往返', () async {
       SharedPreferences.setMockInitialValues({});
       final storage = await AppStorage.load();
-      const settings = AppSettings(skinId: kSkinAnniversary, volume: 42);
+      const settings = AppSettings(skinId: kSkinPorcelain, volume: 42);
       await storage.writeSettings(settings);
-      expect(storage.readSettings().skinId, kSkinAnniversary);
+      expect(storage.readSettings().skinId, kSkinPorcelain);
       expect(storage.readSettings().volume, 42);
 
       await storage.writeResume({

@@ -7,6 +7,7 @@ import '../../core/media_formats.dart';
 import '../../core/media_scanner.dart';
 import '../../core/player_controller.dart';
 import '../../core/theme.dart';
+import '../../core/l10n/l10n.dart';
 
 /// 媒体库（P3）：收藏、最近播放、本地文件夹聚合。
 class LibraryTab extends StatefulWidget {
@@ -100,7 +101,7 @@ class _LibraryTabState extends State<LibraryTab> {
                 child: Row(
                   children: [
                     Text(
-                      '媒体库',
+                      tr('媒体库'),
                       style: TextStyle(
                         color: p.textPrimary,
                         fontSize: 22,
@@ -114,7 +115,7 @@ class _LibraryTabState extends State<LibraryTab> {
                         child: TextField(
                           decoration: InputDecoration(
                             isDense: true,
-                            hintText: '搜索媒体…',
+                            hintText: tr('搜索媒体…'),
                             hintStyle: TextStyle(
                               color: p.textSecondary,
                               fontSize: 13,
@@ -135,22 +136,22 @@ class _LibraryTabState extends State<LibraryTab> {
                       ),
                       const SizedBox(width: 8),
                       PopupMenuButton<String>(
-                        tooltip: '排序方式',
+                        tooltip: tr('排序方式'),
                         icon: Icon(Icons.sort_rounded,
                             size: 20, color: p.textSecondary),
                         onSelected: (v) => setState(() => _sortBy = v),
-                        itemBuilder: (ctx) => const [
-                          PopupMenuItem(value: 'name', child: Text('按名称')),
-                          PopupMenuItem(value: 'time', child: Text('按修改时间')),
-                          PopupMenuItem(value: 'size', child: Text('按文件大小')),
-                          PopupMenuItem(value: 'path', child: Text('按路径')),
+                        itemBuilder: (ctx) => [
+                          PopupMenuItem(value: 'name', child: Text(tr('按名称'))),
+                          PopupMenuItem(value: 'time', child: Text(tr('按修改时间'))),
+                          PopupMenuItem(value: 'size', child: Text(tr('按文件大小'))),
+                          PopupMenuItem(value: 'path', child: Text(tr('按路径'))),
                         ],
                       ),
                     ],
                     FilledButton.icon(
                       onPressed: _addFolder,
                       icon: const Icon(Icons.create_new_folder_outlined, size: 18),
-                      label: const Text('添加文件夹'),
+                      label: Text(tr('添加文件夹')),
                       style: FilledButton.styleFrom(
                         backgroundColor: p.accent,
                         foregroundColor: Colors.white,
@@ -178,7 +179,7 @@ class _LibraryTabState extends State<LibraryTab> {
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        '媒体库还是空的',
+                        tr('媒体库还是空的'),
                         style: TextStyle(
                           color: p.textPrimary,
                           fontSize: 16,
@@ -187,14 +188,14 @@ class _LibraryTabState extends State<LibraryTab> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '添加一个文件夹，自动收录其中的视频与音乐',
+                        tr('添加一个文件夹，自动收录其中的视频与音乐'),
                         style: TextStyle(color: p.textSecondary, fontSize: 13),
                       ),
                       const SizedBox(height: 18),
                       OutlinedButton.icon(
                         onPressed: _addFolder,
                         icon: const Icon(Icons.add_rounded),
-                        label: const Text('添加文件夹'),
+                        label: Text(tr('添加文件夹')),
                       ),
                     ],
                   ),
@@ -203,11 +204,11 @@ class _LibraryTabState extends State<LibraryTab> {
             if (recent.isNotEmpty)
               SliverToBoxAdapter(
                 child: _Section(
-                  title: '最近播放',
+                  title: tr('最近播放'),
                   icon: Icons.history_rounded,
                   trailing: TextButton(
                     onPressed: c.clearRecent,
-                    child: const Text('清空'),
+                    child: Text(tr('清空')),
                   ),
                   child: Column(
                     children: [
@@ -224,7 +225,7 @@ class _LibraryTabState extends State<LibraryTab> {
             if (favorites.isNotEmpty)
               SliverToBoxAdapter(
                 child: _Section(
-                  title: '我的收藏（${favorites.length}）',
+                  title: trArgs('我的收藏（{0}）', [favorites.length]),
                   icon: Icons.favorite_rounded,
                   child: Column(
                     children: [
@@ -235,7 +236,7 @@ class _LibraryTabState extends State<LibraryTab> {
                           leadingColor: p.danger,
                           onTap: () => _playList([path], 0),
                           trailing: IconButton(
-                            tooltip: '取消收藏',
+                            tooltip: tr('取消收藏'),
                             icon: Icon(
                               Icons.close_rounded,
                               size: 18,
@@ -262,7 +263,7 @@ class _LibraryTabState extends State<LibraryTab> {
   String? _resumeLabel(String path) {
     final e = c.resumeFor(path);
     if (e == null || e.positionMs < 5000) return null;
-    return '看到 ${formatDuration(Duration(milliseconds: e.positionMs))}';
+    return trArgs('看到 {0}', [formatDuration(Duration(milliseconds: e.positionMs))]);
   }
 
   Widget _buildSearchResults(BuildContext context) {
@@ -273,13 +274,13 @@ class _LibraryTabState extends State<LibraryTab> {
       sortBy: _sortBy,
     );
     return _Section(
-      title: '搜索结果（${matches.length}）',
+      title: trArgs('搜索结果（{0}）', [matches.length]),
       icon: Icons.search_rounded,
       child: matches.isEmpty
           ? Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                '没有匹配「${_query.trim()}」的媒体',
+                trArgs('没有匹配「{0}」的媒体', [_query.trim()]),
                 style: TextStyle(color: p.textSecondary, fontSize: 13),
               ),
             )
@@ -297,7 +298,7 @@ class _LibraryTabState extends State<LibraryTab> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
                     child: Text(
-                      '共 ${matches.length} 个结果，仅展示前 80 个，请输入更精确的关键词',
+                      trArgs('共 {0} 个结果，仅展示前 80 个，请输入更精确的关键词', [matches.length]),
                       style: TextStyle(color: p.textSecondary, fontSize: 12),
                     ),
                   ),
@@ -328,12 +329,12 @@ class _LibraryTabState extends State<LibraryTab> {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            tooltip: '刷新',
+            tooltip: tr('刷新'),
             icon: const Icon(Icons.refresh_rounded, size: 20),
             onPressed: () => _rescan(folder),
           ),
           IconButton(
-            tooltip: '移除文件夹',
+            tooltip: tr('移除文件夹'),
             icon: const Icon(Icons.remove_circle_outline_rounded, size: 20),
             onPressed: () {
               setState(() => _scanned.remove(folder));
@@ -357,7 +358,7 @@ class _LibraryTabState extends State<LibraryTab> {
               ? Padding(
                   padding: const EdgeInsets.all(16),
                   child: Text(
-                    '没有找到可播放的媒体文件',
+                    tr('没有找到可播放的媒体文件'),
                     style: TextStyle(color: p.textSecondary, fontSize: 13),
                   ),
                 )
@@ -377,7 +378,7 @@ class _LibraryTabState extends State<LibraryTab> {
                         child: Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            '共 ${files.length} 个文件，仅展示前 40 个',
+                            trArgs('共 {0} 个文件，仅展示前 40 个', [files.length]),
                             style: TextStyle(
                               color: p.textSecondary,
                               fontSize: 12,
@@ -539,7 +540,7 @@ class _MediaRow extends StatelessWidget {
             ),
             if (onFavorite != null)
               IconButton(
-                tooltip: isFavorite ? '取消收藏' : '收藏',
+                tooltip: isFavorite ? tr('取消收藏') : tr('收藏'),
                 visualDensity: VisualDensity.compact,
                 icon: Icon(
                   isFavorite

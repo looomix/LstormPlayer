@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'media_formats.dart';
 
-/// 同名字幕自动匹配（对应暴风影音「自动匹配字幕」）。
+/// 同名字幕自动匹配（同目录、同文件名）。
 ///
 /// 匹配规则（分数从高到低）：
 /// 1. 与视频完全同名：`movie.mkv` → `movie.srt`

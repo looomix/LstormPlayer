@@ -1,9 +1,9 @@
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stormplayer/core/eq.dart';
-import 'package:stormplayer/core/m3u.dart';
-import 'package:stormplayer/core/models.dart';
-import 'package:stormplayer/core/theme.dart';
+import 'package:lstormplayer/core/eq.dart';
+import 'package:lstormplayer/core/m3u.dart';
+import 'package:lstormplayer/core/models.dart';
+import 'package:lstormplayer/core/theme.dart';
 
 void main() {
   group('AppSettings.fromJson 容错', () {

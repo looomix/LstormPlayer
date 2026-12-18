@@ -11,7 +11,7 @@ import 'package:flutter/services.dart';
 class DevicePicker {
   const DevicePicker._();
 
-  static const MethodChannel _channel = MethodChannel('stormplayer/files');
+  static const MethodChannel _channel = MethodChannel('lstormplayer/files');
 
   static bool get isSupported => !kIsWeb && Platform.isAndroid;
 
@@ -36,7 +36,7 @@ class DevicePicker {
   /// `OpenableColumns.DISPLAY_NAME`）。返回值与 [uris] 一一对应，失败的位置为空串。
   ///
   /// 例如 `content://media/external/video/media/1000038173` 本身只有数字 id，
-  /// 必须查询后才能得到 `stormplayer_test.mp4` 这样的可读标题。
+  /// 必须查询后才能得到 `lstormplayer_test.mp4` 这样的可读标题。
   static Future<List<String>> displayNames(List<String> uris) async {
     if (!isSupported || uris.isEmpty) return const <String>[];
     try {

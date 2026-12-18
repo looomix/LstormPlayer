@@ -27,7 +27,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1240, 780);
-  if (!window.Create(L"StormPlayer", origin, size)) {
+  if (!window.Create(L"LstormPlayer", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

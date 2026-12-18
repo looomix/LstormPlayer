@@ -7,12 +7,12 @@ import 'package:flutter/services.dart';
 /// 系统「打开方式 / 文件关联」桥接。
 ///
 /// - Android：原生侧在 `onCreate` / `onNewIntent` 中把 `ACTION_VIEW` 的 URI
-///   通过 `stormplayer/intent` 通道发回 Dart（`getInitialUri` / `onOpened`）。
+///   通过 `lstormplayer/intent` 通道发回 Dart（`getInitialUri` / `onOpened`）。
 /// - 桌面端：使用命令行参数（`main(List<String> args)`）直接传入文件路径。
 class IntentService {
   const IntentService._();
 
-  static const MethodChannel _channel = MethodChannel('stormplayer/intent');
+  static const MethodChannel _channel = MethodChannel('lstormplayer/intent');
   static final StreamController<String> _opened =
       StreamController<String>.broadcast();
   static bool _listening = false;

@@ -5,10 +5,10 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = StormPlayer
+PRODUCT_NAME = LstormPlayer
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.looomix.stormplayer.stormplayer
+PRODUCT_BUNDLE_IDENTIFIER = com.looomix.lstormplayer
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 StormPlayer contributors. MIT License.
+PRODUCT_COPYRIGHT = Copyright © 2026 LstormPlayer contributors. MIT License.

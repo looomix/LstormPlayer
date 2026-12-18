@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../core/legal.dart';
 import '../core/media_formats.dart';
 import '../core/media_scanner.dart';
 import '../core/player_controller.dart';
@@ -15,7 +16,8 @@ import 'player_page.dart';
 import 'tabs/library_tab.dart';
 import 'tabs/player_home_tab.dart';
 import 'tabs/settings_tab.dart';
-import 'widgets/storm_logo.dart';
+import 'widgets/lstorm_logo.dart';
+import '../core/l10n/l10n.dart';
 
 /// 应用外壳：自定义标题栏（桌面）+ 侧边导航（桌面）/ 底部导航（移动端）+ 拖拽打开（桌面）。
 class AppShell extends StatefulWidget {
@@ -73,7 +75,7 @@ class _AppShellState extends State<AppShell> {
           media.add(path);
         } else if (isSubtitleFile(path) && c.hasMedia) {
           await c.loadExternalSubtitle(path);
-          _toast('已加载字幕：${displayNameOf(path)}');
+          _toast(trArgs('已加载字幕：{0}', [displayNameOf(path)]));
         }
       } catch (_) {
         // 忽略无法访问的拖拽项。
@@ -87,7 +89,7 @@ class _AppShellState extends State<AppShell> {
     } else {
       await c.addPaths(media);
       if (!mounted) return;
-      _toast('已添加 ${media.length} 个文件到播放列表');
+      _toast(trArgs('已添加 {0} 个文件到播放列表', [media.length]));
     }
   }
 
@@ -160,22 +162,22 @@ class _AppShellState extends State<AppShell> {
                               height: 64,
                               labelBehavior:
                                   NavigationDestinationLabelBehavior.alwaysShow,
-                              destinations: const [
+                              destinations: [
                                 NavigationDestination(
-                                  icon: Icon(Icons.play_circle_outline_rounded),
-                                  selectedIcon: Icon(Icons.play_circle_rounded),
-                                  label: '播放',
+                                  icon: const Icon(Icons.play_circle_outline_rounded),
+                                  selectedIcon: const Icon(Icons.play_circle_rounded),
+                                  label: tr('播放'),
                                 ),
                                 NavigationDestination(
-                                  icon: Icon(Icons.video_library_outlined),
+                                  icon: const Icon(Icons.video_library_outlined),
                                   selectedIcon:
-                                      Icon(Icons.video_library_rounded),
-                                  label: '媒体库',
+                                      const Icon(Icons.video_library_rounded),
+                                  label: tr('媒体库'),
                                 ),
                                 NavigationDestination(
-                                  icon: Icon(Icons.settings_outlined),
-                                  selectedIcon: Icon(Icons.settings_rounded),
-                                  label: '设置',
+                                  icon: const Icon(Icons.settings_outlined),
+                                  selectedIcon: const Icon(Icons.settings_rounded),
+                                  label: tr('设置'),
                                 ),
                               ],
                             ),
@@ -211,7 +213,7 @@ class _AppShellState extends State<AppShell> {
                                   ),
                                   const SizedBox(height: 12),
                                   Text(
-                                    '松开鼠标，立即播放',
+                                    tr('松开鼠标，立即播放'),
                                     style: TextStyle(
                                       color: palette.textPrimary,
                                       fontSize: 18,
@@ -220,7 +222,7 @@ class _AppShellState extends State<AppShell> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    '支持视频、音频、字幕与文件夹',
+                                    tr('支持视频、音频、字幕与文件夹'),
                                     style: TextStyle(
                                       color: palette.textSecondary,
                                       fontSize: 13,
@@ -286,10 +288,10 @@ class _DesktopTitleBar extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Row(
                   children: [
-                    const StormLogo(size: 22),
+                    const LstormLogo(size: 22),
                     const SizedBox(width: 8),
                     Text(
-                      'StormPlayer',
+                      'LstormPlayer',
                       style: TextStyle(
                         color: p.textPrimary,
                         fontSize: 13,
@@ -308,7 +310,7 @@ class _DesktopTitleBar extends StatelessWidget {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        '纯本地播放器',
+                        tr('纯本地播放器'),
                         style: TextStyle(color: p.accent, fontSize: 10),
                       ),
                     ),
@@ -321,29 +323,29 @@ class _DesktopTitleBar extends StatelessWidget {
             valueListenable: WindowService.pinned,
             builder: (context, pinned, _) => _WinButton(
               icon: pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-              tooltip: pinned ? '取消置顶' : '窗口置顶',
+              tooltip: pinned ? tr('取消置顶') : tr('窗口置顶'),
               active: pinned,
               onTap: WindowService.toggleAlwaysOnTop,
             ),
           ),
           _WinButton(
             icon: Icons.picture_in_picture_alt_rounded,
-            tooltip: '迷你模式',
+            tooltip: tr('迷你模式'),
             onTap: () => WindowService.setMiniMode(true),
           ),
-          const _WinButton(
+          _WinButton(
             icon: Icons.remove_rounded,
-            tooltip: '最小化',
+            tooltip: tr('最小化'),
             onTap: WindowService.minimize,
           ),
-          const _WinButton(
+          _WinButton(
             icon: Icons.crop_square_rounded,
-            tooltip: '最大化 / 还原',
+            tooltip: tr('最大化 / 还原'),
             onTap: WindowService.toggleMaximize,
           ),
           _WinButton(
             icon: Icons.close_rounded,
-            tooltip: '关闭',
+            tooltip: tr('关闭'),
             danger: true,
             onTap: () async {
               await controller.flush();
@@ -436,21 +438,21 @@ class _SideNav extends StatelessWidget {
           _NavItem(
             icon: Icons.play_circle_outline_rounded,
             activeIcon: Icons.play_circle_rounded,
-            label: '播放',
+            label: tr('播放'),
             selected: index == 0,
             onTap: () => onChanged(0),
           ),
           _NavItem(
             icon: Icons.video_library_outlined,
             activeIcon: Icons.video_library_rounded,
-            label: '媒体库',
+            label: tr('媒体库'),
             selected: index == 1,
             onTap: () => onChanged(1),
           ),
           _NavItem(
             icon: Icons.settings_outlined,
             activeIcon: Icons.settings_rounded,
-            label: '设置',
+            label: tr('设置'),
             selected: index == 2,
             onTap: () => onChanged(2),
           ),
@@ -458,7 +460,7 @@ class _SideNav extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: Text(
-              'v2.0.2',
+              'v$kAppVersion',
               style: TextStyle(color: p.textSecondary, fontSize: 11),
             ),
           ),
@@ -579,7 +581,7 @@ class _MiniModeView extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const StormLogo(size: 16),
+                  const LstormLogo(size: 16),
                   const SizedBox(width: 6),
                   Expanded(
                     child: StreamBuilder<Playlist>(
@@ -591,7 +593,7 @@ class _MiniModeView extends StatelessWidget {
                         final title = idx >= 0 && idx < list.length
                             ? controller
                                 .displayNameFor(controller.uriOf(list[idx]))
-                            : 'StormPlayer';
+                            : 'LstormPlayer';
                         return Text(
                           title,
                           maxLines: 1,
@@ -607,12 +609,12 @@ class _MiniModeView extends StatelessWidget {
                   ),
                   _MiniIcon(
                     icon: Icons.open_in_full_rounded,
-                    tooltip: '返回主界面',
+                    tooltip: tr('返回主界面'),
                     onTap: onOpenPlayer,
                   ),
                   _MiniIcon(
                     icon: Icons.close_fullscreen_rounded,
-                    tooltip: '退出迷你模式',
+                    tooltip: tr('退出迷你模式'),
                     onTap: onExit,
                   ),
                 ],

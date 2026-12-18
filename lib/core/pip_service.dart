@@ -11,7 +11,7 @@ import 'package:flutter/services.dart';
 class PipService {
   const PipService._();
 
-  static const MethodChannel _channel = MethodChannel('stormplayer/pip');
+  static const MethodChannel _channel = MethodChannel('lstormplayer/pip');
 
   static bool get isSupported => !kIsWeb && Platform.isAndroid;
 

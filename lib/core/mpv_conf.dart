@@ -1,6 +1,6 @@
 /// mpv.conf / input.conf 兼容导入（纯函数，便于单测）。
 ///
-/// 设计目标：让用户把熟悉的 mpv 配置片段带进 StormPlayer，同时守住应用边界：
+/// 设计目标：让用户把熟悉的 mpv 配置片段带进 LstormPlayer，同时守住应用边界：
 /// - 只解析 `key=value`（mpv.conf）与 `key command`（input.conf）两类行；
 /// - 仅放行一份**白名单**属性，避免用户配置破坏 UI 接管的关键项（vo / hwdec 等）
 ///   或引入网络访问（如 `stream-open-duration`、`http-*`）；

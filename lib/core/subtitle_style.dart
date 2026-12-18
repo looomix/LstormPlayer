@@ -1,6 +1,6 @@
 /// 字幕样式到 mpv 属性的映射（纯函数，便于单测）。
 ///
-/// StormPlayer 的 UI 用更直观的「字号 / 距底部像素」表达字幕样式；
+/// LstormPlayer 的 UI 用更直观的「字号 / 距底部像素」表达字幕样式；
 /// mpv 使用 `sub-font-size`（相对 720p 的字号）与 `sub-pos`（0–150，默认 100）。
 /// 本模块集中处理两者换算，避免各处散落魔法数字。
 library;
@@ -39,7 +39,7 @@ String subtitleBorderToMpv(double size) =>
 /// ASS 样式保留开关 → mpv `sub-ass-override`。
 ///
 /// - `true`：保留内嵌 ASS 自带样式（LibAss 默认行为，mpv 值为 `no`）；
-/// - `false`：用 StormPlayer 的字幕设置覆盖内嵌样式（mpv 值为 `yes`）。
+/// - `false`：用 LstormPlayer 的字幕设置覆盖内嵌样式（mpv 值为 `yes`）。
 /// 注意语义方向：这里 UI 说的是「是否保留」，mpv 说的是「是否覆盖」，两者相反。
 String subtitleAssOverrideToMpv(bool keepAssStyle) =>
     keepAssStyle ? 'no' : 'yes';

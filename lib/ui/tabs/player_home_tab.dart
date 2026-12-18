@@ -11,7 +11,8 @@ import '../../core/m3u.dart';
 import '../../core/media_scanner.dart';
 import '../../core/player_controller.dart';
 import '../../core/theme.dart';
-import '../widgets/storm_logo.dart';
+import '../widgets/lstorm_logo.dart';
+import '../../core/l10n/l10n.dart';
 
 /// 首页「播放」标签：欢迎引导 / 继续播放 / 当前播放列表。
 class PlayerHomeTab extends StatelessWidget {
@@ -73,7 +74,7 @@ class PlayerHomeTab extends StatelessWidget {
     } else {
       await c.addPaths(paths);
       if (!context.mounted) return;
-      _toast(context, '已添加 ${paths.length} 个文件到播放列表');
+      _toast(context, trArgs('已添加 {0} 个文件到播放列表', [paths.length]));
     }
   }
 
@@ -83,7 +84,7 @@ class PlayerHomeTab extends StatelessWidget {
     final files = await scanMediaFolder(dirPath);
     if (!context.mounted) return;
     if (files.isEmpty) {
-      _toast(context, '该文件夹下没有找到可播放的媒体文件');
+      _toast(context, tr('该文件夹下没有找到可播放的媒体文件'));
       return;
     }
     if (!c.hasMedia) {
@@ -92,7 +93,7 @@ class PlayerHomeTab extends StatelessWidget {
     } else {
       await c.addPaths(files);
       if (!context.mounted) return;
-      _toast(context, '已添加 ${files.length} 个文件到播放列表');
+      _toast(context, trArgs('已添加 {0} 个文件到播放列表', [files.length]));
     }
   }
 
@@ -122,11 +123,11 @@ class PlayerHomeTab extends StatelessWidget {
       final count = await c.importM3u(content, baseDir: baseDir);
       if (!context.mounted) return;
       if (count > 0) {
-        _toast(context, '已从 M3U 导入 $count 个条目');
+        _toast(context, trArgs('已从 M3U 导入 {0} 个条目', [count]));
         if (!c.hasMedia) return;
       }
     } catch (e) {
-      if (context.mounted) _toast(context, 'M3U 导入失败：$e');
+      if (context.mounted) _toast(context, trArgs('M3U 导入失败：{0}', [e]));
     }
   }
 
@@ -135,8 +136,8 @@ class PlayerHomeTab extends StatelessWidget {
     try {
       final text = c.exportM3u();
       final path = await FilePicker.platform.saveFile(
-        dialogTitle: '导出播放列表',
-        fileName: 'stormplayer-playlist.m3u',
+        dialogTitle: tr('导出播放列表'),
+        fileName: 'lstormplayer-playlist.m3u',
         bytes: utf8.encode(text),
       );
       if (!context.mounted) return;
@@ -146,10 +147,10 @@ class PlayerHomeTab extends StatelessWidget {
         } catch (_) {
           // saveFile 在部分平台已自动写入，忽略重复写入失败。
         }
-        if (context.mounted) _toast(context, '播放列表已导出：$path');
+        if (context.mounted) _toast(context, trArgs('播放列表已导出：{0}', [path]));
       }
     } catch (e) {
-      if (context.mounted) _toast(context, 'M3U 导出失败：$e');
+      if (context.mounted) _toast(context, trArgs('M3U 导出失败：{0}', [e]));
     }
   }
 
@@ -178,10 +179,10 @@ class PlayerHomeTab extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 720),
           child: Column(
             children: [
-              const StormLogo(size: 92),
+              const LstormLogo(size: 92),
               const SizedBox(height: 16),
               Text(
-                'StormPlayer',
+                'LstormPlayer',
                 style: TextStyle(
                   fontSize: 30,
                   fontWeight: FontWeight.w800,
@@ -191,7 +192,7 @@ class PlayerHomeTab extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                '纯粹 · 本地 · 全格式',
+                tr('纯粹 · 本地 · 全格式'),
                 style: TextStyle(color: p.textSecondary, fontSize: 14),
               ),
               const SizedBox(height: 26),
@@ -202,12 +203,12 @@ class PlayerHomeTab extends StatelessWidget {
                 children: [
                   _GradientButton(
                     icon: Icons.folder_open_rounded,
-                    label: '打开文件',
+                    label: tr('打开文件'),
                     onTap: () => _pickFiles(context),
                   ),
                   _GhostButton(
                     icon: Icons.create_new_folder_outlined,
-                    label: '打开文件夹',
+                    label: tr('打开文件夹'),
                     onTap: () => _pickFolder(context),
                   ),
                 ],
@@ -225,7 +226,7 @@ class PlayerHomeTab extends StatelessWidget {
               _FeatureGrid(palette: p),
               const SizedBox(height: 24),
               Text(
-                '支持格式（由 libmpv / FFmpeg 提供解码）',
+                tr('支持格式（由 libmpv / FFmpeg 提供解码）'),
                 style: TextStyle(color: p.textSecondary, fontSize: 12),
               ),
               const SizedBox(height: 10),
@@ -283,7 +284,7 @@ class PlayerHomeTab extends StatelessWidget {
               Icon(Icons.queue_music_rounded, size: 18, color: p.accent),
               const SizedBox(width: 6),
               Text(
-                '播放列表（${medias.length}）',
+                trArgs('播放列表（{0}）', [medias.length]),
                 style: TextStyle(
                   color: p.textPrimary,
                   fontSize: 14,
@@ -292,17 +293,17 @@ class PlayerHomeTab extends StatelessWidget {
               ),
               const Spacer(),
               IconButton(
-                tooltip: '添加文件',
+                tooltip: tr('添加文件'),
                 icon: const Icon(Icons.add_rounded, size: 20),
                 onPressed: () => _pickFiles(context),
               ),
               IconButton(
-                tooltip: '添加文件夹',
+                tooltip: tr('添加文件夹'),
                 icon: const Icon(Icons.create_new_folder_outlined, size: 20),
                 onPressed: () => _pickFolder(context),
               ),
               IconButton(
-                tooltip: c.settings.shuffle ? '关闭随机播放' : '随机播放',
+                tooltip: c.settings.shuffle ? tr('关闭随机播放') : tr('随机播放'),
                 icon: Icon(
                   Icons.shuffle_rounded,
                   size: 20,
@@ -311,7 +312,7 @@ class PlayerHomeTab extends StatelessWidget {
                 onPressed: c.toggleShuffle,
               ),
               PopupMenuButton<String>(
-                tooltip: '播放列表操作',
+                tooltip: tr('播放列表操作'),
                 icon: const Icon(Icons.more_horiz_rounded, size: 20),
                 onSelected: (value) async {
                   switch (value) {
@@ -332,21 +333,21 @@ class PlayerHomeTab extends StatelessWidget {
                   }
                 },
                 itemBuilder: (ctx) => [
-                  const PopupMenuItem(
-                      value: 'import', child: Text('导入 M3U 播放列表')),
+                  PopupMenuItem(
+                      value: 'import', child: Text(tr('导入 M3U 播放列表'))),
                   PopupMenuItem(
                     value: 'export',
                     enabled: medias.isNotEmpty,
-                    child: const Text('导出为 M3U'),
+                    child: Text(tr('导出为 M3U')),
                   ),
                   const PopupMenuDivider(),
-                  const PopupMenuItem(
-                      value: 'sort_name', child: Text('按文件名排序')),
-                  const PopupMenuItem(value: 'sort_path', child: Text('按路径排序')),
-                  const PopupMenuItem(value: 'dedupe', child: Text('去除重复项')),
-                  const PopupMenuItem(value: 'missing', child: Text('清理失效文件')),
+                  PopupMenuItem(
+                      value: 'sort_name', child: Text(tr('按文件名排序'))),
+                  PopupMenuItem(value: 'sort_path', child: Text(tr('按路径排序'))),
+                  PopupMenuItem(value: 'dedupe', child: Text(tr('去除重复项'))),
+                  PopupMenuItem(value: 'missing', child: Text(tr('清理失效文件'))),
                   const PopupMenuDivider(),
-                  const PopupMenuItem(value: 'clear', child: Text('清空列表')),
+                  PopupMenuItem(value: 'clear', child: Text(tr('清空列表'))),
                 ],
               ),
             ],
@@ -360,7 +361,7 @@ class PlayerHomeTab extends StatelessWidget {
                   size: 14, color: p.textSecondary),
               const SizedBox(width: 4),
               Text(
-                '拖动右侧手柄可调整播放顺序',
+                tr('拖动右侧手柄可调整播放顺序'),
                 style: TextStyle(color: p.textSecondary, fontSize: 11),
               ),
             ],
@@ -550,7 +551,7 @@ class _ResumeCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '继续播放',
+                        tr('继续播放'),
                         style: TextStyle(
                           color: p.accent,
                           fontSize: 11,
@@ -580,7 +581,7 @@ class _ResumeCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '上次看到 ${formatDuration(Duration(milliseconds: positionMs))}'
+                        '${trArgs('上次看到 {0}', [formatDuration(Duration(milliseconds: positionMs))])}'
                         ' / ${formatDuration(Duration(milliseconds: durationMs))}',
                         style: TextStyle(color: p.textSecondary, fontSize: 11),
                       ),
@@ -602,13 +603,13 @@ class _FeatureGrid extends StatelessWidget {
 
   final StormPalette palette;
 
-  static const _features = [
-    (Icons.speed_rounded, '全格式硬解', 'MP4/MKV/RMVB/FLV/TS…'),
-    (Icons.subtitles_rounded, '同名字幕', '自动匹配 SRT/ASS/双语'),
-    (Icons.history_rounded, '续播记忆', '下次打开接着看'),
-    (Icons.auto_awesome_rounded, '画质增强', '色彩/锐化/反交错'),
-    (Icons.picture_in_picture_alt_rounded, '画中画', '手机端小窗播放'),
-    (Icons.touch_app_rounded, '手势控制', '亮度/音量/进度'),
+  static final List<(IconData, String, String)> _features = [
+    (Icons.speed_rounded, tr('全格式硬解'), 'MP4/MKV/RMVB/FLV/TS…'),
+    (Icons.subtitles_rounded, tr('同名字幕'), tr('自动匹配 SRT/ASS/双语')),
+    (Icons.history_rounded, tr('续播记忆'), tr('下次打开接着看')),
+    (Icons.auto_awesome_rounded, tr('画质增强'), tr('色彩/锐化/反交错')),
+    (Icons.picture_in_picture_alt_rounded, tr('画中画'), tr('手机端小窗播放')),
+    (Icons.touch_app_rounded, tr('手势控制'), tr('亮度/音量/进度')),
   ];
 
   @override
@@ -710,7 +711,7 @@ class _NowPlayingCard extends StatelessWidget {
               builder: (context, snap) {
                 final playing = snap.data ?? false;
                 return IconButton(
-                  tooltip: playing ? '暂停' : '播放',
+                  tooltip: playing ? tr('暂停') : tr('播放'),
                   icon: Icon(
                     playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
                     color: Colors.white,
@@ -729,7 +730,7 @@ class _NowPlayingCard extends StatelessWidget {
                 Text(
                   controller.hasMedia
                       ? controller.displayNameFor(controller.currentPath)
-                      : '未在播放',
+                      : tr('未在播放'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -786,7 +787,7 @@ class _NowPlayingCard extends StatelessWidget {
           FilledButton.icon(
             onPressed: onOpenPlayer,
             icon: const Icon(Icons.open_in_full_rounded, size: 16),
-            label: const Text('进入播放页'),
+            label: Text(tr('进入播放页')),
             style: FilledButton.styleFrom(
               backgroundColor: p.accent,
               foregroundColor: Colors.white,
@@ -878,7 +879,7 @@ class _PlaylistTile extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: isFavorite ? '取消收藏' : '收藏',
+                tooltip: isFavorite ? tr('取消收藏') : tr('收藏'),
                 visualDensity: VisualDensity.compact,
                 icon: Icon(
                   isFavorite
@@ -890,7 +891,7 @@ class _PlaylistTile extends StatelessWidget {
                 onPressed: onToggleFavorite,
               ),
               IconButton(
-                tooltip: '移除',
+                tooltip: tr('移除'),
                 visualDensity: VisualDensity.compact,
                 icon:
                     Icon(Icons.close_rounded, size: 18, color: p.textSecondary),

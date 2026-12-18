@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "StormPlayer Open Source Project" "\0"
-            VALUE "FileDescription", "StormPlayer - Local Media Player" "\0"
+            VALUE "CompanyName", "LstormPlayer Open Source Project" "\0"
+            VALUE "FileDescription", "LstormPlayer - Local Media Player" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "stormplayer" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 StormPlayer contributors. MIT License." "\0"
-            VALUE "OriginalFilename", "stormplayer.exe" "\0"
-            VALUE "ProductName", "StormPlayer" "\0"
+            VALUE "InternalName", "lstormplayer" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 LstormPlayer contributors. MIT License." "\0"
+            VALUE "OriginalFilename", "lstormplayer.exe" "\0"
+            VALUE "ProductName", "LstormPlayer" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stormplayer/core/media_formats.dart';
+import 'package:lstormplayer/core/media_formats.dart';
 
 void main() {
   group('media_formats', () {

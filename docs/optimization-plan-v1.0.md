@@ -1,8 +1,8 @@
-# StormPlayer 竞品对标与优化推荐方案（v1.0）
+# LstormPlayer 竞品对标与优化推荐方案（v1.0）
 
 | 项目 | 内容 |
 | --- | --- |
-| 对标对象 | StormPlayer v1.0.0（Flutter 3.50.3 + media_kit 1.2.6 / libmpv） |
+| 对标对象 | LstormPlayer v1.0.0（Flutter 3.50.3 + media_kit 1.2.6 / libmpv） |
 | 数据日期 | 2026-12-17（UTC；GitHub 检索快照） |
 | 样本规模 | 50 个近一年有代码推送（`pushed:>2025-12-17`）的同类项目 |
 | 筛选口径 | 跨端/本地媒体播放器、mpv/libmpv 前端、Android 原生视频播放器、KMP/Compose Multiplatform 播放器；以 Star 数作为"好评/社区认可度"代理指标 |
@@ -12,7 +12,7 @@
 
 ## 1. 结论摘要（TL;DR）
 
-1. **技术选型正确且稀缺**：样本中明确基于 mpv/libmpv 的至少 20 个；同时用一套 Dart 代码覆盖 Android + Windows/macOS/Linux、且定位"纯本地 + 无广告"的只有 `namida`、`harmonoid` 等少数。StormPlayer 的 P1–P4 功能面已覆盖大多数 1k–5k Star 项目的核心能力（续播、字幕匹配、手势、PiP、媒体库、皮肤、画质预设、AB 循环、截图、桌面自绘标题栏/迷你模式/拖拽/快捷键），**方向不需要推翻**。
+1. **技术选型正确且稀缺**：样本中明确基于 mpv/libmpv 的至少 20 个；同时用一套 Dart 代码覆盖 Android + Windows/macOS/Linux、且定位"纯本地 + 无广告"的只有 `namida`、`harmonoid` 等少数。LstormPlayer 的 P1–P4 功能面已覆盖大多数 1k–5k Star 项目的核心能力（续播、字幕匹配、手势、PiP、媒体库、皮肤、画质预设、AB 循环、截图、桌面自绘标题栏/迷你模式/拖拽/快捷键），**方向不需要推翻**。
 2. **最大风险是"不能当默认播放器用"，而不是缺功能**：当前 Android 端没有系统"打开方式"入口、没有 MediaSession/前台服务/音频焦点，INTERNET 权限仍声明在主清单；Android 选文件依赖 `file_picker` 路径而不是 SAF/MediaStore 持久 URI；桌面端没有单实例/文件关联/安装包。对播放器而言，**系统集成完成度决定留存**，全部列为 P0。
 3. **"全格式全能播放"的用户预期需要更强的控制力**：硬解/软解切换与失败回退、画面比例/缩放/旋转、字幕编码探测（GBK/Big5）与双语字幕、音轨语言偏好记忆、章节/书签、进度条缩略图预览、播放统计 OSD，是与 `mpv-android`/`mpvEx`/`IINA`/`mpv.net`/`LLPlayer` 差距最明显、且投入产出比最高的 P1 项。
 4. **画质增强目前偏浅**：现有实现集中在 `sharpen` 属性与亮度/对比度/饱和度/伽马/反交错（见 `lib/core/player_controller.dart` 的画质设置应用逻辑）。相比 `mpv_PlayKit`、`VisionMPV`、`Mpv-infinity`、`QMPlay2` 的 HDR 色调映射、着色器管线（Anime4K/FSR/CAS）、帧同步/补帧，差距最大；建议放到 v2.0，并先验证各 mpv 属性在目标 libmpv 版本上的真实效果。
@@ -49,7 +49,7 @@
 | 2 | [harmonoid/harmonoid](https://github.com/harmonoid/harmonoid) | 4,854 | 2026-12-16 | Flutter 桌面+移动音乐播放器，libmpv/FFmpeg/taglib；媒体库与音频体验标杆 |
 | 3 | [GhostenEditor/Ghosten-Player](https://github.com/GhostenEditor/Ghosten-Player) | 3,522 | 2026-12-17 | Flutter 视频播放器：网盘直连、元数据刮削、IPTV、文件管理、Android TV |
 | 4 | [AimesSoft/NipaPlay-Reload](https://github.com/AimesSoft/NipaPlay-Reload) | 1,926 | 2026-12-17 | Flutter+Rust 跨端本地视频播放器：弹幕、多格式字幕、多音轨、Emby/Jellyfin |
-| 5 | [media-kit/media-kit](https://github.com/media-kit/media-kit) | 1,865 | 2026-12-17 | StormPlayer 正在使用的跨端播放内核（Flutter/Dart + libmpv）；关注其 issue 与升级节奏 |
+| 5 | [media-kit/media-kit](https://github.com/media-kit/media-kit) | 1,865 | 2026-12-17 | LstormPlayer 正在使用的跨端播放内核（Flutter/Dart + libmpv）；关注其 issue 与升级节奏 |
 | 6 | [Moonfin-Client/Moonfin-Core](https://github.com/Moonfin-Client/Moonfin-Core) | 1,379 | 2026-12-17 | Flutter 全平台 Jellyfin 客户端；多端单代码库与媒体库组织 |
 | 7 | [CKopoer/BiliSail](https://github.com/CKopoer/BiliSail) | 1,251 | 2026-12-17 | Flutter 跨平台 B 站客户端，基于 mpv；桌面/移动统一观感 |
 | 8 | [nini22P/iris](https://github.com/nini22P/iris) | 542 | 2026-12-16 | Flutter 轻量视频播放器（Android/Windows，WebDAV）；"轻"定位与我们接近 |
@@ -108,25 +108,25 @@
 
 ### 3.4 从 50 个样本提炼的 8 条共性趋势
 
-1. **内核集中**：mpv/libmpv 是开源播放器前端的事实标准（样本中明确基于 mpv/libmpv 的至少 20 个），其余为 VLC/FFmpeg/Media3/GStreamer。StormPlayer 选 libmpv 正确。
+1. **内核集中**：mpv/libmpv 是开源播放器前端的事实标准（样本中明确基于 mpv/libmpv 的至少 20 个），其余为 VLC/FFmpeg/Media3/GStreamer。LstormPlayer 选 libmpv 正确。
 2. **一套代码多端成为主流增长点**：`animeko`（22.6k）、`piko`、`music-assistant/mobile-app`、`TMPlayer`、`syncplay-mobile` 用 KMP/Compose Multiplatform；`namida`、`harmonoid`、`NipaPlay` 用 Flutter。我们的 Flutter 路线处于主流区间。
 3. **系统深度集成决定留存**：通知栏/锁屏/耳机控制、画中画、SAF/MediaStore、文件关联、媒体键、TV 遥控器，是头部项目的共同底座。
 4. **字幕是差异化主战场**：从"能加载"卷到编码探测、ASS 样式、双语双字幕（LLPlayer）、AI 翻译（LLPlayer、Mpv-infinity）与弹幕（NipaPlay、Ghosten）。
 5. **画质发烧需求真实存在**：mpv_PlayKit（7.9k）、VisionMPV、Mpv-infinity、mpv.net 均把 HDR/Dolby Vision、着色器、补帧、反交错作为核心卖点。
 6. **媒体库体验成为第二界面**：海报墙、继续观看、最近添加、文件夹聚合、收藏、搜索，是 Ghosten/NipaPlay/iris/mochi_player/animeko/tsukimi 的高频能力。
-7. **"本地 + 网络"边界在模糊**：WebDAV、SMB、Jellyfin/Emby、IPTV 在样本中大量出现。StormPlayer 坚持"纯本地"是差异化，但要有意识地明确"不做什么"，并把本地体验做到极致。
+7. **"本地 + 网络"边界在模糊**：WebDAV、SMB、Jellyfin/Emby、IPTV 在样本中大量出现。LstormPlayer 坚持"纯本地"是差异化，但要有意识地明确"不做什么"，并把本地体验做到极致。
 8. **发布工程化是基本功**：多端产物（APK/AAB、桌面安装包）、CI 预构建、版本发布说明，是成熟项目标配；我们目前只有本地 fat APK + debug 签名。
 
 ---
 
-## 4. StormPlayer v1.0.0 现状盘点（对标基线）
+## 4. LstormPlayer v1.0.0 现状盘点（对标基线）
 
 **已具备（P1–P4）**：
 
 - 内核：Flutter + media_kit（libmpv/FFmpeg），全格式音视频，硬解默认开启，硬件解码由底层决定。
 - P1：续播记忆（约每 5 秒落盘，临近结尾清除）、同名字幕自动匹配（语言/双语后缀优先）、字幕字号/位置/延迟、移动端手势（单击/双击/长按 2x/横滑进度/左右竖滑亮度音量）、Android 画中画（按钮 + Home 自动小窗）、后台音频继续播放。
 - P2：桌面自绘无边框标题栏（拖动/双击最大化/置顶/迷你模式/最小化/最大化/关闭）、文件/文件夹/字幕拖拽打开、键盘快捷键、播放列表/音量/倍速/循环/皮肤/画质持久化。
-- P3：文件夹递归扫描（限深 6、限 2000 文件）、收藏、最近播放、续播进度展示；三套皮肤（经典蓝/暗夜黑/十周年银）。
+- P3：文件夹递归扫描（限深 6、限 2000 文件）、收藏、最近播放、续播进度展示；多套内置皮肤 + 自定义主题 JSON。
 - P4：画质预设（标准/鲜艳/影院/锐利）+ 亮度/对比度/饱和度/伽马/锐化/反交错、AB 片段循环、截图。
 - 质量：`flutter analyze` 0 issues，`flutter test` 18 项通过；原创 LOGO 与三端图标；中英双语免责声明、MIT、完整 README。
 
@@ -144,13 +144,13 @@
 | 桌面窗口 | 固定初始尺寸 1240×780；迷你模式前的尺寸/位置仅保存在内存，重启不恢复；无文件关联/单实例/托盘/安装包 |
 | 测试与 CI | 2 个测试文件 18 个单元测试；无 Widget/Golden/集成测试；无 `.github` 工作流 |
 | 依赖 | 无 i18n（`flutter_localizations`/`intl`）、无 `wakelock_plus`、无 `audio_service`/`just_audio`、无数据库、无媒体会话 |
-| 发布物 | `dist/StormPlayer-v1.0.0-android.apk`：87.4 MB 通用包（arm64-v8a/armeabi-v7a/x86_64），debug 签名；无桌面安装包（本机缺 VS C++/Xcode/Linux 工具链） |
+| 发布物 | `dist/LstormPlayer-v1.0.0-android.apk`：87.4 MB 通用包（arm64-v8a/armeabi-v7a/x86_64），debug 签名；无桌面安装包（本机缺 VS C++/Xcode/Linux 工具链） |
 
 ---
 
 ## 5. 对标矩阵：20 个关键能力维度
 
-| # | 能力维度 | 头部同类常见做法（代表项目） | StormPlayer v1.0.0 现状 | 差距 |
+| # | 能力维度 | 头部同类常见做法（代表项目） | LstormPlayer v1.0.0 现状 | 差距 |
 | --- | --- | --- | --- | --- |
 | 1 | 内核与格式覆盖 | libmpv / FFmpeg / VLC / Media3，全格式 + 硬解（mpv-android、mpvEx、IINA、Screenbox） | media_kit + libmpv，全格式，硬解为默认 | 持平 |
 | 2 | 单代码多端 | Flutter（namida、harmonoid）或 KMP/Compose MP（animeko、piko） | Flutter 单代码覆盖 Android + 3 桌面工程 | 持平/略领先（桌面已写但未在 CI 编译） |
@@ -181,10 +181,10 @@
 
 1. **Android 存储模型不可靠**：`file_picker` 在 Android 上常返回缓存副本路径或仅本次有效的路径，`AppStorage` 又持久化了绝对路径与续播 key；升级/清理缓存/重启后列表与续播会失效，且大文件（数 GB 电影）复制缓存会耗尽空间。→ 改用 SAF（`ACTION_OPEN_DOCUMENT` / `ACTION_OPEN_DOCUMENT_TREE` + `takePersistableUriPermission`）或 MediaStore 查询；对 URI 建立 `content://` 播放支持（libmpv 可播 `content://`? 需验证 media_kit 在 Android 对 fd/URI 的支持，常见做法是通过 `fd://` 或复制到代理；nextplayer/mpv-android 走 Android 原生 ContentResolver 打开 fd）。
 2. **后台播放是"伪后台"**：没有前台服务与 MediaSession，Android 8+ 在后台几分钟后系统随时回收进程；没有音频焦点，来电/其他 App 出声时不会自动暂停；耳机拔出不会暂停；锁屏/通知栏/蓝牙耳机按键无法控制。→ 接入 `audio_service` 或 media3 `MediaSessionService`，由原生侧持有播放会话与通知，media_kit 回调同步状态。
-3. **不是系统认可的"播放器"**：`AndroidManifest.xml` 没有 `VIEW` + `video/*`/`audio/*` intent-filter，`MainActivity` 没有 `onNewIntent`；桌面端没有文件关联、命令行参数、单实例。用户从文件管理器点视频时不会出现 StormPlayer。→ 这是"默认播放器"的最低门槛。
+3. **不是系统认可的"播放器"**：`AndroidManifest.xml` 没有 `VIEW` + `video/*`/`audio/*` intent-filter，`MainActivity` 没有 `onNewIntent`；桌面端没有文件关联、命令行参数、单实例。用户从文件管理器点视频时不会出现 LstormPlayer。→ 这是"默认播放器"的最低门槛。
 4. **权限与隐私定位矛盾**：主清单声明 `INTERNET`（media_kit 本地播放通常不需要），与"纯本地无广告"卖点冲突；`WAKE_LOCK` 声明但未使用；没有隐私说明。→ 移除 `INTERNET`（仅 debug/profile 清单保留 Flutter 热重载所需）、真正使用常亮能力、README 增加"零网络/零遥测"承诺。
 5. **出错时没有退路**：没有硬解失败自动回退软解、没有"文件损坏/格式不支持→提示→自动播下一项"、没有 mpv 日志/统计入口。用户遇到花屏/黑屏/无声只能卸载。→ 建 `PlayerDiagnostics`（hwdec、codec、fps、丢帧、缓存）+ 错误事件流 + 日志导出。
-6. **"全格式播放器"的控制力缺失**：画面比例/裁剪/旋转/缩放、声道/音轨延迟、字幕编码（国内大量 GBK SRT）、双语双字幕、音轨语言偏好记忆。这些是暴风/PotPlayer 老用户换机后最直接的"手感"落差。
+6. **"全格式播放器"的控制力缺失**：画面比例/裁剪/旋转/缩放、声道/音轨延迟、字幕编码（国内大量 GBK SRT）、双语双字幕、音轨语言偏好记忆。这些是经典桌面播放器老用户换机后最直接的"手感"落差。
 7. **媒体库只是"文件列表"**：无缩略图、无搜索/排序、无增量索引、扫描在主 isolate；文件多了以后体验会退化。参考 `Ghosten-Player`、`NipaPlay`、`iris`、`mochi_player` 的网格/海报/继续观看。
 8. **数据层天花板**：共享偏好里存 JSON 列表，条目上千后每次读写全量序列化，且没有数据库迁移能力。→ SQLite（drift/sqflite）+ schema version；SharedPreferences 只留轻量设置。
 9. **UI 文件过大与全树重建**：`player_page.dart` 1,254 行；`_tick` 每 5 秒通知 `notifyListeners` 若被整页监听会导致全树重建/进度抖动。→ 拆分 Widget、位置/缓冲用局部 `ValueListenable`/`StreamBuilder`，Controller 拆分为多个服务。
@@ -203,7 +203,7 @@
 | --- | --- | --- | --- | --- | --- |
 | P0-1 | Android 改用 SAF/MediaStore + 持久 URI | nextplayer、NOVA、mpv-android、LocalViewer | 原生桥接 `ACTION_OPEN_DOCUMENT_TREE`（文件夹）与 `ACTION_OPEN_DOCUMENT`（多选文件），`takePersistableUriPermission`；媒体模型由绝对路径改为 `MediaUri`（uri + 显示名 + 可选本地路径）；播放通过 `ContentResolver.openFileDescriptor` 得到 `fd` 交给内核；缓存路径仅作临时兜底 | L | 选择 5GB 文件不产生缓存副本；杀进程冷启动后列表与续播仍可播放；Android 10–15 真机/模拟器通过 |
 | P0-2 | MediaSession + 前台服务 + 音频焦点 | moneytoo/Player、mpv-android、OwnTV | 引入 `audio_service`（或自写 media3 `MediaSessionService`）：通知栏/锁屏 播放/暂停/上一首/下一首/进度/封面；Android 12+ 媒体通知；`AudioFocusRequest`（AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK 处理、来电暂停、永久丢失暂停）；`ACTION_AUDIO_BECOMING_NOISY` 耳机拔出暂停；蓝牙/线控媒体键 | L | 熄屏播放 30 分钟不中断；来电自动暂停、挂断可选恢复；耳机拔出暂停；通知栏/锁屏/蓝牙耳机按键可控 |
-| P0-3 | 系统"打开方式"、文件关联与单实例 | IINA、mpv.net、mpv-android、nextplayer、TMPlayer | Android：`VIEW` intent-filter（`video/*`、`audio/*`、`application/octet-stream` 可选）+ `onNewIntent` + `singleTask`；桌面：解析命令行首参/多参，`window_manager` 已有窗口时激活并转发；Windows 注册表/安装器写关联，macOS `CFBundleDocumentTypes`，Linux `.desktop` MimeType；最小实现可先做"接收参数/Intent 并播放" | M | 文件管理器点视频可选 StormPlayer 并播放；双击文件冷启动直达播放；已运行时再次双击在原窗口替换/追加播放 |
+| P0-3 | 系统"打开方式"、文件关联与单实例 | IINA、mpv.net、mpv-android、nextplayer、TMPlayer | Android：`VIEW` intent-filter（`video/*`、`audio/*`、`application/octet-stream` 可选）+ `onNewIntent` + `singleTask`；桌面：解析命令行首参/多参，`window_manager` 已有窗口时激活并转发；Windows 注册表/安装器写关联，macOS `CFBundleDocumentTypes`，Linux `.desktop` MimeType；最小实现可先做"接收参数/Intent 并播放" | M | 文件管理器点视频可选 LstormPlayer 并播放；双击文件冷启动直达播放；已运行时再次双击在原窗口替换/追加播放 |
 | P0-4 | 移除 INTERNET 权限与隐私最小化 | 项目定位（纯本地）+ 行业"零权限/零遥测"趋势 | 主 `AndroidManifest.xml` 删除 `INTERNET`（Flutter debug 清单会自动保留热重载用网络）；验证 release 本地播放、字幕、截图、PiP 全链路正常；README 增加隐私声明"不联网、无广告、无统计 SDK、不收集数据" | S | Release APK `aapt dump permissions` 无 INTERNET；飞行模式全功能可用；README 隐私声明可查 |
 | P0-5 | 硬解策略、软解回退与错误恢复 | mpv-android、mpvEx、mpv.net、nextplayer | 设置页提供"解码：自动安全/硬件/软件"（mpv `hwdec=auto-safe` / 指定 / `no`）；记录上次播放失败文件与原因，启动/打开时自动降级并提示；监听内核 error/end 事件，坏文件弹 SnackBar 并自动跳到下一项；保留手动重试 | M | 构造/寻找一个硬解花屏样本，自动或一键回退软解后正常；删除中的文件/损坏文件不卡死且自动下一项 |
 | P0-6 | 播放常亮与屏保/休眠抑制 | IINA、mpv.net、Screenbox | Android：`FLAG_KEEP_SCREEN_ON` 随播放状态（或 `wakelock_plus`）；桌面：mpv `stop-screensaver=yes`（media_kit 需确认透传，或原生 powerSaveBlocker）；暂停/退出/后台恢复系统行为；不使用 `WAKE_LOCK` 则移除该权限 | S | 手机播放 10 分钟不熄屏、暂停后按系统设置熄灭；桌面播放期间不触发屏保/休眠；退出播放页恢复 |
@@ -277,7 +277,7 @@
 2. P0-1（SAF/MediaStore）——决定选片与续播是否可靠；
 3. P0-3 + P0-4（系统打开方式/单实例 + 去掉 INTERNET 权限）——决定能否当默认播放器与信任感；
 4. P0-7 + P0-8（CI 四端构建 + 正式签名/分 ABI/桌面安装包）——决定能否被用户安装与持续迭代；
-5. P1-3 + P1-5 + P1-4（比例旋转/字幕编码与样式/音轨记忆）——决定"全能播放器"手感是否对标暴风/PotPlayer 老用户预期。
+5. P1-3 + P1-5 + P1-4（比例旋转/字幕编码与样式/音轨记忆）——决定"全能播放器"手感是否对标经典桌面播放器的老用户预期。
 
 ---
 
@@ -311,5 +311,5 @@
 ## 11. 数据来源
 
 - GitHub 仓库搜索 API（`search_repositories`）：查询时间 2026-12-17（UTC），查询式见第 2 节；50 个项目的 Star、最近活跃日期（`updated_at` 日期部分）与简介均来自本次返回结果。
-- StormPlayer 现状来自本仓库 v1.0.0 源码实测：`android/app/src/main/AndroidManifest.xml`、`android/app/src/main/kotlin/.../MainActivity.kt`、`lib/core/*`、`lib/ui/*`、`pubspec.yaml`、`test/*`、`README.md`。
+- LstormPlayer 现状来自本仓库 v1.0.0 源码实测：`android/app/src/main/AndroidManifest.xml`、`android/app/src/main/kotlin/.../MainActivity.kt`、`lib/core/*`、`lib/ui/*`、`pubspec.yaml`、`test/*`、`README.md`。
 - 所有项目链接可在第 3 节表格中直接访问；Star 为检索快照值，复核时可能变化。

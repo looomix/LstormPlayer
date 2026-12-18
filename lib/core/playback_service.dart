@@ -89,7 +89,7 @@ String buildDiagnostics({
 }) {
   final now = DateTime.now().toIso8601String();
   final sb = StringBuffer()
-    ..writeln('StormPlayer 诊断信息')
+    ..writeln('LstormPlayer 诊断信息')
     ..writeln('生成时间: $now')
     ..writeln('版本: $appVersion')
     ..writeln('系统: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}')

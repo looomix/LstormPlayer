@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 
 import 'models.dart';
 
-/// 三套皮肤：向早年暴风影音的经典蓝银配色致敬，但全部重新设计。
+/// 内置皮肤：深色与浅色并存，覆盖不同审美与使用场景。
+/// 名称与描述使用中文作为文案键，由 `l10n.dart` 按当前界面语言翻译。
 class StormPalette extends ThemeExtension<StormPalette> {
   const StormPalette({
     required this.id,
@@ -47,7 +48,7 @@ class StormPalette extends ThemeExtension<StormPalette> {
   static const StormPalette classicBlue = StormPalette(
     id: kSkinClassicBlue,
     label: '经典蓝',
-    description: '深蓝夜幕 + 电光青，经典播放器气质',
+    description: '深蓝夜幕 + 电光青，沉稳耐看',
     brightness: Brightness.dark,
     background: Color(0xFF0A1220),
     surface: Color(0xFF111D31),
@@ -80,10 +81,10 @@ class StormPalette extends ThemeExtension<StormPalette> {
     isDark: true,
   );
 
-  static const StormPalette anniversary = StormPalette(
-    id: kSkinAnniversary,
-    label: '十周年银',
-    description: '银白拉丝质感，明亮清爽',
+  static const StormPalette porcelain = StormPalette(
+    id: kSkinPorcelain,
+    label: '晨雾白',
+    description: '柔和浅色，日间使用清爽护眼',
     brightness: Brightness.light,
     background: Color(0xFFEDF2F8),
     surface: Color(0xFFFFFFFF),
@@ -98,7 +99,106 @@ class StormPalette extends ThemeExtension<StormPalette> {
     isDark: false,
   );
 
-  static const List<StormPalette> all = [classicBlue, midnight, anniversary];
+  static const StormPalette aurora = StormPalette(
+    id: kSkinAurora,
+    label: '极光紫',
+    description: '深邃紫夜与霓虹青，梦幻科技感',
+    brightness: Brightness.dark,
+    background: Color(0xFF0E0B1F),
+    surface: Color(0xFF171331),
+    surfaceAlt: Color(0xFF221B45),
+    titleBar: Color(0xFF120E28),
+    accent: Color(0xFF8B5CF6),
+    accentAlt: Color(0xFF22D3EE),
+    textPrimary: Color(0xFFF3F0FF),
+    textSecondary: Color(0xFFA59FC7),
+    divider: Color(0xFF2A2255),
+    danger: Color(0xFFFF5C7A),
+    isDark: true,
+  );
+
+  static const StormPalette emerald = StormPalette(
+    id: kSkinEmerald,
+    label: '森野绿',
+    description: '墨绿林影配青柠光束，沉静自然',
+    brightness: Brightness.dark,
+    background: Color(0xFF07130F),
+    surface: Color(0xFF0E1F19),
+    surfaceAlt: Color(0xFF163028),
+    titleBar: Color(0xFF0A1914),
+    accent: Color(0xFF34D399),
+    accentAlt: Color(0xFFA3E635),
+    textPrimary: Color(0xFFEFFBF7),
+    textSecondary: Color(0xFF8FB3A6),
+    divider: Color(0xFF1D3B31),
+    danger: Color(0xFFFF6B6B),
+    isDark: true,
+  );
+
+  static const StormPalette sunset = StormPalette(
+    id: kSkinSunset,
+    label: '暮光橙',
+    description: '暖棕底色与落日金橙，温润复古',
+    brightness: Brightness.dark,
+    background: Color(0xFF190D08),
+    surface: Color(0xFF26140D),
+    surfaceAlt: Color(0xFF342016),
+    titleBar: Color(0xFF1F100A),
+    accent: Color(0xFFFF8A3D),
+    accentAlt: Color(0xFFFFC857),
+    textPrimary: Color(0xFFFFF4EC),
+    textSecondary: Color(0xFFC4A494),
+    divider: Color(0xFF3D281C),
+    danger: Color(0xFFFF5C63),
+    isDark: true,
+  );
+
+  static const StormPalette sakura = StormPalette(
+    id: kSkinSakura,
+    label: '樱霞粉',
+    description: '轻盈粉白与莓果色，温柔明快',
+    brightness: Brightness.light,
+    background: Color(0xFFFFF3F6),
+    surface: Color(0xFFFFFFFF),
+    surfaceAlt: Color(0xFFFFE3EC),
+    titleBar: Color(0xFFFFF8FA),
+    accent: Color(0xFFE5488A),
+    accentAlt: Color(0xFFFF8FB8),
+    textPrimary: Color(0xFF3A1826),
+    textSecondary: Color(0xFF8C6675),
+    divider: Color(0xFFF6D5E0),
+    danger: Color(0xFFD9304F),
+    isDark: false,
+  );
+
+  static const StormPalette ocean = StormPalette(
+    id: kSkinOcean,
+    label: '碧海青',
+    description: '深海青蓝配薄荷光，清凉通透',
+    brightness: Brightness.dark,
+    background: Color(0xFF05161B),
+    surface: Color(0xFF0A242B),
+    surfaceAlt: Color(0xFF10343D),
+    titleBar: Color(0xFF071C22),
+    accent: Color(0xFF14C8C8),
+    accentAlt: Color(0xFF5EEAD4),
+    textPrimary: Color(0xFFEDFCFC),
+    textSecondary: Color(0xFF88AFB5),
+    divider: Color(0xFF18414A),
+    danger: Color(0xFFFF5C63),
+    isDark: true,
+  );
+
+  static const List<StormPalette> all = [
+    classicBlue,
+    midnight,
+    porcelain,
+    aurora,
+    emerald,
+    sunset,
+    sakura,
+    ocean,
+  ];
 
   /// 自定义主题的 id 前缀，导入的 JSON 主题使用 `custom:<名称>` 形式。
   static const String customPrefix = 'custom:';
@@ -107,7 +207,14 @@ class StormPalette extends ThemeExtension<StormPalette> {
 
   static StormPalette byId(String id) => switch (id) {
         kSkinMidnight => midnight,
-        kSkinAnniversary => anniversary,
+        kSkinPorcelain => porcelain,
+        // 兼容旧版本保存的皮肤 id。
+        'anniversary' => porcelain,
+        kSkinAurora => aurora,
+        kSkinEmerald => emerald,
+        kSkinSunset => sunset,
+        kSkinSakura => sakura,
+        kSkinOcean => ocean,
         _ => classicBlue,
       };
 
@@ -153,7 +260,7 @@ class StormPalette extends ThemeExtension<StormPalette> {
       if (map is! Map) return null;
       final m = Map<String, dynamic>.from(map);
       final isDark = m['isDark'] is bool ? m['isDark'] as bool : true;
-      final fallback = isDark ? classicBlue : anniversary;
+      final fallback = isDark ? classicBlue : porcelain;
       final rawLabel = m['label'];
       final label = rawLabel is String ? rawLabel.trim() : '';
       if (label.isEmpty || label.length > 40) return null;

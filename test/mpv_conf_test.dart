@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stormplayer/core/mpv_conf.dart';
+import 'package:lstormplayer/core/mpv_conf.dart';
 
 void main() {
   group('parseMpvConf', () {

@@ -3,13 +3,16 @@ import 'dart:async';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'core/device_picker.dart';
 import 'core/intent_service.dart';
+import 'core/l10n/l10n.dart';
 import 'core/media_formats.dart';
 import 'core/playback_service.dart';
+import 'core/models.dart';
 import 'core/player_controller.dart';
 import 'core/storage.dart';
 import 'core/theme.dart';
@@ -22,6 +25,7 @@ Future<void> main(List<String> args) async {
   MediaKit.ensureInitialized();
   final storage = await AppStorage.load();
   final controller = PlayerController(storage: storage);
+  setL10nLang(controller.settings.language);
 
   // 音频焦点：来电 / 其他 App 播放时自动暂停并恢复。
   unawaited(
@@ -41,7 +45,7 @@ Future<void> main(List<String> args) async {
   // setProperty / open 会等待 VideoController；若在 runApp 之前 await
   // restoreSession，会形成「main 等 VideoController → VideoController 等首帧
   // → 首帧等 runApp → runApp 等 main」的死锁（Android 上表现为启动白屏）。
-  runApp(StormPlayerApp(controller: controller));
+  runApp(LstormPlayerApp(controller: controller));
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(_bootstrapPlayback(controller, args));
   });
@@ -90,16 +94,16 @@ Future<void> _bindExternalOpen(
   }
 }
 
-class StormPlayerApp extends StatefulWidget {
-  const StormPlayerApp({super.key, required this.controller});
+class LstormPlayerApp extends StatefulWidget {
+  const LstormPlayerApp({super.key, required this.controller});
 
   final PlayerController controller;
 
   @override
-  State<StormPlayerApp> createState() => _StormPlayerAppState();
+  State<LstormPlayerApp> createState() => _LstormPlayerAppState();
 }
 
-class _StormPlayerAppState extends State<StormPlayerApp> {
+class _LstormPlayerAppState extends State<LstormPlayerApp> {
   AppLifecycleListener? _lifecycle;
 
   @override
@@ -130,15 +134,27 @@ class _StormPlayerAppState extends State<StormPlayerApp> {
     return AnimatedBuilder(
       animation: widget.controller,
       builder: (context, _) {
-        final palette = StormPalette.fromSettings(widget.controller.settings);
+        final settings = widget.controller.settings;
+        setL10nLang(settings.language);
+        final palette = StormPalette.fromSettings(settings);
+        final locale = Locale(settings.language);
         // 状态栏图标明暗跟随主题（Android 15+ edge-to-edge 下尤其重要）。
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: palette.isDark
               ? SystemUiOverlayStyle.light
               : SystemUiOverlayStyle.dark,
           child: MaterialApp(
-            title: 'StormPlayer',
+            title: 'LstormPlayer',
             debugShowCheckedModeBanner: false,
+            locale: locale,
+            supportedLocales: [
+              for (final code in kLanguageList) Locale(code),
+            ],
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
             theme: buildStormTheme(palette),
             home: AppShell(controller: widget.controller),
           ),

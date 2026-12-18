@@ -22,6 +22,7 @@ import 'subtitle_encoding.dart';
 import 'subtitle_finder.dart';
 import 'subtitle_style.dart';
 import 'theme.dart';
+import 'l10n/l10n.dart';
 
 /// 播放速率档位（0.25x – 4.0x，覆盖慢放与快速浏览）。
 const List<double> kPlaybackRates = [
@@ -58,7 +59,7 @@ class PlayerController extends ChangeNotifier {
     _softwareFallback = _settings.hardwareDecode == 'no';
 
     _player = Player(
-      configuration: const PlayerConfiguration(title: 'StormPlayer'),
+      configuration: const PlayerConfiguration(title: 'LstormPlayer'),
     );
     _videoController = VideoController(
       _player,
@@ -139,7 +140,7 @@ class PlayerController extends ChangeNotifier {
   /// media_kit 在 Android 上会把 `content://` 规整成 `fd://<数字>`（进程内文件
   /// 描述符），该值只在当前进程有效，不能用来显示、持久化、续播或收藏。
   /// 构造 Media 时把调用方传入的原始 URI 存进 extras，统一通过 [uriOf] 取回。
-  static const String _kSourceUriKey = 'stormplayer.sourceUri';
+  static const String _kSourceUriKey = 'lstormplayer.sourceUri';
 
   /// 兜底映射：规整后的播放 URI（如 `fd://123`）→ 原始逻辑 URI。
   final Map<String, String> _sourceByNormalized = <String, String>{};
@@ -212,7 +213,7 @@ class PlayerController extends ChangeNotifier {
   Stream<String> get notices => _notices.stream;
   bool get softwareFallback => _softwareFallback;
   String get engineDescription =>
-      'media_kit / libmpv（hwdec=$_hwDecodeMode${_softwareFallback ? '，已回退软解' : ''}）';
+      'media_kit / libmpv（hwdec=$_hwDecodeMode${_softwareFallback ? '，${tr('已回退软解')}' : ''}）';
 
   Playlist get playlist => _player.state.playlist;
   List<Media> get medias => playlist.medias;
@@ -409,21 +410,21 @@ class PlayerController extends ChangeNotifier {
         _looksLikeDecodeError(message)) {
       _softwareFallback = true;
       _hwDecodeMode = 'no';
-      _notice('硬件解码失败，已切换软解重试');
+      _notice(tr('硬件解码失败，已切换软解重试'));
       unawaited(_retryCurrentWithSoftwareDecode());
       return;
     }
     // 2. 当前文件无法解码：记录失败并在开启自动跳过时跳到下一项。
     if (path.isNotEmpty) _failedPaths.add(path);
     if (_settings.autoSkipOnError && _playlistHasNext() && path.isNotEmpty) {
-      _error = '无法播放：${displayNameOf(path)}（$message）';
+      _error = trArgs('无法播放：{0}（{1}）', [displayNameOf(path), message]);
       notifyListeners();
       _skipTimer?.cancel();
       _skipTimer = Timer(const Duration(milliseconds: 1200), () {
         if (_disposed) return;
         final idx = currentIndex;
         if (idx >= 0 && idx + 1 < medias.length) {
-          _notice('已跳过无法播放的文件：${displayNameOf(path)}');
+          _notice(trArgs('已跳过无法播放的文件：{0}', [displayNameOf(path)]));
           unawaited(_skipToNextPlayable());
         }
       });
@@ -514,7 +515,7 @@ class PlayerController extends ChangeNotifier {
         await _player.open(_mediaOf(path), play: true);
       }
     } catch (_) {
-      _error = '重试失败，仍无法播放：${displayNameOf(path)}';
+      _error = trArgs('重试失败，仍无法播放：{0}', [displayNameOf(path)]);
       notifyListeners();
     }
   }
@@ -584,7 +585,7 @@ class PlayerController extends ChangeNotifier {
       return;
     }
     await _player.seek(target);
-    _notice('已从 ${formatDuration(target)} 继续播放');
+    _notice(trArgs('已从 {0} 继续播放', [formatDuration(target)]));
   }
 
   /// 自动查找并加载同目录下的同名字幕（探测编码并设置 sub-codepage）。
@@ -598,7 +599,7 @@ class PlayerController extends ChangeNotifier {
         SubtitleTrack.uri(Uri.file(sub).toString(), title: displayNameOf(sub)),
       );
       _recordTrackMemory(subtitleId: _player.state.track.subtitle.id);
-      _notice('已自动加载字幕：${displayNameOf(sub)}');
+      _notice(trArgs('已自动加载字幕：{0}', [displayNameOf(sub)]));
     } catch (_) {
       // 字幕加载失败不影响播放。
     }
@@ -768,16 +769,16 @@ class PlayerController extends ChangeNotifier {
       final content = decodeM3uBytes(await File(path).readAsBytes());
       final lines = parseLrc(content);
       if (lines.isEmpty) {
-        _notice('歌词文件为空或格式不支持');
+        _notice(tr('歌词文件为空或格式不支持'));
         return;
       }
       _lyrics = lines;
       _lyricIndex = -1;
       _onPositionForLyrics(_player.state.position);
       notifyListeners();
-      _notice('已加载歌词：${displayNameOf(path)}');
+      _notice(trArgs('已加载歌词：{0}', [displayNameOf(path)]));
     } catch (_) {
-      _notice('歌词读取失败');
+      _notice(tr('歌词读取失败'));
     }
   }
 
@@ -926,7 +927,7 @@ class PlayerController extends ChangeNotifier {
     final before = medias.map(uriOf).toList();
     final unique = dedupePaths(before);
     if (unique.length == before.length) {
-      _notice('播放列表没有重复项');
+      _notice(tr('播放列表没有重复项'));
       return;
     }
     final removed = before.length - unique.length;
@@ -938,7 +939,7 @@ class PlayerController extends ChangeNotifier {
     );
     _persistPaths(unique);
     notifyListeners();
-    _notice('已移除 $removed 个重复项');
+    _notice(trArgs('已移除 {0} 个重复项', [removed]));
   }
 
   /// 移除失效的本地文件。
@@ -947,13 +948,13 @@ class PlayerController extends ChangeNotifier {
     final current = currentPath;
     final kept = removeMissingFiles(before, (p) => File(p).existsSync());
     if (kept.length == before.length) {
-      _notice('播放列表中没有失效文件');
+      _notice(tr('播放列表中没有失效文件'));
       return;
     }
     final removed = before.length - kept.length;
     if (kept.isEmpty) {
       await clearPlaylist();
-      _notice('已移除 $removed 个失效文件，播放列表已清空');
+      _notice(trArgs('已移除 {0} 个失效文件，播放列表已清空', [removed]));
       return;
     }
     final start = kept.contains(current) ? kept.indexOf(current) : 0;
@@ -963,7 +964,7 @@ class PlayerController extends ChangeNotifier {
     );
     _persistPaths(kept);
     notifyListeners();
-    _notice('已移除 $removed 个失效文件');
+    _notice(trArgs('已移除 {0} 个失效文件', [removed]));
   }
 
   Future<void> toggleShuffle() async {
@@ -983,7 +984,7 @@ class PlayerController extends ChangeNotifier {
     final entries = parseM3u(content, baseDir: baseDir);
     final paths = entries.map((e) => e.path).toList();
     if (paths.isEmpty) {
-      _notice('未在 M3U 内容中解析到媒体条目');
+      _notice(tr('未在 M3U 内容中解析到媒体条目'));
       return 0;
     }
     if (!hasMedia) {
@@ -1152,12 +1153,12 @@ class PlayerController extends ChangeNotifier {
         _settings = _settings.copyWith(secondarySubtitle: true);
         await _storage.writeSettings(_settings);
         notifyListeners();
-        _notice('已加载第二字幕（双语）：${displayNameOf(path)}');
+        _notice(trArgs('已加载第二字幕（双语）：{0}', [displayNameOf(path)]));
       } else {
-        _notice('第二字幕加载失败：未识别到新增字幕轨');
+        _notice(tr('第二字幕加载失败：未识别到新增字幕轨'));
       }
     } catch (_) {
-      _notice('当前平台不支持双字幕叠加');
+      _notice(tr('当前平台不支持双字幕叠加'));
     }
   }
 
@@ -1183,7 +1184,7 @@ class PlayerController extends ChangeNotifier {
         );
         await _setMpv('secondary-sid', other.id);
       } else {
-        _notice('当前媒体没有可用的第二字幕轨，可通过「加载第二字幕」添加');
+        _notice(tr('当前媒体没有可用的第二字幕轨，可通过「加载第二字幕」添加'));
       }
     }
     await _storage.writeSettings(_settings);
@@ -1495,12 +1496,12 @@ class PlayerController extends ChangeNotifier {
       await _setMpv(entry.key, entry.value);
       applied++;
     }
-    final sb = StringBuffer('已应用 $applied 项 mpv 配置');
+    final sb = StringBuffer(trArgs('已应用 {0} 项 mpv 配置', [applied]));
     if (result.rejectedKeys.isNotEmpty) {
-      sb.write('；忽略不支持项：${result.rejectedKeys.join(', ')}');
+      sb.write('；${trArgs('忽略不支持项：{0}', [result.rejectedKeys.join(', ')])}');
     }
     if (result.blockedLines > 0) {
-      sb.write('；跳过 ${result.blockedLines} 行非法配置');
+      sb.write('；${trArgs('跳过 {0} 行非法配置', [result.blockedLines])}');
     }
     final summary = sb.toString();
     _notice(summary);
@@ -1527,8 +1528,11 @@ class PlayerController extends ChangeNotifier {
   String exportCurrentThemeJson(StormPalette palette) =>
       jsonEncode(palette.toJson());
 
-  Future<void> setLanguage(String lang) => updateSettings(
-      _settings.copyWith(language: kLanguages.contains(lang) ? lang : 'zh'));
+  Future<void> setLanguage(String lang) {
+    final next = kLanguages.contains(lang) ? lang : 'zh';
+    setL10nLang(next);
+    return updateSettings(_settings.copyWith(language: next));
+  }
 
   Future<void> setAspectMode(String mode) async {
     if (!kAspectModes.any((m) => m.id == mode)) return;
@@ -1683,12 +1687,12 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> markAbEnd() async {
     if (_abStart == null) {
-      _notice('请先设置 A 点');
+      _notice(tr('请先设置 A 点'));
       return;
     }
     final pos = _player.state.position;
     if (pos <= _abStart!) {
-      _notice('B 点必须晚于 A 点');
+      _notice(tr('B 点必须晚于 A 点'));
       return;
     }
     _abEnd = pos;
@@ -1726,7 +1730,7 @@ class PlayerController extends ChangeNotifier {
     final pos = _player.state.position;
     final list = List<Bookmark>.of(_bookmarks[path] ?? const []);
     if (list.any((b) => (b.positionMs - pos.inMilliseconds).abs() < 1000)) {
-      _notice('当前位置已有书签');
+      _notice(tr('当前位置已有书签'));
       return;
     }
     list.add(
@@ -1741,7 +1745,7 @@ class PlayerController extends ChangeNotifier {
     _currentBookmarks = List.unmodifiable(list);
     await _storage.writeBookmarks(_bookmarks);
     notifyListeners();
-    _notice('已添加书签：${formatDuration(pos)}');
+    _notice(trArgs('已添加书签：{0}', [formatDuration(pos)]));
   }
 
   Future<void> removeBookmarkAt(int index) async {

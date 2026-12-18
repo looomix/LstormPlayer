@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=StormPlayer
+Name=LstormPlayer
 Comment=本地全格式媒体播放器
-Exec=stormplayer %f
-Icon=stormplayer
+Exec=lstormplayer %f
+Icon=lstormplayer
 Terminal=false
 Categories=AudioVideo;Player;Video;Audio;
 MimeType=video/mp4;video/x-matroska;video/x-msvideo;video/quicktime;video/webm;video/mpeg;video/x-ms-wmv;video/x-flv;video/MP2T;audio/mpeg;audio/flac;audio/x-flac;audio/x-wav;audio/mp4;audio/ogg;audio/x-ms-wma;audio/x-aac;audio/ac3;audio/dts;

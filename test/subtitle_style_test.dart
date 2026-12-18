@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stormplayer/core/subtitle_style.dart';
+import 'package:lstormplayer/core/subtitle_style.dart';
 
 void main() {
   group('subtitleBottomToMpvPos', () {

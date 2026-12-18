@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../../core/player_controller.dart';
+import '../../core/l10n/l10n.dart';
 
 /// 轨道面板的返回值：去选外挂字幕，或打开画面/字幕设置。
 enum TrackSheetResult { pickSubtitle, openDisplaySettings }
@@ -38,7 +39,7 @@ class TrackSheet extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  subtitle ? '字幕轨道' : '音轨',
+                  subtitle ? tr('字幕轨道') : tr('音轨'),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ],
@@ -51,7 +52,7 @@ class TrackSheet extends StatelessWidget {
           if (tracks.subtitle.isNotEmpty) {
             children.add(
               _TrackTile(
-                label: '关闭字幕',
+                label: tr('关闭字幕'),
                 selected: currentId == 'no',
                 onTap: () {
                   controller.disableSubtitle();
@@ -77,7 +78,7 @@ class TrackSheet extends StatelessWidget {
           children.add(
             ListTile(
               leading: const Icon(Icons.folder_open_rounded),
-              title: const Text('加载外挂字幕…'),
+              title: Text(tr('加载外挂字幕…')),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () =>
                   Navigator.of(context).pop(TrackSheetResult.pickSubtitle),
@@ -86,7 +87,7 @@ class TrackSheet extends StatelessWidget {
           children.add(
             ListTile(
               leading: const Icon(Icons.tune_rounded),
-              title: const Text('字幕样式与延迟…'),
+              title: Text(tr('字幕样式与延迟…')),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => Navigator.of(context)
                   .pop(TrackSheetResult.openDisplaySettings),
@@ -109,9 +110,9 @@ class TrackSheet extends StatelessWidget {
           }
           if (tracks.audio.isEmpty) {
             children.add(
-              const Padding(
-                padding: EdgeInsets.all(20),
-                child: Text('当前媒体没有可切换的音轨'),
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Text(tr('当前媒体没有可切换的音轨')),
               ),
             );
           }
@@ -134,13 +135,13 @@ class TrackSheet extends StatelessWidget {
     String? codec,
     int index,
   ) {
-    if (id == 'auto') return '自动选择';
-    if (id == 'no') return '关闭';
+    if (id == 'auto') return tr('自动选择');
+    if (id == 'no') return tr('关闭');
     final parts = [title, language, codec]
         .whereType<String>()
         .where((s) => s.trim().isNotEmpty)
         .join(' · ');
-    return parts.isEmpty ? '轨道 ${index + 1}' : parts;
+    return parts.isEmpty ? trArgs('轨道 {0}', [index + 1]) : parts;
   }
 }
 

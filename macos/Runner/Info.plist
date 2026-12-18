@@ -28,7 +28,7 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
-	<!-- 文件关联：在 Finder 中「打开方式」选择 StormPlayer。 -->
+	<!-- 文件关联：在 Finder 中「打开方式」选择 LstormPlayer。 -->
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

@@ -4,13 +4,15 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/format.dart';
 import '../../core/legal.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../../core/theme.dart';
-import '../widgets/storm_logo.dart';
+import '../widgets/lstorm_logo.dart';
+import '../../core/l10n/l10n.dart';
 
 /// 设置页（P3 皮肤 / P1 字幕与续播 / P4 画质增强）。
 class SettingsTab extends StatelessWidget {
@@ -29,7 +31,7 @@ class SettingsTab extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(24, 22, 24, 40),
           children: [
             Text(
-              '设置',
+              tr('设置'),
               style: TextStyle(
                 color: p.textPrimary,
                 fontSize: 22,
@@ -38,19 +40,19 @@ class SettingsTab extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             _SectionCard(
-              title: '播放',
+              title: tr('播放'),
               icon: Icons.play_circle_outline_rounded,
               children: [
                 _SwitchRow(
-                  title: '续播记忆',
-                  subtitle: '再次打开同一媒体时，自动回到上次看到的位置',
+                  title: tr('续播记忆'),
+                  subtitle: tr('再次打开同一媒体时，自动回到上次看到的位置'),
                   value: s.resumePlayback,
                   onChanged: (v) => controller
                       .updateSettings(s.copyWith(resumePlayback: v)),
                 ),
                 _SwitchRow(
-                  title: '自动加载同名字幕',
-                  subtitle: '播放时自动匹配同目录下的同名 SRT / ASS / 双语字幕',
+                  title: tr('自动加载同名字幕'),
+                  subtitle: tr('播放时自动匹配同目录下的同名 SRT / ASS / 双语字幕'),
                   value: s.autoSubtitle,
                   onChanged: (v) =>
                       controller.updateSettings(s.copyWith(autoSubtitle: v)),
@@ -58,51 +60,51 @@ class SettingsTab extends StatelessWidget {
                 ListTile(
                   dense: true,
                   leading: Icon(Icons.delete_outline_rounded, color: p.accent),
-                  title: const Text('清除全部续播记录'),
+                  title: Text(tr('清除全部续播记录')),
                   trailing: TextButton(
                     onPressed: () async {
                       await controller.clearResumeHistory();
                       if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('续播记录已清除')),
+                        SnackBar(content: Text(tr('续播记录已清除'))),
                       );
                     },
-                    child: const Text('清除'),
+                    child: Text(tr('清除')),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 14),
             _SectionCard(
-              title: '播放与解码',
+              title: tr('播放与解码'),
               icon: Icons.memory_rounded,
               children: [
                 _SwitchRow(
-                  title: '播放时保持屏幕常亮',
-                  subtitle: '仅在播放中保持亮屏，暂停后自动恢复系统息屏策略',
+                  title: tr('播放时保持屏幕常亮'),
+                  subtitle: tr('仅在播放中保持亮屏，暂停后自动恢复系统息屏策略'),
                   value: s.keepScreenOn,
                   onChanged: (v) =>
                       controller.updateSettings(s.copyWith(keepScreenOn: v)),
                 ),
                 _SwitchRow(
-                  title: '解码失败自动跳过',
-                  subtitle: '遇到损坏或无法解码的文件时提示并自动跳到下一项',
+                  title: tr('解码失败自动跳过'),
+                  subtitle: tr('遇到损坏或无法解码的文件时提示并自动跳到下一项'),
                   value: s.autoSkipOnError,
                   onChanged: (v) =>
                       controller.updateSettings(s.copyWith(autoSkipOnError: v)),
                 ),
                 _SwitchRow(
-                  title: '变速时保持音调',
-                  subtitle: '关闭后倍速播放时音调会随速度升高（磁带效果）',
+                  title: tr('变速时保持音调'),
+                  subtitle: tr('关闭后倍速播放时音调会随速度升高（磁带效果）'),
                   value: s.pitchCorrection,
                   onChanged: controller.setPitchCorrection,
                 ),
                 ListTile(
                   dense: true,
                   leading: Icon(Icons.tune_rounded, color: p.accent),
-                  title: const Text('导入 mpv.conf 配置'),
-                  subtitle: const Text(
-                    '仅导入字幕 / 画质 / 音频等安全项；vo、hwdec、网络相关项会被忽略',
+                  title: Text(tr('导入 mpv.conf 配置')),
+                  subtitle: Text(
+                    tr('仅导入字幕 / 画质 / 音频等安全项；vo、hwdec、网络相关项会被忽略'),
                   ),
                   onTap: () => _importMpvConf(context),
                 ),
@@ -112,17 +114,17 @@ class SettingsTab extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '硬件解码策略',
+                        tr('硬件解码策略'),
                         style: TextStyle(color: p.textPrimary, fontSize: 13),
                       ),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
                         children: [
-                          for (final mode in const [
-                            ('auto-safe', '自动（推荐）'),
-                            ('auto', '强制硬解'),
-                            ('no', '仅软解'),
+                          for (final mode in [
+                            ('auto-safe', tr('自动（推荐）')),
+                            ('auto', tr('强制硬解')),
+                            ('no', tr('仅软解')),
                           ])
                             ChoiceChip(
                               label: Text(mode.$2),
@@ -137,25 +139,27 @@ class SettingsTab extends StatelessWidget {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Row(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          '语言 / Language',
-                          style: TextStyle(color: p.textPrimary, fontSize: 13),
-                        ),
+                      Text(
+                        tr('语言 / Language'),
+                        style: TextStyle(color: p.textPrimary, fontSize: 13),
                       ),
-                      ChoiceChip(
-                        label: const Text('简体中文'),
-                        selected: s.language == 'zh',
-                        onSelected: (_) => controller.setLanguage('zh'),
-                      ),
-                      const SizedBox(width: 8),
-                      ChoiceChip(
-                        label: const Text('English'),
-                        selected: s.language == 'en',
-                        onSelected: (_) => controller.setLanguage('en'),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final entry in kLanguageNativeNames.entries)
+                            ChoiceChip(
+                              label: Text(entry.value),
+                              selected: s.language == entry.key,
+                              onSelected: (_) =>
+                                  controller.setLanguage(entry.key),
+                            ),
+                        ],
                       ),
                     ],
                   ),
@@ -166,17 +170,17 @@ class SettingsTab extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          '首选音轨 / 字幕语言',
+                          tr('首选音轨 / 字幕语言'),
                           style: TextStyle(color: p.textPrimary, fontSize: 13),
                         ),
                       ),
                       DropdownButton<String>(
                         value: s.preferredAudioLang,
-                        items: const [
-                          DropdownMenuItem(value: 'zh', child: Text('中文音轨')),
-                          DropdownMenuItem(value: 'en', child: Text('英语音轨')),
-                          DropdownMenuItem(value: 'ja', child: Text('日语音轨')),
-                          DropdownMenuItem(value: '', child: Text('不指定')),
+                        items: [
+                          DropdownMenuItem(value: 'zh', child: Text(tr('中文音轨'))),
+                          DropdownMenuItem(value: 'en', child: Text(tr('英语音轨'))),
+                          DropdownMenuItem(value: 'ja', child: Text(tr('日语音轨'))),
+                          DropdownMenuItem(value: '', child: Text(tr('不指定'))),
                         ],
                         onChanged: (v) => controller.updateSettings(
                           s.copyWith(preferredAudioLang: v ?? 'zh'),
@@ -189,11 +193,11 @@ class SettingsTab extends StatelessWidget {
                                     .contains(s.preferredSubtitleLang)
                             ? s.preferredSubtitleLang
                             : 'zh',
-                        items: const [
-                          DropdownMenuItem(value: 'zh', child: Text('中文字幕')),
-                          DropdownMenuItem(value: 'en', child: Text('英文字幕')),
-                          DropdownMenuItem(value: 'ja', child: Text('日文字幕')),
-                          DropdownMenuItem(value: '', child: Text('不指定')),
+                        items: [
+                          DropdownMenuItem(value: 'zh', child: Text(tr('中文字幕'))),
+                          DropdownMenuItem(value: 'en', child: Text(tr('英文字幕'))),
+                          DropdownMenuItem(value: 'ja', child: Text(tr('日文字幕'))),
+                          DropdownMenuItem(value: '', child: Text(tr('不指定'))),
                         ],
                         onChanged: (v) => controller.updateSettings(
                           s.copyWith(preferredSubtitleLang: v ?? 'zh'),
@@ -206,7 +210,7 @@ class SettingsTab extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             _SectionCard(
-              title: '音频处理',
+              title: tr('音频处理'),
               icon: Icons.graphic_eq_rounded,
               children: [
                 Padding(
@@ -217,7 +221,7 @@ class SettingsTab extends StatelessWidget {
                     children: [
                       for (final preset in kEqPresets)
                         ChoiceChip(
-                          label: Text(preset.label),
+                          label: Text(tr(preset.label)),
                           selected: s.eqPreset == preset.id,
                           onSelected: (_) => controller.setEqPreset(preset.id),
                         ),
@@ -225,20 +229,20 @@ class SettingsTab extends StatelessWidget {
                   ),
                 ),
                 _SwitchRow(
-                  title: '响度归一化',
-                  subtitle: '统一不同片源音量（loudnorm，I=-16 LUFS）',
+                  title: tr('响度归一化'),
+                  subtitle: tr('统一不同片源音量（loudnorm，I=-16 LUFS）'),
                   value: s.loudNorm,
                   onChanged: controller.setLoudNorm,
                 ),
                 _SwitchRow(
-                  title: '多声道下混为立体声',
-                  subtitle: '5.1 / 7.1 片源在没有多声道设备时下混为 2 声道',
+                  title: tr('多声道下混为立体声'),
+                  subtitle: tr('5.1 / 7.1 片源在没有多声道设备时下混为 2 声道'),
                   value: s.downmixStereo,
                   onChanged: controller.setDownmixStereo,
                 ),
                 _SliderRow(
-                  label: '音频延迟',
-                  valueText: '${(s.audioDelayMs / 1000).toStringAsFixed(2)} 秒',
+                  label: tr('音频延迟'),
+                  valueText: trArgs('{0} 秒', [(s.audioDelayMs / 1000).toStringAsFixed(2)]),
                   min: -5,
                   max: 5,
                   divisions: 200,
@@ -249,7 +253,7 @@ class SettingsTab extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             _SectionCard(
-              title: '画质与 HDR',
+              title: tr('画质与 HDR'),
               icon: Icons.hdr_on_rounded,
               children: [
                 Padding(
@@ -258,9 +262,9 @@ class SettingsTab extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final mode in const [
-                        ('off', '色调映射：关'),
-                        ('auto', '自动'),
+                      for (final mode in [
+                        ('off', tr('色调映射：关')),
+                        ('auto', tr('自动')),
                         ('spline', 'Spline'),
                         ('bt.2390', 'BT.2390'),
                         ('reinhard', 'Reinhard'),
@@ -282,7 +286,7 @@ class SettingsTab extends StatelessWidget {
                     children: [
                       for (final preset in kShaderPresets)
                         ChoiceChip(
-                          label: Text('着色器：${preset.label}'),
+                          label: Text(trArgs('着色器：{0}', [tr(preset.label)])),
                           selected: s.shaderPreset == preset.id,
                           onSelected: (_) => controller.setShaderPreset(preset.id),
                         ),
@@ -290,8 +294,8 @@ class SettingsTab extends StatelessWidget {
                   ),
                 ),
                 _SwitchRow(
-                  title: '帧同步 / 运动补帧',
-                  subtitle: 'display-resample + interpolation，减少运动画面抖动',
+                  title: tr('帧同步 / 运动补帧'),
+                  subtitle: tr('display-resample + interpolation，减少运动画面抖动'),
                   value: s.frameSync,
                   onChanged: controller.setFrameSync,
                 ),
@@ -302,7 +306,7 @@ class SettingsTab extends StatelessWidget {
                     children: [
                       for (final mode in kAspectModes)
                         ChoiceChip(
-                          label: Text('比例：${mode.label}'),
+                          label: Text(trArgs('比例：{0}', [tr(mode.label)])),
                           selected: s.aspectMode == mode.id,
                           onSelected: (_) => controller.setAspectMode(mode.id),
                         ),
@@ -313,11 +317,11 @@ class SettingsTab extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             _SectionCard(
-              title: '字幕',
+              title: tr('字幕'),
               icon: Icons.subtitles_rounded,
               children: [
                 _SliderRow(
-                  label: '字幕字号',
+                  label: tr('字幕字号'),
                   valueText: '${s.subtitleFontSize.round()}',
                   min: 14,
                   max: 44,
@@ -326,7 +330,7 @@ class SettingsTab extends StatelessWidget {
                   onChanged: controller.setSubtitleFontSize,
                 ),
                 _SliderRow(
-                  label: '字幕位置（距底部）',
+                  label: tr('字幕位置（距底部）'),
                   valueText: '${s.subtitleBottom.round()}',
                   min: 24,
                   max: 260,
@@ -335,8 +339,8 @@ class SettingsTab extends StatelessWidget {
                   onChanged: controller.setSubtitleBottom,
                 ),
                 _SliderRow(
-                  label: '字幕延迟',
-                  valueText: '${(s.subtitleDelayMs / 1000).toStringAsFixed(1)} 秒',
+                  label: tr('字幕延迟'),
+                  valueText: trArgs('{0} 秒', [(s.subtitleDelayMs / 1000).toStringAsFixed(1)]),
                   min: -10,
                   max: 10,
                   divisions: 200,
@@ -344,7 +348,7 @@ class SettingsTab extends StatelessWidget {
                   onChanged: (v) => controller.setSubtitleDelayMs(v * 1000),
                 ),
                 _SliderRow(
-                  label: '字幕编码',
+                  label: tr('字幕编码'),
                   valueText: s.subtitleEncoding,
                   min: 0,
                   max: 4,
@@ -362,19 +366,19 @@ class SettingsTab extends StatelessWidget {
                   },
                 ),
                 _SwitchRow(
-                  title: '双语双字幕叠加',
-                  subtitle: '主字幕 + 第二字幕同时显示（可在播放页加载第二字幕）',
+                  title: tr('双语双字幕叠加'),
+                  subtitle: tr('主字幕 + 第二字幕同时显示（可在播放页加载第二字幕）'),
                   value: s.secondarySubtitle,
                   onChanged: controller.setSecondarySubtitle,
                 ),
                 _SwitchRow(
-                  title: '粗体字幕',
-                  subtitle: '内封 / 外挂文本字幕使用粗体显示',
+                  title: tr('粗体字幕'),
+                  subtitle: tr('内封 / 外挂文本字幕使用粗体显示'),
                   value: s.subtitleBold,
                   onChanged: controller.setSubtitleBold,
                 ),
                 _SliderRow(
-                  label: '字幕描边',
+                  label: tr('字幕描边'),
                   valueText: s.subtitleBorder.toStringAsFixed(1),
                   min: 0,
                   max: 8,
@@ -383,14 +387,14 @@ class SettingsTab extends StatelessWidget {
                   onChanged: controller.setSubtitleBorder,
                 ),
                 _TextFieldRow(
-                  label: '字幕字体',
+                  label: tr('字幕字体'),
                   value: s.subtitleFontFamily,
-                  hint: '留空跟随系统默认',
+                  hint: tr('留空跟随系统默认'),
                   onCommit: controller.setSubtitleFontFamily,
                 ),
                 _SwitchRow(
-                  title: '保留内嵌 ASS 样式',
-                  subtitle: '关闭时用上面的字幕设置覆盖片源内嵌样式',
+                  title: tr('保留内嵌 ASS 样式'),
+                  subtitle: tr('关闭时用上面的字幕设置覆盖片源内嵌样式'),
                   value: s.keepAssStyle,
                   onChanged: controller.setKeepAssStyle,
                 ),
@@ -401,7 +405,7 @@ class SettingsTab extends StatelessWidget {
                     child: TextButton.icon(
                       onPressed: controller.resetSubtitleStyle,
                       icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                      label: const Text('恢复默认字幕样式'),
+                      label: Text(tr('恢复默认字幕样式')),
                     ),
                   ),
                 ),
@@ -409,7 +413,7 @@ class SettingsTab extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             _SectionCard(
-              title: '画质增强',
+              title: tr('画质增强'),
               icon: Icons.auto_awesome_rounded,
               children: [
                 Padding(
@@ -420,14 +424,14 @@ class SettingsTab extends StatelessWidget {
                     children: [
                       for (final preset in kVideoPresets)
                         ChoiceChip(
-                          label: Text(preset.label),
+                          label: Text(tr(preset.label)),
                           selected: s.presetId == preset.id,
                           onSelected: (_) =>
                               controller.applyVideoPreset(preset),
                         ),
                       if (s.presetId == 'custom')
                         ChoiceChip(
-                          label: const Text('自定义'),
+                          label: Text(tr('自定义')),
                           selected: true,
                           onSelected: (_) {},
                         ),
@@ -435,7 +439,7 @@ class SettingsTab extends StatelessWidget {
                   ),
                 ),
                 _SliderRow(
-                  label: '亮度',
+                  label: tr('亮度'),
                   valueText: s.brightness.round().toString(),
                   min: -50,
                   max: 50,
@@ -445,7 +449,7 @@ class SettingsTab extends StatelessWidget {
                       .updateSettings(s.copyWith(brightness: v.roundToDouble())),
                 ),
                 _SliderRow(
-                  label: '对比度',
+                  label: tr('对比度'),
                   valueText: s.contrast.round().toString(),
                   min: -50,
                   max: 50,
@@ -455,7 +459,7 @@ class SettingsTab extends StatelessWidget {
                       .updateSettings(s.copyWith(contrast: v.roundToDouble())),
                 ),
                 _SliderRow(
-                  label: '饱和度',
+                  label: tr('饱和度'),
                   valueText: s.saturation.round().toString(),
                   min: -50,
                   max: 50,
@@ -465,7 +469,7 @@ class SettingsTab extends StatelessWidget {
                       .updateSettings(s.copyWith(saturation: v.roundToDouble())),
                 ),
                 _SliderRow(
-                  label: '伽马',
+                  label: tr('伽马'),
                   valueText: s.gamma.round().toString(),
                   min: -50,
                   max: 50,
@@ -475,7 +479,7 @@ class SettingsTab extends StatelessWidget {
                       .updateSettings(s.copyWith(gamma: v.roundToDouble())),
                 ),
                 _SliderRow(
-                  label: '色相',
+                  label: tr('色相'),
                   valueText: s.hue.round().toString(),
                   min: -50,
                   max: 50,
@@ -485,7 +489,7 @@ class SettingsTab extends StatelessWidget {
                       .updateSettings(s.copyWith(hue: v.roundToDouble())),
                 ),
                 _SliderRow(
-                  label: '锐化',
+                  label: tr('锐化'),
                   valueText: s.sharpen.toStringAsFixed(2),
                   min: 0,
                   max: 1,
@@ -495,8 +499,8 @@ class SettingsTab extends StatelessWidget {
                       .updateSettings(s.copyWith(sharpen: (v * 100).round() / 100)),
                 ),
                 _SwitchRow(
-                  title: '反交错',
-                  subtitle: '改善隔行扫描的老旧 DVD / TS 片源',
+                  title: tr('反交错'),
+                  subtitle: tr('改善隔行扫描的老旧 DVD / TS 片源'),
                   value: s.deinterlace,
                   onChanged: (v) =>
                       controller.updateSettings(s.copyWith(deinterlace: v)),
@@ -506,14 +510,14 @@ class SettingsTab extends StatelessWidget {
                   child: Row(
                     children: [
                       Text(
-                        '参数实时作用于 libmpv 渲染管线，播放中立即生效',
+                        tr('参数实时作用于 libmpv 渲染管线，播放中立即生效'),
                         style: TextStyle(color: p.textSecondary, fontSize: 12),
                       ),
                       const Spacer(),
                       TextButton.icon(
                         onPressed: controller.resetVideoEnhancement,
                         icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                        label: const Text('复位'),
+                        label: Text(tr('复位')),
                       ),
                     ],
                   ),
@@ -522,7 +526,7 @@ class SettingsTab extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             _SectionCard(
-              title: '外观皮肤',
+              title: tr('外观皮肤'),
               icon: Icons.palette_outlined,
               children: [
                 Padding(
@@ -538,7 +542,7 @@ class SettingsTab extends StatelessWidget {
                           onTap: () => controller.setSkin(skin.id),
                         ),
                       if (StormPalette.isCustomId(s.skinId) &&
-                          StormPalette.fromSettings(s).label != '')
+                          StormPalette.fromSettings(s).label.isNotEmpty)
                         _SkinCard(
                           palette: StormPalette.fromSettings(s),
                           selected: true,
@@ -556,12 +560,12 @@ class SettingsTab extends StatelessWidget {
                       OutlinedButton.icon(
                         onPressed: () => _exportTheme(context),
                         icon: const Icon(Icons.ios_share_rounded, size: 17),
-                        label: const Text('导出当前主题 JSON'),
+                        label: Text(tr('导出当前主题 JSON')),
                       ),
                       OutlinedButton.icon(
                         onPressed: () => _importTheme(context),
                         icon: const Icon(Icons.file_open_rounded, size: 17),
-                        label: const Text('导入主题 JSON'),
+                        label: Text(tr('导入主题 JSON')),
                       ),
                     ],
                   ),
@@ -570,15 +574,18 @@ class SettingsTab extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             _SectionCard(
-              title: '数据与诊断',
+              title: tr('数据与诊断'),
               icon: Icons.assessment_outlined,
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
                   child: Text(
-                    '已记录 ${controller.totalStatCount} 个媒体的播放统计 · '
-                    '累计播放 ${controller.totalPlayCount} 次 · '
-                    '累计观看 ${formatDuration(Duration(milliseconds: controller.totalWatchedMs))}',
+                    trArgs('已记录 {0} 个媒体的播放统计 · 累计播放 {1} 次 · 累计观看 {2}', [
+                      controller.totalStatCount,
+                      controller.totalPlayCount,
+                      formatDuration(
+                          Duration(milliseconds: controller.totalWatchedMs)),
+                    ]),
                     style: TextStyle(color: p.textSecondary, fontSize: 12),
                   ),
                 ),
@@ -591,16 +598,16 @@ class SettingsTab extends StatelessWidget {
                       OutlinedButton.icon(
                         onPressed: () => _exportDiagnostics(context),
                         icon: const Icon(Icons.bug_report_outlined, size: 17),
-                        label: const Text('导出诊断信息（本地）'),
+                        label: Text(tr('导出诊断信息（本地）')),
                       ),
                       OutlinedButton.icon(
                         onPressed: () async {
                           await controller.clearStats();
                           if (!context.mounted) return;
-                          _toast(context, '播放统计已清空');
+                          _toast(context, tr('播放统计已清空'));
                         },
                         icon: const Icon(Icons.delete_outline_rounded, size: 17),
-                        label: const Text('清空播放统计'),
+                        label: Text(tr('清空播放统计')),
                       ),
                     ],
                   ),
@@ -609,7 +616,7 @@ class SettingsTab extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             _SectionCard(
-              title: '关于',
+              title: tr('关于'),
               icon: Icons.info_outline_rounded,
               children: [
                 Padding(
@@ -619,7 +626,7 @@ class SettingsTab extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          const StormLogo(size: 44),
+                          const LstormLogo(size: 44),
                           const SizedBox(width: 12),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -646,20 +653,40 @@ class SettingsTab extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        '一套 Dart 代码覆盖 Android 与桌面端（Windows / macOS / Linux）。'
-                        '本软件为独立开发的开源项目，与暴风影音原权利人无任何关联，'
-                        '未包含原软件的任何代码、皮肤或图标素材。',
+                        '${tr('一套 Dart 代码覆盖 Android 与桌面端（Windows / macOS / Linux）。')}\n'
+                        '${tr('本软件为独立开发的开源项目，界面、LOGO 与代码均为原创。')}',
                         style: TextStyle(
                           color: p.textSecondary,
                           fontSize: 13,
                           height: 1.6,
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
+                      _InfoRow(
+                        icon: Icons.alternate_email_rounded,
+                        label: tr('联系邮箱'),
+                        value: kAppEmail,
+                        onTap: () => _copy(context, kAppEmail),
+                      ),
+                      const SizedBox(height: 6),
+                      _InfoRow(
+                        icon: Icons.open_in_new_rounded,
+                        label: tr('项目发布页'),
+                        value: kAppReleasesUrl,
+                        onTap: () => _copy(context, kAppReleasesUrl),
+                      ),
+                      const SizedBox(height: 6),
+                      _InfoRow(
+                        icon: Icons.source_rounded,
+                        label: tr('开源仓库'),
+                        value: kAppRepoUrl,
+                        onTap: () => _copy(context, kAppRepoUrl),
+                      ),
+                      const SizedBox(height: 12),
                       OutlinedButton.icon(
                         onPressed: () => _showDisclaimer(context),
                         icon: const Icon(Icons.gavel_rounded, size: 18),
-                        label: const Text('查看完整免责声明'),
+                        label: Text(tr('查看完整免责声明')),
                       ),
                     ],
                   ),
@@ -678,6 +705,11 @@ class SettingsTab extends StatelessWidget {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _copy(BuildContext context, String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (context.mounted) _toast(context, tr('已复制到剪贴板'));
+  }
+
   Future<void> _importMpvConf(BuildContext context) async {
     try {
       final result = await FilePicker.platform.pickFiles(
@@ -693,7 +725,7 @@ class SettingsTab extends StatelessWidget {
       if (!context.mounted) return;
       _toast(context, summary);
     } catch (e) {
-      if (context.mounted) _toast(context, 'mpv.conf 导入失败：$e');
+      if (context.mounted) _toast(context, trArgs('mpv.conf 导入失败：{0}', [e]));
     }
   }
 
@@ -702,14 +734,14 @@ class SettingsTab extends StatelessWidget {
       final palette = StormPalette.fromSettings(controller.settings);
       final json = controller.exportCurrentThemeJson(palette);
       final path = await FilePicker.platform.saveFile(
-        dialogTitle: '导出主题',
-        fileName: 'stormplayer-theme-${palette.id.replaceAll(':', '_')}.json',
+        dialogTitle: tr('导出主题'),
+        fileName: 'lstormplayer-theme-${palette.id.replaceAll(':', '_')}.json',
         bytes: utf8.encode(json),
       );
       if (!context.mounted) return;
-      if (path != null) _toast(context, '主题已导出：$path');
+      if (path != null) _toast(context, trArgs('主题已导出：{0}', [path]));
     } catch (e) {
-      if (context.mounted) _toast(context, '主题导出失败：$e');
+      if (context.mounted) _toast(context, trArgs('主题导出失败：{0}', [e]));
     }
   }
 
@@ -725,9 +757,9 @@ class SettingsTab extends StatelessWidget {
       final text = await File(path).readAsString();
       final ok = await controller.importCustomTheme(text);
       if (!context.mounted) return;
-      _toast(context, ok ? '自定义主题已应用' : '主题文件格式不正确');
+      _toast(context, ok ? tr('自定义主题已应用') : tr('主题文件格式不正确'));
     } catch (e) {
-      if (context.mounted) _toast(context, '主题导入失败：$e');
+      if (context.mounted) _toast(context, trArgs('主题导入失败：{0}', [e]));
     }
   }
 
@@ -735,14 +767,14 @@ class SettingsTab extends StatelessWidget {
     try {
       final text = controller.diagnosticsText(kAppVersion);
       final path = await FilePicker.platform.saveFile(
-        dialogTitle: '导出诊断信息',
-        fileName: 'stormplayer-diagnostics.txt',
+        dialogTitle: tr('导出诊断信息'),
+        fileName: 'lstormplayer-diagnostics.txt',
         bytes: utf8.encode(text),
       );
       if (!context.mounted) return;
-      if (path != null) _toast(context, '诊断信息已导出：$path');
+      if (path != null) _toast(context, trArgs('诊断信息已导出：{0}', [path]));
     } catch (e) {
-      if (context.mounted) _toast(context, '诊断信息导出失败：$e');
+      if (context.mounted) _toast(context, trArgs('诊断信息导出失败：{0}', [e]));
     }
   }
 
@@ -750,7 +782,7 @@ class SettingsTab extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('免责声明'),
+        title: Text(tr('免责声明')),
         content: const SizedBox(
           width: 560,
           child: SingleChildScrollView(
@@ -763,7 +795,7 @@ class SettingsTab extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('我已阅读'),
+            child: Text(tr('我已阅读')),
           ),
         ],
       ),
@@ -1073,7 +1105,7 @@ class _SkinCard extends StatelessWidget {
             Row(
               children: [
                 Text(
-                  palette.label,
+                  tr(palette.label),
                   style: TextStyle(
                     color: palette.textPrimary,
                     fontSize: 13,
@@ -1087,7 +1119,7 @@ class _SkinCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              palette.description,
+              tr(palette.description),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -1096,6 +1128,60 @@ class _SkinCard extends StatelessWidget {
                 height: 1.3,
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 「关于」页信息行：展示邮箱 / 链接等，点击复制到剪贴板。
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = StormPalette.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: p.accent),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(color: p.textSecondary, fontSize: 11),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    value,
+                    style: TextStyle(
+                      color: p.textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.copy_rounded, size: 15, color: p.textSecondary),
           ],
         ),
       ),

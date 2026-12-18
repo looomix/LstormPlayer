@@ -1,4 +1,4 @@
-package com.looomix.stormplayer.stormplayer
+package com.looomix.lstormplayer
 
 import android.Manifest
 import android.app.Activity
@@ -15,12 +15,12 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * StormPlayer Android 入口：
- * 1. 画中画（Picture-in-Picture）桥接：MethodChannel("stormplayer/pip")；
- * 2. 系统「打开方式 / 文件关联」桥接：MethodChannel("stormplayer/intent")。
+ * LstormPlayer Android 入口：
+ * 1. 画中画（Picture-in-Picture）桥接：MethodChannel("lstormplayer/pip")；
+ * 2. 系统「打开方式 / 文件关联」桥接：MethodChannel("lstormplayer/intent")。
  *    - onCreate 中接收初始 ACTION_VIEW URI（getInitialUri）；
  *    - onNewIntent（singleTask）中把新 URI 通过 opened 回调推给 Dart。
- * 3. 系统文件选择器（SAF）桥接：MethodChannel("stormplayer/files")。
+ * 3. 系统文件选择器（SAF）桥接：MethodChannel("lstormplayer/files")。
  *    - pickFiles 通过 ACTION_OPEN_DOCUMENT 直接返回 content:// URI 并申请持久化读权限，
  *      避免把大体积视频先复制到应用缓存目录。
  */
@@ -329,9 +329,9 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
-        private const val PIP_CHANNEL = "stormplayer/pip"
-        private const val INTENT_CHANNEL = "stormplayer/intent"
-        private const val FILES_CHANNEL = "stormplayer/files"
+        private const val PIP_CHANNEL = "lstormplayer/pip"
+        private const val INTENT_CHANNEL = "lstormplayer/intent"
+        private const val FILES_CHANNEL = "lstormplayer/files"
         private const val REQUEST_PICK_FILES = 4101
         private const val REQUEST_MEDIA_PERMISSIONS = 4102
     }

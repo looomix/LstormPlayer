@@ -53,7 +53,7 @@ class WindowService {
               saved.height.clamp(96, 10000).toDouble()),
       minimumSize: const Size(960, 620),
       center: saved == null,
-      title: 'StormPlayer',
+      title: 'LstormPlayer',
       titleBarStyle: TitleBarStyle.hidden,
       windowButtonVisibility: false,
       backgroundColor: Colors.transparent,

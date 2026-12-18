@@ -3,16 +3,16 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stormplayer/core/chapters.dart';
-import 'package:stormplayer/core/eq.dart';
-import 'package:stormplayer/core/lrc.dart';
-import 'package:stormplayer/core/m3u.dart';
-import 'package:stormplayer/core/media_scanner.dart';
-import 'package:stormplayer/core/models.dart';
-import 'package:stormplayer/core/playback_service.dart';
-import 'package:stormplayer/core/storage.dart';
-import 'package:stormplayer/core/subtitle_encoding.dart';
-import 'package:stormplayer/core/theme.dart';
+import 'package:lstormplayer/core/chapters.dart';
+import 'package:lstormplayer/core/eq.dart';
+import 'package:lstormplayer/core/lrc.dart';
+import 'package:lstormplayer/core/m3u.dart';
+import 'package:lstormplayer/core/media_scanner.dart';
+import 'package:lstormplayer/core/models.dart';
+import 'package:lstormplayer/core/playback_service.dart';
+import 'package:lstormplayer/core/storage.dart';
+import 'package:lstormplayer/core/subtitle_encoding.dart';
+import 'package:lstormplayer/core/theme.dart';
 
 void main() {
   group('M3U', () {
@@ -237,7 +237,7 @@ void main() {
         'audioDelayMs': 999999,
         'hardwareDecode': 'weird',
         'subtitleEncoding': 'latin1',
-        'language': 'fr',
+        'language': 'xx',
       });
       expect(s.eqPreset, 'off');
       expect(s.toneMapping, 'off');
@@ -363,7 +363,7 @@ void main() {
         libraryFolderCount: 1,
         bookmarkCount: 4,
       );
-      expect(text, contains('StormPlayer 诊断信息'));
+      expect(text, contains('LstormPlayer 诊断信息'));
       expect(text, contains('版本: 2.0.0'));
       expect(text, contains('均衡器: bass'));
       expect(text, contains('书签: 4'));
