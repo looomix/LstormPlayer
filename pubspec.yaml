@@ -21,7 +21,7 @@ dependencies:
   # 桌面端窗口管理：无边框标题栏、置顶、迷你模式、全屏
   window_manager: ^0.5.0
   # 桌面端拖拽文件打开
-  desktop_drop: ^0.5.0
+  desktop_drop: ^0.8.4
   # 移动端手势调节屏幕亮度（仅 Android / iOS）
   screen_brightness: ^2.1.6
   # 音频焦点（来电/其他 App 播放时自动暂停与恢复）
