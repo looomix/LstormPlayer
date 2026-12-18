@@ -16,7 +16,7 @@ dependencies:
   media_kit_video: ^2.0.1
   media_kit_libs_video: ^1.0.7
   # 文件 / 文件夹选择（Android 走 SAF，桌面走原生对话框）
-  file_picker: ^8.1.2
+  file_picker: ^13.6.3
   # 本地持久化：偏好设置、续播位置、媒体库
   shared_preferences: ^2.3.2
   path_provider: ^2.1.4
