@@ -60,16 +60,31 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      # 可选正式签名：在仓库 Secrets 中配置 ANDROID_KEYSTORE_BASE64 / KEY_ALIAS / KEY_PASSWORD / STORE_PASSWORD
-      - name: Configure release signing (optional)
+      # 正式签名：在仓库 Secrets 中配置 ANDROID_KEYSTORE_BASE64 / KEY_ALIAS / KEY_PASSWORD / STORE_PASSWORD
+      # 四项齐全才使用正式签名；全部缺省时回退 debug 签名（便于 Fork 侧载），只配了部分则直接失败。
+      - name: Verify signing secrets
+        run: |
+          count=0
+          for v in "$ANDROID_KEYSTORE_BASE64" "$STORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS"; do
+            [ -n "$v" ] && count=$((count+1))
+          done
+          if [ "$count" -eq 4 ]; then
+            echo "Release signing: ENABLED"
+          elif [ "$count" -eq 0 ]; then
+            echo "::warning::Signing secrets not configured; APK will use debug signing"
+          else
+            echo "::error::Incomplete signing secrets ($count/4)"
+            exit 1
+          fi
+      - name: Configure release signing
         if: env.ANDROID_KEYSTORE_BASE64 != ''
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/storm-release.jks
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/lstorm-release.jks
           cat > android/key.properties <<EOF
           storePassword=$STORE_PASSWORD
           keyPassword=$KEY_PASSWORD
           keyAlias=$KEY_ALIAS
-          storeFile=storm-release.jks
+          storeFile=lstorm-release.jks
           EOF
       - name: Build split-per-abi APKs
         run: flutter build apk --release --split-per-abi
