@@ -10,7 +10,7 @@
   <a href="DISCLAIMER.md"><img alt="Disclaimer" src="https://img.shields.io/badge/legal-disclaimer-lightgrey?style=flat-square"></a>
 </p>
 
-当前版本：**v2.1.0**（versionCode 6）
+当前版本：**v2.1.1**（versionCode 7）
 
 ## 下载
 

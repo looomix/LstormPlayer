@@ -722,7 +722,7 @@ class SettingsTab extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '$kAppTagline · Flutter + libmpv',
+                                  '${tr(kAppTagline)} · Flutter + libmpv',
                                   style: TextStyle(
                                     color: p.textSecondary,
                                     fontSize: 12,
