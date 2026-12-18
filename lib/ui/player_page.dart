@@ -366,9 +366,7 @@ class _PlayerPageState extends State<PlayerPage> {
         if (dur > Duration.zero && target > dur) target = dur;
         _panTarget = target;
         _showHud(
-          seconds >= 0
-              ? Icons.fast_forward_rounded
-              : Icons.fast_rewind_rounded,
+          seconds >= 0 ? Icons.fast_forward_rounded : Icons.fast_rewind_rounded,
           '${seconds >= 0 ? '快进' : '快退'} ${formatSignedSeconds(seconds)}'
           '  ·  ${formatDuration(target)}',
           sticky: true,
@@ -651,8 +649,8 @@ class _PlayerPageState extends State<PlayerPage> {
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       child: Text(
                         '当前媒体没有内嵌章节信息',
-                        style:
-                            TextStyle(color: palette.textSecondary, fontSize: 12),
+                        style: TextStyle(
+                            color: palette.textSecondary, fontSize: 12),
                       ),
                     )
                   else
@@ -681,7 +679,8 @@ class _PlayerPageState extends State<PlayerPage> {
                           ),
                         ),
                         trailing: Text(
-                          formatDuration(Duration(milliseconds: chapters[i].startMs)),
+                          formatDuration(
+                              Duration(milliseconds: chapters[i].startMs)),
                           style: TextStyle(
                             color: palette.textSecondary,
                             fontSize: 12,
@@ -713,8 +712,8 @@ class _PlayerPageState extends State<PlayerPage> {
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Text(
                         '还没有书签。播放到想记住的位置时，点击「添加书签」（桌面端快捷键 B）。',
-                        style:
-                            TextStyle(color: palette.textSecondary, fontSize: 12),
+                        style: TextStyle(
+                            color: palette.textSecondary, fontSize: 12),
                       ),
                     )
                   else
@@ -782,10 +781,7 @@ class _PlayerPageState extends State<PlayerPage> {
         allowMultiple: true,
         type: FileType.any,
       );
-      paths = result?.files
-              .map((f) => f.path)
-              .whereType<String>()
-              .toList() ??
+      paths = result?.files.map((f) => f.path).whereType<String>().toList() ??
           const <String>[];
     }
     if (paths.isEmpty) return;
@@ -856,7 +852,7 @@ class _PlayerPageState extends State<PlayerPage> {
                             size: 20,
                           ),
                           title: Text(
-                            displayNameOf(path),
+                            c.displayNameFor(path),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -1008,7 +1004,8 @@ class _PlayerPageState extends State<PlayerPage> {
                                   color: const Color(0xD9111826),
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
-                                    color: palette.accent.withValues(alpha: 0.4),
+                                    color:
+                                        palette.accent.withValues(alpha: 0.4),
                                   ),
                                 ),
                                 child: Row(
@@ -1108,16 +1105,16 @@ class _PlayerPageState extends State<PlayerPage> {
             if (lines.isEmpty) return const SizedBox.shrink();
             final prev = idx > 0 ? lines[idx - 1].text : '';
             final cur = idx >= 0 ? lines[idx].text : lines.first.text;
-            final next = idx >= 0 && idx + 1 < lines.length
-                ? lines[idx + 1].text
-                : '';
+            final next =
+                idx >= 0 && idx + 1 < lines.length ? lines[idx + 1].text : '';
             return Container(
               constraints: const BoxConstraints(maxWidth: 340),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 color: const Color(0x99000000),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: palette.accent.withValues(alpha: 0.35)),
+                border:
+                    Border.all(color: palette.accent.withValues(alpha: 0.35)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -1128,7 +1125,8 @@ class _PlayerPageState extends State<PlayerPage> {
                       prev,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white38, fontSize: 11),
+                      style:
+                          const TextStyle(color: Colors.white38, fontSize: 11),
                     ),
                   const SizedBox(height: 3),
                   Text(
@@ -1148,7 +1146,8 @@ class _PlayerPageState extends State<PlayerPage> {
                       next,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white54, fontSize: 11),
+                      style:
+                          const TextStyle(color: Colors.white54, fontSize: 11),
                     ),
                   ],
                 ],
@@ -1193,7 +1192,8 @@ class _PlayerPageState extends State<PlayerPage> {
               decoration: BoxDecoration(
                 color: const Color(0xCC000000),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: palette.accent.withValues(alpha: 0.3)),
+                border:
+                    Border.all(color: palette.accent.withValues(alpha: 0.3)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1236,7 +1236,8 @@ class _PlayerPageState extends State<PlayerPage> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.error_outline, color: Colors.white, size: 18),
+                  const Icon(Icons.error_outline,
+                      color: Colors.white, size: 18),
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
@@ -1254,7 +1255,8 @@ class _PlayerPageState extends State<PlayerPage> {
                       onPressed: c.retryCurrent,
                     ),
                   IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white, size: 18),
+                    icon:
+                        const Icon(Icons.close, color: Colors.white, size: 18),
                     onPressed: c.clearError,
                   ),
                 ],
@@ -1267,7 +1269,7 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   Widget _buildTopBar(StormPalette palette) {
-    final title = c.hasMedia ? displayNameOf(c.currentPath) : '未在播放';
+    final title = c.hasMedia ? c.displayNameFor(c.currentPath) : '未在播放';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Row(

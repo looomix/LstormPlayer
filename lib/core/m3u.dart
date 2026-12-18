@@ -69,11 +69,11 @@ bool _isAbsolute(String path) {
 }
 
 /// 导出 M3U 文本。文件路径统一输出为 `file://` URI（含中文安全转义）。
-String buildM3u(List<String> paths) {
+String buildM3u(List<String> paths, {String Function(String path)? nameOf}) {
   final sb = StringBuffer('#EXTM3U\n');
   for (final path in paths) {
     if (path.isEmpty) continue;
-    final name = displayNameOf(path);
+    final name = nameOf?.call(path) ?? displayNameOf(path);
     sb.write('#EXTINF:-1,$name\n');
     if (path.contains('://')) {
       sb.write('$path\n');
@@ -112,7 +112,8 @@ String _decodeUtf16(List<int> bytes, {required bool littleEndian}) {
 }
 
 /// 清理播放列表中失效的本地文件（`content://` 等虚拟 URI 保留）。
-List<String> removeMissingFiles(List<String> paths, bool Function(String) exists) {
+List<String> removeMissingFiles(
+    List<String> paths, bool Function(String) exists) {
   return paths.where((p) {
     if (p.trim().isEmpty) return false;
     if (p.contains('://')) return true;

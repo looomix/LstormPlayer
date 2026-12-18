@@ -3,8 +3,10 @@ import 'dart:async';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 
+import 'core/device_picker.dart';
 import 'core/intent_service.dart';
 import 'core/media_formats.dart';
 import 'core/playback_service.dart';
@@ -34,15 +36,38 @@ Future<void> main(List<String> args) async {
     onSave: storage.writeWindowBounds,
   );
 
-  await controller.restoreSession();
-
-  // 系统「打开方式 / 文件关联」与命令行参数。
-  unawaited(_bindExternalOpen(controller, args));
-
+  // 注意：必须先 runApp 让首帧渲染，再恢复会话。
+  // media_kit 的 VideoController 要等首帧回调后才完成初始化，而
+  // setProperty / open 会等待 VideoController；若在 runApp 之前 await
+  // restoreSession，会形成「main 等 VideoController → VideoController 等首帧
+  // → 首帧等 runApp → runApp 等 main」的死锁（Android 上表现为启动白屏）。
   runApp(StormPlayerApp(controller: controller));
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(_bootstrapPlayback(controller, args));
+  });
 }
 
-Future<void> _bindExternalOpen(PlayerController controller, List<String> args) async {
+Future<void> _bootstrapPlayback(
+  PlayerController controller,
+  List<String> args,
+) async {
+  // Android：恢复播放列表 / 从系统「打开方式」重开 MediaStore URI 需要媒体读取权限。
+  if (DevicePicker.isSupported) {
+    try {
+      await DevicePicker.ensureMediaPermissions();
+    } catch (_) {}
+  }
+  try {
+    await controller.restoreSession();
+  } catch (_) {
+    // 会话恢复失败不影响应用启动。
+  }
+  // 系统「打开方式 / 文件关联」与命令行参数。
+  await _bindExternalOpen(controller, args);
+}
+
+Future<void> _bindExternalOpen(
+    PlayerController controller, List<String> args) async {
   try {
     final initialUri = await IntentService.takeInitialUri();
     if (initialUri != null && initialUri.isNotEmpty) {
@@ -106,11 +131,17 @@ class _StormPlayerAppState extends State<StormPlayerApp> {
       animation: widget.controller,
       builder: (context, _) {
         final palette = StormPalette.fromSettings(widget.controller.settings);
-        return MaterialApp(
-          title: 'StormPlayer',
-          debugShowCheckedModeBanner: false,
-          theme: buildStormTheme(palette),
-          home: AppShell(controller: widget.controller),
+        // 状态栏图标明暗跟随主题（Android 15+ edge-to-edge 下尤其重要）。
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: palette.isDark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark,
+          child: MaterialApp(
+            title: 'StormPlayer',
+            debugShowCheckedModeBanner: false,
+            theme: buildStormTheme(palette),
+            home: AppShell(controller: widget.controller),
+          ),
         );
       },
     );

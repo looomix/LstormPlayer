@@ -2,7 +2,7 @@
 
 一套 Dart 代码（Flutter + media_kit / libmpv）实现的**纯本地跨端播放器**，覆盖 Android 与 Windows / macOS / Linux 桌面端。向早年 "打开就能播、什么格式都能播" 的本地播放体验致敬；界面、图标、LOGO 均为原创，与原暴风影音软件无任何代码或素材复用，也无任何关联（见[免责声明](#免责声明)）。
 
-当前版本：**v2.0.1** · [MIT License](LICENSE) · [完整免责声明 DISCLAIMER.md](DISCLAIMER.md)
+当前版本：**v2.0.2** · [MIT License](LICENSE) · [完整免责声明 DISCLAIMER.md](DISCLAIMER.md)
 
 ## 下载
 
@@ -37,12 +37,14 @@
 
 | 平台 | 最低版本 | 构建方式 | 验证状态 |
 | --- | --- | --- | --- |
-| Android | 7.0（API 24） | CI（`ubuntu-latest` + Android SDK） | ✅ CI 构建产出 4 个 APK；已核对合并清单无 `INTERNET` 权限；待真机实测 |
+| Android | 7.0（API 24） | CI（`ubuntu-latest` + Android SDK） | ✅ 真机实测通过（Redmi / HyperOS 4.0.5 / Android 17 / arm64-v8a）：启动、系统「打开方式」播放、SAF 选文件、播放列表与续播恢复、进度跳转、画中画自动进入；CI 产出 4 个 APK；合并清单无 `INTERNET` 权限 |
 | Windows | 10 x64 | CI（`windows-latest`） | ✅ CI 构建产出 portable zip；本地启动冒烟通过 |
 | macOS | 11+ | CI（`macos-latest`） | ✅ CI 构建产出 zip |
 | Linux | x64（GTK3） | 本地 / CI | ✅ 本地 Release 构建通过并完成无头冒烟启动；CI 构建产出 tar.gz；纯无头环境无 GPU，界面绘制需实体桌面验证 |
 
 代码质量门禁：`flutter analyze` 0 issues；`flutter test` 72 个用例全部通过；行覆盖率 84.3%（`flutter test --coverage` + `bash tool/check_coverage.sh 75` 门禁）。真机 / 实体桌面环境表现请以实际运行反馈为准，如遇问题请提 Issue。
+
+> **v2.0.2 真机修复**：启动白屏（`runApp` 前等待 `VideoController` 首帧导致的死锁）、Android 15+ edge-to-edge 状态栏遮挡、`content://` 播放列表持久化与文件标题（不再写入进程内 `fd://` 描述符）、Android 13+ 媒体读取运行时权限申请（首次启动会请求「音乐和音频 / 照片和视频」读取权限，仅用于播放本地媒体与恢复播放列表；也可改用系统文件选择器添加文件，无需该权限）。
 
 ## 从源码构建
 

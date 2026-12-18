@@ -8,6 +8,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'chapters.dart';
+import 'device_picker.dart';
 import 'eq.dart';
 import 'format.dart';
 import 'lrc.dart';
@@ -24,7 +25,17 @@ import 'theme.dart';
 
 /// 播放速率档位（0.25x – 4.0x，覆盖慢放与快速浏览）。
 const List<double> kPlaybackRates = [
-  0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0,
+  0.25,
+  0.5,
+  0.75,
+  1.0,
+  1.25,
+  1.5,
+  1.75,
+  2.0,
+  2.5,
+  3.0,
+  4.0,
 ];
 
 /// 应用级播放器控制器：封装 media_kit（libmpv）并提供续播、字幕、画质增强、
@@ -79,7 +90,8 @@ class PlayerController extends ChangeNotifier {
   late final Player _player;
   late final VideoController _videoController;
   final List<StreamSubscription<dynamic>> _subs = [];
-  final StreamController<String> _notices = StreamController<String>.broadcast();
+  final StreamController<String> _notices =
+      StreamController<String>.broadcast();
 
   late AppSettings _settings;
   late Map<String, ResumeEntry> _resume;
@@ -121,6 +133,75 @@ class PlayerController extends ChangeNotifier {
   int get rotation => _rotation;
 
   // ---------------------------------------------------------------------------
+  // 逻辑 URI / 显示名（Android content:// 兼容）
+  // ---------------------------------------------------------------------------
+
+  /// media_kit 在 Android 上会把 `content://` 规整成 `fd://<数字>`（进程内文件
+  /// 描述符），该值只在当前进程有效，不能用来显示、持久化、续播或收藏。
+  /// 构造 Media 时把调用方传入的原始 URI 存进 extras，统一通过 [uriOf] 取回。
+  static const String _kSourceUriKey = 'stormplayer.sourceUri';
+
+  /// 兜底映射：规整后的播放 URI（如 `fd://123`）→ 原始逻辑 URI。
+  final Map<String, String> _sourceByNormalized = <String, String>{};
+
+  /// `content://` URI 对应的可读文件名缓存（如 `content://media/.../123` → `xxx.mp4`）。
+  final Map<String, String> _displayNames = <String, String>{};
+  final Set<String> _namePending = <String>{};
+
+  Media _mediaOf(String path) {
+    final m = Media(path, extras: <String, dynamic>{_kSourceUriKey: path});
+    _sourceByNormalized[m.uri] = path;
+    return m;
+  }
+
+  /// 取媒体对应的逻辑 URI：桌面端 / 普通路径原样返回；Android `content://`
+  /// 返回原始 URI，而不是 media_kit 内部的 `fd://` 描述符。
+  String uriOf(Media m) {
+    final src = m.extras?[_kSourceUriKey];
+    if (src is String && src.isNotEmpty) return src;
+    final mapped = _sourceByNormalized[m.uri];
+    if (mapped != null && mapped.isNotEmpty) return mapped;
+    return m.uri;
+  }
+
+  /// 用于显示的文件名：优先使用 ContentResolver 解析出的真实文件名，
+  /// 未解析到时退回 [displayNameOf]（解析成功后会异步刷新并通知界面）。
+  String displayNameFor(String path) {
+    if (path.isEmpty) return '';
+    final cached = _displayNames[path];
+    if (cached != null && cached.isNotEmpty) return cached;
+    if (path.startsWith('content://') && DevicePicker.isSupported) {
+      unawaited(_resolveNames(<String>[path]));
+    }
+    return displayNameOf(path);
+  }
+
+  Future<void> _resolveNames(List<String> paths) async {
+    if (!DevicePicker.isSupported) return;
+    final need = paths
+        .where((p) =>
+            p.startsWith('content://') &&
+            !_displayNames.containsKey(p) &&
+            _namePending.add(p))
+        .toList();
+    if (need.isEmpty) return;
+    try {
+      final names = await DevicePicker.displayNames(need);
+      var changed = false;
+      for (var i = 0; i < need.length && i < names.length; i++) {
+        final n = names[i];
+        if (n.isNotEmpty && _displayNames[need[i]] != n) {
+          _displayNames[need[i]] = n;
+          changed = true;
+        }
+      }
+      if (changed && !_disposed) notifyListeners();
+    } finally {
+      _namePending.removeAll(need);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // 只读状态
   // ---------------------------------------------------------------------------
 
@@ -143,7 +224,8 @@ class PlayerController extends ChangeNotifier {
   Duration? get abStart => _abStart;
   Duration? get abEnd => _abEnd;
   List<Chapter> get chapters => _chapters;
-  List<Bookmark> get bookmarksForCurrent => List.unmodifiable(_currentBookmarks);
+  List<Bookmark> get bookmarksForCurrent =>
+      List.unmodifiable(_currentBookmarks);
   List<LrcLine> get lyrics => _lyrics;
   int get lyricIndex => _lyricIndex;
   bool get hasLyrics => _lyrics.isNotEmpty;
@@ -151,7 +233,7 @@ class PlayerController extends ChangeNotifier {
 
   String pathAt(int index) {
     if (index < 0 || index >= medias.length) return '';
-    return medias[index].uri;
+    return uriOf(medias[index]);
   }
 
   String get currentPath => pathAt(currentIndex);
@@ -202,7 +284,7 @@ class PlayerController extends ChangeNotifier {
     if (saved.isNotEmpty) {
       try {
         await _player.open(
-          Playlist(saved.map(Media.new).toList(), index: 0),
+          Playlist(saved.map(_mediaOf).toList(), index: 0),
           play: false,
         );
       } catch (_) {
@@ -220,9 +302,8 @@ class PlayerController extends ChangeNotifier {
     // 同步播放器实时状态到设置（音量 / 倍速 / 循环模式）。
     // 静音（音量 0）不写回设置，避免下次启动时仍处于静音状态。
     final liveVolume = _player.state.volume;
-    final volume = liveVolume > 0
-        ? liveVolume.clamp(0, 100).toDouble()
-        : _settings.volume;
+    final volume =
+        liveVolume > 0 ? liveVolume.clamp(0, 100).toDouble() : _settings.volume;
     final rate = _player.state.rate;
     final mode = _playlistModeToString(_player.state.playlistMode);
     final shuffle = _player.state.shuffle;
@@ -246,7 +327,8 @@ class PlayerController extends ChangeNotifier {
     final path = currentPath;
     if (path.isEmpty) return;
     final prev = _stats[path] ?? const PlayStat();
-    _stats[path] = prev.copyWith(watchedMs: prev.watchedMs + delta.inMilliseconds);
+    _stats[path] =
+        prev.copyWith(watchedMs: prev.watchedMs + delta.inMilliseconds);
     _storage.writeStats(_stats);
   }
 
@@ -397,7 +479,7 @@ class PlayerController extends ChangeNotifier {
       if (playlist.isNotEmpty && index >= 0 && index < playlist.length) {
         await _player.open(Playlist(playlist, index: index), play: true);
       } else {
-        await _player.open(Media(path), play: true);
+        await _player.open(_mediaOf(path), play: true);
       }
       if (pos > const Duration(seconds: 1)) {
         await Future<void>.delayed(const Duration(milliseconds: 500));
@@ -429,7 +511,7 @@ class PlayerController extends ChangeNotifier {
       if (playlist.isNotEmpty && index >= 0 && index < playlist.length) {
         await _player.open(Playlist(playlist, index: index), play: true);
       } else {
-        await _player.open(Media(path), play: true);
+        await _player.open(_mediaOf(path), play: true);
       }
     } catch (_) {
       _error = '重试失败，仍无法播放：${displayNameOf(path)}';
@@ -497,7 +579,8 @@ class PlayerController extends ChangeNotifier {
     if (_disposed || token != _mediaToken) return;
     final duration = _player.state.duration;
     final target = Duration(milliseconds: entry.positionMs);
-    if (duration > Duration.zero && target >= duration - const Duration(seconds: 2)) {
+    if (duration > Duration.zero &&
+        target >= duration - const Duration(seconds: 2)) {
       return;
     }
     await _player.seek(target);
@@ -556,7 +639,8 @@ class PlayerController extends ChangeNotifier {
     // 字幕：若自动字幕已加载则尊重已有选择；否则应用记忆 / 语言偏好。
     if (tracks.subtitle.isNotEmpty && _settings.autoSubtitle) {
       final currentSub = _player.state.track.subtitle.id;
-      final hasExternal = tracks.subtitle.any((t) => t.id == currentSub && currentSub != 'auto');
+      final hasExternal = tracks.subtitle
+          .any((t) => t.id == currentSub && currentSub != 'auto');
       if (!hasExternal) {
         SubtitleTrack? target;
         final savedId = memory?.subtitleId;
@@ -604,7 +688,11 @@ class PlayerController extends ChangeNotifier {
 
   String _normalizeLang(String lang) {
     final l = lang.toLowerCase().trim();
-    if (l.startsWith('zh') || l == 'chi' || l == 'chs' || l == 'cht' || l == 'zho') {
+    if (l.startsWith('zh') ||
+        l == 'chi' ||
+        l == 'chs' ||
+        l == 'cht' ||
+        l == 'zho') {
       return 'zh';
     }
     if (l.startsWith('en') || l == 'eng') return 'en';
@@ -644,7 +732,8 @@ class PlayerController extends ChangeNotifier {
       if (slash <= 0) return;
       final dirPath = normalized.substring(0, slash);
       final fileName = normalized.substring(slash + 1);
-      final entries = await Directory(dirPath).list(followLinks: false).toList();
+      final entries =
+          await Directory(dirPath).list(followLinks: false).toList();
       final names = <String>[];
       for (final e in entries) {
         if (e is File) names.add(displayNameOf(e.path));
@@ -723,21 +812,26 @@ class PlayerController extends ChangeNotifier {
   // 播放列表
   // ---------------------------------------------------------------------------
 
-  void _persistPlaylist() {
-    // 保留 `content://` 等虚拟 URI；本地路径原样保存。
-    final paths = medias
-        .map((m) => m.uri)
-        .where((p) => p.isNotEmpty)
-        .toList();
-    _storage.writePlaylist(paths);
+  /// 落盘播放列表（保留 `content://` 等虚拟 URI；本地路径原样保存）。
+  ///
+  /// 注意：`player.open()` 会先把 media_kit 内部 state 重置为空，等 mpv 事件
+  /// 回来后才恢复；因此「刚 open 完」不能从 `player.state.playlist` 反推列表，
+  /// 必须传入本次打开/排序后的确定列表，否则会把播放列表写成空数组。
+  void _persistPaths(List<String> paths) {
+    final clean = paths.where((p) => p.isNotEmpty).toList();
+    _storage.writePlaylist(clean);
+    unawaited(_resolveNames(clean));
   }
+
+  void _persistPlaylist() => _persistPaths(medias.map(uriOf).toList());
 
   /// 用给定路径替换整个播放列表，并从 [index] 开始播放。
   Future<void> openPaths(List<String> paths, {int index = 0}) async {
     final valid = dedupePaths(paths);
     if (valid.isEmpty) return;
     // 去重可能删掉 index 之前的重复项：按原目标路径重新定位起始项。
-    final target = (index >= 0 && index < paths.length) ? paths[index].trim() : '';
+    final target =
+        (index >= 0 && index < paths.length) ? paths[index].trim() : '';
     final resolved = target.isEmpty ? -1 : valid.indexOf(target);
     final start = resolved >= 0
         ? resolved
@@ -745,9 +839,9 @@ class PlayerController extends ChangeNotifier {
     _error = null;
     _failedPaths.clear();
     _lastMediaPath = '';
-    final list = valid.map(Media.new).toList();
+    final list = valid.map(_mediaOf).toList();
     await _player.open(Playlist(list, index: start), play: true);
-    _persistPlaylist();
+    _persistPaths(valid);
     notifyListeners();
   }
 
@@ -756,7 +850,7 @@ class PlayerController extends ChangeNotifier {
     final valid = dedupePaths(paths);
     if (valid.isEmpty) return;
     for (final path in valid) {
-      await _player.add(Media(path));
+      await _player.add(_mediaOf(path));
     }
     if (!_player.state.playing && medias.length == valid.length) {
       await _player.play();
@@ -792,7 +886,7 @@ class PlayerController extends ChangeNotifier {
     _chapters = const [];
     _currentBookmarks = const [];
     _lyrics = const [];
-    _persistPlaylist();
+    _persistPaths(const <String>[]);
     notifyListeners();
   }
 
@@ -810,26 +904,26 @@ class PlayerController extends ChangeNotifier {
   Future<void> sortPlaylist(PlaylistSort mode) async {
     if (mode == PlaylistSort.none || medias.length < 2) return;
     final current = currentPath;
-    final sorted = sortPaths(medias.map((m) => m.uri).toList(), mode);
+    final sorted = sortPaths(medias.map(uriOf).toList(), mode);
     final start = sorted.indexOf(current).clamp(0, sorted.length - 1);
     final wasPlaying = _player.state.playing;
     final pos = _player.state.position;
     await _player.open(
-      Playlist(sorted.map(Media.new).toList(), index: start),
+      Playlist(sorted.map(_mediaOf).toList(), index: start),
       play: wasPlaying,
     );
     if (pos > const Duration(seconds: 1)) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       if (!_disposed) await _player.seek(pos);
     }
-    _persistPlaylist();
+    _persistPaths(sorted);
     notifyListeners();
   }
 
   /// 去重播放列表（保留首次出现项）。
   Future<void> dedupePlaylist() async {
     final current = currentPath;
-    final before = medias.map((m) => m.uri).toList();
+    final before = medias.map(uriOf).toList();
     final unique = dedupePaths(before);
     if (unique.length == before.length) {
       _notice('播放列表没有重复项');
@@ -839,17 +933,17 @@ class PlayerController extends ChangeNotifier {
     final start = unique.indexOf(current).clamp(0, unique.length - 1);
     final wasPlaying = _player.state.playing;
     await _player.open(
-      Playlist(unique.map(Media.new).toList(), index: start),
+      Playlist(unique.map(_mediaOf).toList(), index: start),
       play: wasPlaying,
     );
-    _persistPlaylist();
+    _persistPaths(unique);
     notifyListeners();
     _notice('已移除 $removed 个重复项');
   }
 
   /// 移除失效的本地文件。
   Future<void> removeMissingFromPlaylist() async {
-    final before = medias.map((m) => m.uri).toList();
+    final before = medias.map(uriOf).toList();
     final current = currentPath;
     final kept = removeMissingFiles(before, (p) => File(p).existsSync());
     if (kept.length == before.length) {
@@ -862,14 +956,12 @@ class PlayerController extends ChangeNotifier {
       _notice('已移除 $removed 个失效文件，播放列表已清空');
       return;
     }
-    final start = kept.contains(current)
-        ? kept.indexOf(current)
-        : 0;
+    final start = kept.contains(current) ? kept.indexOf(current) : 0;
     await _player.open(
-      Playlist(kept.map(Media.new).toList(), index: start),
+      Playlist(kept.map(_mediaOf).toList(), index: start),
       play: _player.state.playing,
     );
-    _persistPlaylist();
+    _persistPaths(kept);
     notifyListeners();
     _notice('已移除 $removed 个失效文件');
   }
@@ -883,7 +975,8 @@ class PlayerController extends ChangeNotifier {
   }
 
   /// 导出当前播放列表为 M3U 文本。
-  String exportM3u() => buildM3u(medias.map((m) => m.uri).toList());
+  String exportM3u() =>
+      buildM3u(medias.map(uriOf).toList(), nameOf: displayNameFor);
 
   /// 导入 M3U 文本：追加到当前播放列表（不打断播放）；列表为空时自动开始播放。
   Future<int> importM3u(String content, {String? baseDir}) async {
@@ -929,8 +1022,7 @@ class PlayerController extends ChangeNotifier {
   /// 在 [kPlaybackRates] 中循环切换倍速。
   Future<void> cycleRate() {
     final current = _player.state.rate;
-    final idx =
-        kPlaybackRates.indexWhere((r) => (r - current).abs() < 0.01);
+    final idx = kPlaybackRates.indexWhere((r) => (r - current).abs() < 0.01);
     final next = kPlaybackRates[(idx + 1) % kPlaybackRates.length];
     return setRate(next);
   }
@@ -1027,11 +1119,13 @@ class PlayerController extends ChangeNotifier {
   /// 加载外挂字幕文件（SRT/ASS/SSA/SUB/SMI/VTT 等，由 libass 渲染）。
   ///
   /// [secondary] 为 true 时作为第二字幕加载（双语字幕），通过 mpv `secondary-sid` 叠加显示。
-  Future<void> loadExternalSubtitle(String path, {bool secondary = false}) async {
+  Future<void> loadExternalSubtitle(String path,
+      {bool secondary = false}) async {
     await _applySubtitleEncodingForFile(path);
     if (!secondary) {
       await _player.setSubtitleTrack(
-        SubtitleTrack.uri(Uri.file(path).toString(), title: displayNameOf(path)),
+        SubtitleTrack.uri(Uri.file(path).toString(),
+            title: displayNameOf(path)),
       );
       _recordTrackMemory(subtitleId: _player.state.track.subtitle.id);
       return;
@@ -1075,7 +1169,8 @@ class PlayerController extends ChangeNotifier {
     } else {
       final subs = _player.state.tracks.subtitle;
       final primary = _player.state.track.subtitle.id;
-      final candidate = subs.where((t) => t.id != primary && t.id != 'auto').toList();
+      final candidate =
+          subs.where((t) => t.id != primary && t.id != 'auto').toList();
       if (candidate.isNotEmpty) {
         // 优先选择与主字幕不同语言的轨道。
         final primaryLang = subs
@@ -1141,14 +1236,16 @@ class PlayerController extends ChangeNotifier {
   /// 把当前字幕样式下发给 mpv（字号 / 位置 / 粗体 / 颜色 / 描边 / 字体 / ASS 样式）。
   /// libass 渲染的字幕会即时应用；内嵌 ASS 自带样式是否保留由 [keepAssStyle] 决定。
   Future<void> _applySubtitleStyle() async {
-    await _setMpv('sub-font-size', _settings.subtitleFontSize.round().toString());
+    await _setMpv(
+        'sub-font-size', _settings.subtitleFontSize.round().toString());
     await _setMpv(
       'sub-pos',
       subtitleBottomToMpvPos(_settings.subtitleBottom).round().toString(),
     );
     await _setMpv('sub-bold', subtitleBoldToMpv(_settings.subtitleBold));
     await _setMpv('sub-color', subtitleColorToMpv(_settings.subtitleColor));
-    await _setMpv('sub-border-size', subtitleBorderToMpv(_settings.subtitleBorder));
+    await _setMpv(
+        'sub-border-size', subtitleBorderToMpv(_settings.subtitleBorder));
     await _setMpv('sub-font', subtitleFontToMpv(_settings.subtitleFontFamily));
     await _setMpv(
       'sub-ass-override',
@@ -1160,7 +1257,8 @@ class PlayerController extends ChangeNotifier {
     _settings = _settings.copyWith(
       subtitleFontSize: size.clamp(12.0, 48.0).toDouble(),
     );
-    await _setMpv('sub-font-size', _settings.subtitleFontSize.round().toString());
+    await _setMpv(
+        'sub-font-size', _settings.subtitleFontSize.round().toString());
     _storage.writeSettings(_settings);
     notifyListeners();
   }
@@ -1277,7 +1375,8 @@ class PlayerController extends ChangeNotifier {
         loudNorm: _settings.loudNorm,
       ),
     );
-    await _setMpv('audio-channels', audioChannelsValue(_settings.downmixStereo));
+    await _setMpv(
+        'audio-channels', audioChannelsValue(_settings.downmixStereo));
   }
 
   // ---------------------------------------------------------------------------
@@ -1347,7 +1446,8 @@ class PlayerController extends ChangeNotifier {
       await _applyAudioPipeline();
     }
     if (prev.pitchCorrection != next.pitchCorrection) {
-      await _setMpv('audio-pitch-correction', next.pitchCorrection ? 'yes' : 'no');
+      await _setMpv(
+          'audio-pitch-correction', next.pitchCorrection ? 'yes' : 'no');
     }
     if (prev.keepScreenOn != next.keepScreenOn) {
       _applyKeepScreenOn(_player.state.playing);
@@ -1427,8 +1527,8 @@ class PlayerController extends ChangeNotifier {
   String exportCurrentThemeJson(StormPalette palette) =>
       jsonEncode(palette.toJson());
 
-  Future<void> setLanguage(String lang) =>
-      updateSettings(_settings.copyWith(language: kLanguages.contains(lang) ? lang : 'zh'));
+  Future<void> setLanguage(String lang) => updateSettings(
+      _settings.copyWith(language: kLanguages.contains(lang) ? lang : 'zh'));
 
   Future<void> setAspectMode(String mode) async {
     if (!kAspectModes.any((m) => m.id == mode)) return;
@@ -1507,9 +1607,11 @@ class PlayerController extends ChangeNotifier {
     }
     try {
       final dir = await getApplicationSupportDirectory();
-      final shaderDir = Directory('${dir.path}${Platform.pathSeparator}shaders');
+      final shaderDir =
+          Directory('${dir.path}${Platform.pathSeparator}shaders');
       await shaderDir.create(recursive: true);
-      final file = File('${shaderDir.path}${Platform.pathSeparator}${preset.fileName}');
+      final file =
+          File('${shaderDir.path}${Platform.pathSeparator}${preset.fileName}');
       await file.writeAsString(preset.source, flush: true);
       var path = file.path;
       if (Platform.isWindows) path = path.replaceAll('\\', '/');
@@ -1545,11 +1647,13 @@ class PlayerController extends ChangeNotifier {
     await _setMpv('hue', _settings.hue.round().toString());
     await _applySharpen(_settings.sharpen);
     await _setMpv('deinterlace', _settings.deinterlace ? 'yes' : 'no');
-    await _setMpv('sub-delay', (_settings.subtitleDelayMs / 1000).toStringAsFixed(2));
+    await _setMpv(
+        'sub-delay', (_settings.subtitleDelayMs / 1000).toStringAsFixed(2));
     await _setMpv('audio-delay', formatAudioDelay(_settings.audioDelayMs));
     await _setMpv('sub-codepage', _codepageValue(_settings.subtitleEncoding));
     await _applySubtitleStyle();
-    await _setMpv('audio-pitch-correction', _settings.pitchCorrection ? 'yes' : 'no');
+    await _setMpv(
+        'audio-pitch-correction', _settings.pitchCorrection ? 'yes' : 'no');
     await _applyAudioPipeline();
     await _applyToneMapping(_settings.toneMapping);
     await _applyShaderPreset(_settings.shaderPreset);
@@ -1558,7 +1662,8 @@ class PlayerController extends ChangeNotifier {
     try {
       await _player.setVolume(_settings.volume.clamp(0, 100).toDouble());
       await _player.setRate(_settings.rate.clamp(0.25, 4.0).toDouble());
-      await _player.setPlaylistMode(_playlistModeFromString(_settings.playlistMode));
+      await _player
+          .setPlaylistMode(_playlistModeFromString(_settings.playlistMode));
       if (_settings.shuffle) await _player.setShuffle(true);
     } catch (_) {
       // 忽略初始化顺序导致的异常。
@@ -1642,7 +1747,9 @@ class PlayerController extends ChangeNotifier {
   Future<void> removeBookmarkAt(int index) async {
     final path = currentPath;
     final list = _bookmarks[path];
-    if (path.isEmpty || list == null || index < 0 || index >= list.length) return;
+    if (path.isEmpty || list == null || index < 0 || index >= list.length) {
+      return;
+    }
     list.removeAt(index);
     if (list.isEmpty) {
       _bookmarks.remove(path);

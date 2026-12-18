@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import '../../core/device_picker.dart';
 import '../../core/format.dart';
 import '../../core/m3u.dart';
-import '../../core/media_formats.dart';
 import '../../core/media_scanner.dart';
 import '../../core/player_controller.dart';
 import '../../core/theme.dart';
@@ -26,9 +25,30 @@ class PlayerHomeTab extends StatelessWidget {
   final VoidCallback onOpenPlayer;
 
   static const List<String> _showcaseFormats = [
-    'mp4', 'mkv', 'avi', 'rmvb', 'flv', 'mov', 'wmv', 'ts', 'm2ts', 'webm',
-    'mp3', 'flac', 'ape', 'aac', 'wav', 'ogg', 'dts', 'ac3',
-    'srt', 'ass', 'ssa', 'sub', 'smi', 'vtt',
+    'mp4',
+    'mkv',
+    'avi',
+    'rmvb',
+    'flv',
+    'mov',
+    'wmv',
+    'ts',
+    'm2ts',
+    'webm',
+    'mp3',
+    'flac',
+    'ape',
+    'aac',
+    'wav',
+    'ogg',
+    'dts',
+    'ac3',
+    'srt',
+    'ass',
+    'ssa',
+    'sub',
+    'smi',
+    'vtt',
   ];
 
   PlayerController get c => controller;
@@ -43,10 +63,7 @@ class PlayerHomeTab extends StatelessWidget {
         allowMultiple: true,
         type: FileType.any,
       );
-      paths = result?.files
-              .map((f) => f.path)
-              .whereType<String>()
-              .toList() ??
+      paths = result?.files.map((f) => f.path).whereType<String>().toList() ??
           const <String>[];
     }
     if (paths.isEmpty) return;
@@ -198,7 +215,7 @@ class PlayerHomeTab extends StatelessWidget {
               if (resumePath.isNotEmpty && resumeEntry != null) ...[
                 const SizedBox(height: 24),
                 _ResumeCard(
-                  name: displayNameOf(resumePath),
+                  name: c.displayNameFor(resumePath),
                   positionMs: resumeEntry.positionMs,
                   durationMs: resumeEntry.durationMs,
                   onTap: () => _openSingle(context, resumePath),
@@ -315,14 +332,16 @@ class PlayerHomeTab extends StatelessWidget {
                   }
                 },
                 itemBuilder: (ctx) => [
-                  const PopupMenuItem(value: 'import', child: Text('导入 M3U 播放列表')),
+                  const PopupMenuItem(
+                      value: 'import', child: Text('导入 M3U 播放列表')),
                   PopupMenuItem(
                     value: 'export',
                     enabled: medias.isNotEmpty,
                     child: const Text('导出为 M3U'),
                   ),
                   const PopupMenuDivider(),
-                  const PopupMenuItem(value: 'sort_name', child: Text('按文件名排序')),
+                  const PopupMenuItem(
+                      value: 'sort_name', child: Text('按文件名排序')),
                   const PopupMenuItem(value: 'sort_path', child: Text('按路径排序')),
                   const PopupMenuItem(value: 'dedupe', child: Text('去除重复项')),
                   const PopupMenuItem(value: 'missing', child: Text('清理失效文件')),
@@ -365,6 +384,7 @@ class PlayerHomeTab extends StatelessWidget {
                 child: _PlaylistTile(
                   index: index,
                   path: path,
+                  name: c.displayNameFor(path),
                   isCurrent: isCurrent,
                   isFavorite: c.isFavorite(path),
                   onTap: () async {
@@ -493,7 +513,8 @@ class _ResumeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = StormPalette.of(context);
-    final progress = durationMs > 0 ? (positionMs / durationMs).clamp(0.0, 1.0) : 0.0;
+    final progress =
+        durationMs > 0 ? (positionMs / durationMs).clamp(0.0, 1.0) : 0.0;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 520),
       child: Material(
@@ -707,7 +728,7 @@ class _NowPlayingCard extends StatelessWidget {
               children: [
                 Text(
                   controller.hasMedia
-                      ? displayNameOf(controller.currentPath)
+                      ? controller.displayNameFor(controller.currentPath)
                       : '未在播放',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -782,6 +803,7 @@ class _PlaylistTile extends StatelessWidget {
   const _PlaylistTile({
     required this.index,
     required this.path,
+    required this.name,
     required this.isCurrent,
     required this.isFavorite,
     required this.onTap,
@@ -792,6 +814,7 @@ class _PlaylistTile extends StatelessWidget {
 
   final int index;
   final String path;
+  final String name;
   final bool isCurrent;
   final bool isFavorite;
   final VoidCallback onTap;
@@ -834,7 +857,7 @@ class _PlaylistTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      displayNameOf(path),
+                      name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -869,7 +892,8 @@ class _PlaylistTile extends StatelessWidget {
               IconButton(
                 tooltip: '移除',
                 visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.close_rounded, size: 18, color: p.textSecondary),
+                icon:
+                    Icon(Icons.close_rounded, size: 18, color: p.textSecondary),
                 onPressed: onRemove,
               ),
               if (dragHandle != null) dragHandle!,

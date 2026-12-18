@@ -116,57 +116,69 @@ class _AppShellState extends State<AppShell> {
                       children: [
                         if (isDesktopPlatform) _DesktopTitleBar(controller: c),
                         Expanded(
-                          child: Row(
-                            children: [
-                              if (isDesktopPlatform)
-                                _SideNav(
-                                  index: _tabIndex,
-                                  onChanged: (i) => setState(() => _tabIndex = i),
+                          // Android 15+ 强制 edge-to-edge：内容区需避让状态栏/刘海。
+                          child: SafeArea(
+                            top: !isDesktopPlatform,
+                            bottom: false,
+                            left: !isDesktopPlatform,
+                            right: !isDesktopPlatform,
+                            child: Row(
+                              children: [
+                                if (isDesktopPlatform)
+                                  _SideNav(
+                                    index: _tabIndex,
+                                    onChanged: (i) =>
+                                        setState(() => _tabIndex = i),
+                                  ),
+                                Expanded(
+                                  child: IndexedStack(
+                                    index: _tabIndex,
+                                    children: [
+                                      PlayerHomeTab(
+                                        controller: c,
+                                        onOpenPlayer: _openPlayer,
+                                      ),
+                                      LibraryTab(
+                                        controller: c,
+                                        onOpenPlayer: _openPlayer,
+                                      ),
+                                      SettingsTab(controller: c),
+                                    ],
+                                  ),
                                 ),
-                              Expanded(
-                                child: IndexedStack(
-                                  index: _tabIndex,
-                                  children: [
-                                    PlayerHomeTab(
-                                      controller: c,
-                                      onOpenPlayer: _openPlayer,
-                                    ),
-                                    LibraryTab(
-                                      controller: c,
-                                      onOpenPlayer: _openPlayer,
-                                    ),
-                                    SettingsTab(controller: c),
-                                  ],
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                         if (!isDesktopPlatform)
-                          NavigationBar(
-                            selectedIndex: _tabIndex,
-                            onDestinationSelected: (i) =>
-                                setState(() => _tabIndex = i),
-                            height: 64,
-                            labelBehavior:
-                                NavigationDestinationLabelBehavior.alwaysShow,
-                            destinations: const [
-                              NavigationDestination(
-                                icon: Icon(Icons.play_circle_outline_rounded),
-                                selectedIcon: Icon(Icons.play_circle_rounded),
-                                label: '播放',
-                              ),
-                              NavigationDestination(
-                                icon: Icon(Icons.video_library_outlined),
-                                selectedIcon: Icon(Icons.video_library_rounded),
-                                label: '媒体库',
-                              ),
-                              NavigationDestination(
-                                icon: Icon(Icons.settings_outlined),
-                                selectedIcon: Icon(Icons.settings_rounded),
-                                label: '设置',
-                              ),
-                            ],
+                          SafeArea(
+                            top: false,
+                            child: NavigationBar(
+                              selectedIndex: _tabIndex,
+                              onDestinationSelected: (i) =>
+                                  setState(() => _tabIndex = i),
+                              height: 64,
+                              labelBehavior:
+                                  NavigationDestinationLabelBehavior.alwaysShow,
+                              destinations: const [
+                                NavigationDestination(
+                                  icon: Icon(Icons.play_circle_outline_rounded),
+                                  selectedIcon: Icon(Icons.play_circle_rounded),
+                                  label: '播放',
+                                ),
+                                NavigationDestination(
+                                  icon: Icon(Icons.video_library_outlined),
+                                  selectedIcon:
+                                      Icon(Icons.video_library_rounded),
+                                  label: '媒体库',
+                                ),
+                                NavigationDestination(
+                                  icon: Icon(Icons.settings_outlined),
+                                  selectedIcon: Icon(Icons.settings_rounded),
+                                  label: '设置',
+                                ),
+                              ],
+                            ),
                           ),
                       ],
                     ),
@@ -308,9 +320,7 @@ class _DesktopTitleBar extends StatelessWidget {
           ValueListenableBuilder<bool>(
             valueListenable: WindowService.pinned,
             builder: (context, pinned, _) => _WinButton(
-              icon: pinned
-                  ? Icons.push_pin_rounded
-                  : Icons.push_pin_outlined,
+              icon: pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
               tooltip: pinned ? '取消置顶' : '窗口置顶',
               active: pinned,
               onTap: WindowService.toggleAlwaysOnTop,
@@ -448,7 +458,7 @@ class _SideNav extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: Text(
-              'v2.0.1',
+              'v2.0.2',
               style: TextStyle(color: p.textSecondary, fontSize: 11),
             ),
           ),
@@ -579,7 +589,8 @@ class _MiniModeView extends StatelessWidget {
                         final list = snap.data?.medias ?? const <Media>[];
                         final idx = snap.data?.index ?? -1;
                         final title = idx >= 0 && idx < list.length
-                            ? displayNameOf(list[idx].uri)
+                            ? controller
+                                .displayNameFor(controller.uriOf(list[idx]))
                             : 'StormPlayer';
                         return Text(
                           title,

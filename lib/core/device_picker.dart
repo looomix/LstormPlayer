@@ -31,4 +31,42 @@ class DevicePicker {
       return const <String>[];
     }
   }
+
+  /// 解析 `content://` URI 对应的真实文件名（通过 ContentResolver 查询
+  /// `OpenableColumns.DISPLAY_NAME`）。返回值与 [uris] 一一对应，失败的位置为空串。
+  ///
+  /// 例如 `content://media/external/video/media/1000038173` 本身只有数字 id，
+  /// 必须查询后才能得到 `stormplayer_test.mp4` 这样的可读标题。
+  static Future<List<String>> displayNames(List<String> uris) async {
+    if (!isSupported || uris.isEmpty) return const <String>[];
+    try {
+      final result = await _channel.invokeMethod<List<dynamic>>(
+        'displayNames',
+        <String, dynamic>{'uris': uris},
+      );
+      if (result == null) return const <String>[];
+      return result.map((e) => e is String ? e : '').toList();
+    } on PlatformException {
+      return const <String>[];
+    } on MissingPluginException {
+      return const <String>[];
+    }
+  }
+
+  /// 申请读取媒体文件的运行时权限（Android 13+：READ_MEDIA_VIDEO/AUDIO；
+  /// 旧版本：READ_EXTERNAL_STORAGE）。已授权时立即返回 true。
+  ///
+  /// 仅用于重新打开「系统打开方式」传入的 MediaStore `content://` URI；
+  /// 通过 SAF 选择的文件自带持久化读权限，不依赖该权限。
+  static Future<bool> ensureMediaPermissions() async {
+    if (!isSupported) return true;
+    try {
+      final ok = await _channel.invokeMethod<bool>('requestMediaPermissions');
+      return ok ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return true;
+    }
+  }
 }

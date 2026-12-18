@@ -1,7 +1,7 @@
 name: stormplayer
 description: "StormPlayer —— 一套代码覆盖 Android 与桌面端（Windows/macOS/Linux）的纯本地媒体播放器，基于 Flutter + media_kit(libmpv)。"
 publish_to: 'none'
-version: 2.0.1+4
+version: 2.0.2+5
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

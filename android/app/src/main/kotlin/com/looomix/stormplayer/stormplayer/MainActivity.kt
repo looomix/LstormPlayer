@@ -1,5 +1,6 @@
 package com.looomix.stormplayer.stormplayer
 
+import android.Manifest
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.Intent
@@ -7,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.util.Rational
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -27,6 +29,7 @@ class MainActivity : FlutterActivity() {
     private var intentChannel: MethodChannel? = null
     private var pendingUri: String? = null
     private var pendingPickResult: MethodChannel.Result? = null
+    private var pendingPermissionResult: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,6 +66,11 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "pickFiles" -> startPickFiles(call.argument<Boolean>("multiple") ?: true, result)
+                    "displayNames" -> {
+                        val uris = call.argument<List<String>>("uris") ?: emptyList()
+                        result.success(uris.map { resolveDisplayName(it) })
+                    }
+                    "requestMediaPermissions" -> requestMediaPermissions(result)
                     else -> result.notImplemented()
                 }
             }
@@ -158,6 +166,109 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
     }
 
+    // ---------------------------------------------------------------------
+    // 媒体读取运行时权限（Android 6+；13+ 使用细分媒体权限）
+    // ---------------------------------------------------------------------
+
+    private fun missingMediaPermissions(): List<String> {
+        val needed = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) !=
+                PackageManager.PERMISSION_GRANTED
+            ) needed.add(Manifest.permission.READ_MEDIA_VIDEO)
+            if (checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) !=
+                PackageManager.PERMISSION_GRANTED
+            ) needed.add(Manifest.permission.READ_MEDIA_AUDIO)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                checkSelfPermission("android.permission.READ_MEDIA_VISUAL_USER_SELECTED") !=
+                PackageManager.PERMISSION_GRANTED
+            ) needed.add("android.permission.READ_MEDIA_VISUAL_USER_SELECTED")
+        } else {
+            if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) !=
+                PackageManager.PERMISSION_GRANTED
+            ) needed.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+        return needed
+    }
+
+    private fun hasAnyMediaAccess(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) ==
+                PackageManager.PERMISSION_GRANTED ||
+                checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                    checkSelfPermission("android.permission.READ_MEDIA_VISUAL_USER_SELECTED") ==
+                    PackageManager.PERMISSION_GRANTED)
+        }
+        return checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun requestMediaPermissions(result: MethodChannel.Result) {
+        if (hasAnyMediaAccess()) {
+            result.success(true)
+            return
+        }
+        val needed = missingMediaPermissions()
+        if (needed.isEmpty()) {
+            result.success(true)
+            return
+        }
+        pendingPermissionResult?.success(false)
+        pendingPermissionResult = result
+        try {
+            requestPermissions(needed.toTypedArray(), REQUEST_MEDIA_PERMISSIONS)
+        } catch (e: Exception) {
+            pendingPermissionResult = null
+            result.success(false)
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_MEDIA_PERMISSIONS) {
+            val callback = pendingPermissionResult
+            pendingPermissionResult = null
+            callback?.success(hasAnyMediaAccess())
+        }
+    }
+
+    /** 解析 content:// URI 的真实文件名（MediaStore 等 provider 的 URI 不含文件名）。 */
+    private fun resolveDisplayName(raw: String): String {
+        val uri = try {
+            Uri.parse(raw)
+        } catch (_: Exception) {
+            return ""
+        }
+        if (uri.scheme != "content") return uri.lastPathSegment ?: ""
+        try {
+            contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (index >= 0) {
+                        val name = cursor.getString(index)
+                        if (!name.isNullOrEmpty()) return name
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // 无权限或 provider 不支持查询：返回空串，Dart 侧不缓存失败结果，
+            // 待授权后再次调用即可拿到真实文件名（不能回退成数字 id 并缓存）。
+        }
+        return ""
+    }
+
     private fun addPickedUri(uri: Uri, out: MutableList<String>) {
         out.add(uri.toString())
         try {
@@ -222,5 +333,6 @@ class MainActivity : FlutterActivity() {
         private const val INTENT_CHANNEL = "stormplayer/intent"
         private const val FILES_CHANNEL = "stormplayer/files"
         private const val REQUEST_PICK_FILES = 4101
+        private const val REQUEST_MEDIA_PERMISSIONS = 4102
     }
 }
