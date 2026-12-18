@@ -27,8 +27,11 @@ class SettingsTab extends StatelessWidget {
       animation: controller,
       builder: (context, _) {
         final s = controller.settings;
+        final narrow = MediaQuery.sizeOf(context).width < 520;
         return ListView(
-          padding: const EdgeInsets.fromLTRB(24, 22, 24, 40),
+          padding: narrow
+              ? const EdgeInsets.fromLTRB(14, 16, 14, 32)
+              : const EdgeInsets.fromLTRB(24, 22, 24, 40),
           children: [
             Text(
               tr('设置'),
@@ -47,8 +50,8 @@ class SettingsTab extends StatelessWidget {
                   title: tr('续播记忆'),
                   subtitle: tr('再次打开同一媒体时，自动回到上次看到的位置'),
                   value: s.resumePlayback,
-                  onChanged: (v) => controller
-                      .updateSettings(s.copyWith(resumePlayback: v)),
+                  onChanged: (v) =>
+                      controller.updateSettings(s.copyWith(resumePlayback: v)),
                 ),
                 _SwitchRow(
                   title: tr('自动加载同名字幕'),
@@ -120,6 +123,7 @@ class SettingsTab extends StatelessWidget {
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
+                        runSpacing: 8,
                         children: [
                           for (final mode in [
                             ('auto-safe', tr('自动（推荐）')),
@@ -148,60 +152,112 @@ class SettingsTab extends StatelessWidget {
                         style: TextStyle(color: p.textPrimary, fontSize: 13),
                       ),
                       const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
+                      _SelectField<String>(
+                        value: kLanguageNativeNames.containsKey(s.language)
+                            ? s.language
+                            : 'zh',
+                        icon: Icons.translate_rounded,
+                        items: [
                           for (final entry in kLanguageNativeNames.entries)
-                            ChoiceChip(
-                              label: Text(entry.value),
-                              selected: s.language == entry.key,
-                              onSelected: (_) =>
-                                  controller.setLanguage(entry.key),
+                            DropdownMenuItem(
+                              value: entry.key,
+                              child: Text(
+                                entry.value,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                         ],
+                        onChanged: (v) {
+                          if (v != null) controller.setLanguage(v);
+                        },
                       ),
                     ],
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                  child: Row(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          tr('首选音轨 / 字幕语言'),
-                          style: TextStyle(color: p.textPrimary, fontSize: 13),
-                        ),
+                      Text(
+                        tr('首选音轨 / 字幕语言'),
+                        style: TextStyle(color: p.textPrimary, fontSize: 13),
                       ),
-                      DropdownButton<String>(
-                        value: s.preferredAudioLang,
-                        items: [
-                          DropdownMenuItem(value: 'zh', child: Text(tr('中文音轨'))),
-                          DropdownMenuItem(value: 'en', child: Text(tr('英语音轨'))),
-                          DropdownMenuItem(value: 'ja', child: Text(tr('日语音轨'))),
-                          DropdownMenuItem(value: '', child: Text(tr('不指定'))),
-                        ],
-                        onChanged: (v) => controller.updateSettings(
-                          s.copyWith(preferredAudioLang: v ?? 'zh'),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      DropdownButton<String>(
-                        value: kLanguages.contains(s.preferredSubtitleLang) ||
-                                const {'ja', 'ko', ''}
-                                    .contains(s.preferredSubtitleLang)
-                            ? s.preferredSubtitleLang
-                            : 'zh',
-                        items: [
-                          DropdownMenuItem(value: 'zh', child: Text(tr('中文字幕'))),
-                          DropdownMenuItem(value: 'en', child: Text(tr('英文字幕'))),
-                          DropdownMenuItem(value: 'ja', child: Text(tr('日文字幕'))),
-                          DropdownMenuItem(value: '', child: Text(tr('不指定'))),
-                        ],
-                        onChanged: (v) => controller.updateSettings(
-                          s.copyWith(preferredSubtitleLang: v ?? 'zh'),
-                        ),
+                      const SizedBox(height: 8),
+                      LayoutBuilder(
+                        builder: (context, c) {
+                          final audioField = _SelectField<String>(
+                            value: const {'zh', 'en', 'ja', ''}
+                                    .contains(s.preferredAudioLang)
+                                ? s.preferredAudioLang
+                                : 'zh',
+                            icon: Icons.audiotrack_rounded,
+                            items: [
+                              for (final opt in const [
+                                ('zh', '中文音轨'),
+                                ('en', '英语音轨'),
+                                ('ja', '日语音轨'),
+                                ('', '不指定'),
+                              ])
+                                DropdownMenuItem(
+                                  value: opt.$1,
+                                  child: Text(
+                                    tr(opt.$2),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                            onChanged: (v) => controller.updateSettings(
+                              s.copyWith(preferredAudioLang: v ?? 'zh'),
+                            ),
+                          );
+                          final subtitleField = _SelectField<String>(
+                            value:
+                                kLanguages.contains(s.preferredSubtitleLang) ||
+                                        const {'ja', 'ko', ''}
+                                            .contains(s.preferredSubtitleLang)
+                                    ? s.preferredSubtitleLang
+                                    : 'zh',
+                            icon: Icons.subtitles_rounded,
+                            items: [
+                              for (final opt in const [
+                                ('zh', '中文字幕'),
+                                ('en', '英文字幕'),
+                                ('ja', '日文字幕'),
+                                ('', '不指定'),
+                              ])
+                                DropdownMenuItem(
+                                  value: opt.$1,
+                                  child: Text(
+                                    tr(opt.$2),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                            onChanged: (v) => controller.updateSettings(
+                              s.copyWith(preferredSubtitleLang: v ?? 'zh'),
+                            ),
+                          );
+                          if (c.maxWidth >= 460) {
+                            return Row(
+                              children: [
+                                Expanded(child: audioField),
+                                const SizedBox(width: 12),
+                                Expanded(child: subtitleField),
+                              ],
+                            );
+                          }
+                          return Column(
+                            children: [
+                              audioField,
+                              const SizedBox(height: 10),
+                              subtitleField,
+                            ],
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -242,7 +298,8 @@ class SettingsTab extends StatelessWidget {
                 ),
                 _SliderRow(
                   label: tr('音频延迟'),
-                  valueText: trArgs('{0} 秒', [(s.audioDelayMs / 1000).toStringAsFixed(2)]),
+                  valueText: trArgs(
+                      '{0} 秒', [(s.audioDelayMs / 1000).toStringAsFixed(2)]),
                   min: -5,
                   max: 5,
                   divisions: 200,
@@ -288,7 +345,8 @@ class SettingsTab extends StatelessWidget {
                         ChoiceChip(
                           label: Text(trArgs('着色器：{0}', [tr(preset.label)])),
                           selected: s.shaderPreset == preset.id,
-                          onSelected: (_) => controller.setShaderPreset(preset.id),
+                          onSelected: (_) =>
+                              controller.setShaderPreset(preset.id),
                         ),
                     ],
                   ),
@@ -340,7 +398,8 @@ class SettingsTab extends StatelessWidget {
                 ),
                 _SliderRow(
                   label: tr('字幕延迟'),
-                  valueText: trArgs('{0} 秒', [(s.subtitleDelayMs / 1000).toStringAsFixed(1)]),
+                  valueText: trArgs(
+                      '{0} 秒', [(s.subtitleDelayMs / 1000).toStringAsFixed(1)]),
                   min: -10,
                   max: 10,
                   divisions: 200,
@@ -359,10 +418,13 @@ class SettingsTab extends StatelessWidget {
                       .toDouble(),
                   onChanged: (v) {
                     const list = [
-                      'auto', 'utf-8', 'gb18030', 'big5', 'shift_jis',
+                      'auto',
+                      'utf-8',
+                      'gb18030',
+                      'big5',
+                      'shift_jis',
                     ];
-                    controller
-                        .setSubtitleEncoding(list[v.round().clamp(0, 4)]);
+                    controller.setSubtitleEncoding(list[v.round().clamp(0, 4)]);
                   },
                 ),
                 _SwitchRow(
@@ -445,8 +507,8 @@ class SettingsTab extends StatelessWidget {
                   max: 50,
                   divisions: 100,
                   value: s.brightness.clamp(-50, 50).toDouble(),
-                  onChanged: (v) => controller
-                      .updateSettings(s.copyWith(brightness: v.roundToDouble())),
+                  onChanged: (v) => controller.updateSettings(
+                      s.copyWith(brightness: v.roundToDouble())),
                 ),
                 _SliderRow(
                   label: tr('对比度'),
@@ -465,8 +527,8 @@ class SettingsTab extends StatelessWidget {
                   max: 50,
                   divisions: 100,
                   value: s.saturation.clamp(-50, 50).toDouble(),
-                  onChanged: (v) => controller
-                      .updateSettings(s.copyWith(saturation: v.roundToDouble())),
+                  onChanged: (v) => controller.updateSettings(
+                      s.copyWith(saturation: v.roundToDouble())),
                 ),
                 _SliderRow(
                   label: tr('伽马'),
@@ -495,8 +557,8 @@ class SettingsTab extends StatelessWidget {
                   max: 1,
                   divisions: 20,
                   value: s.sharpen.clamp(0, 1).toDouble(),
-                  onChanged: (v) => controller
-                      .updateSettings(s.copyWith(sharpen: (v * 100).round() / 100)),
+                  onChanged: (v) => controller.updateSettings(
+                      s.copyWith(sharpen: (v * 100).round() / 100)),
                 ),
                 _SwitchRow(
                   title: tr('反交错'),
@@ -509,11 +571,13 @@ class SettingsTab extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                   child: Row(
                     children: [
-                      Text(
-                        tr('参数实时作用于 libmpv 渲染管线，播放中立即生效'),
-                        style: TextStyle(color: p.textSecondary, fontSize: 12),
+                      Expanded(
+                        child: Text(
+                          tr('参数实时作用于 libmpv 渲染管线，播放中立即生效'),
+                          style:
+                              TextStyle(color: p.textSecondary, fontSize: 12),
+                        ),
                       ),
-                      const Spacer(),
                       TextButton.icon(
                         onPressed: controller.resetVideoEnhancement,
                         icon: const Icon(Icons.restart_alt_rounded, size: 18),
@@ -530,25 +594,40 @@ class SettingsTab extends StatelessWidget {
               icon: Icons.palette_outlined,
               children: [
                 Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      for (final skin in StormPalette.all)
-                        _SkinCard(
-                          palette: skin,
-                          selected: s.skinId == skin.id,
-                          onTap: () => controller.setSkin(skin.id),
-                        ),
-                      if (StormPalette.isCustomId(s.skinId) &&
-                          StormPalette.fromSettings(s).label.isNotEmpty)
-                        _SkinCard(
-                          palette: StormPalette.fromSettings(s),
-                          selected: true,
-                          onTap: () {},
-                        ),
-                    ],
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                  child: Builder(
+                    builder: (context) {
+                      final skins = <StormPalette>[
+                        ...StormPalette.all,
+                        if (StormPalette.isCustomId(s.skinId) &&
+                            StormPalette.fromSettings(s).label.isNotEmpty)
+                          StormPalette.fromSettings(s),
+                      ];
+                      final current = skins.firstWhere(
+                        (e) => e.id == s.skinId,
+                        orElse: () => StormPalette.byId(s.skinId),
+                      );
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _SkinSelect(
+                            value: current.id,
+                            skins: skins,
+                            onChanged: (id) {
+                              if (id != null && id != s.skinId) {
+                                controller.setSkin(id);
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            tr(current.description),
+                            style:
+                                TextStyle(color: p.textSecondary, fontSize: 12),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ),
                 Padding(
@@ -606,7 +685,8 @@ class SettingsTab extends StatelessWidget {
                           if (!context.mounted) return;
                           _toast(context, tr('播放统计已清空'));
                         },
-                        icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                        icon:
+                            const Icon(Icons.delete_outline_rounded, size: 17),
                         label: Text(tr('清空播放统计')),
                       ),
                     ],
@@ -628,26 +708,28 @@ class SettingsTab extends StatelessWidget {
                         children: [
                           const LstormLogo(size: 44),
                           const SizedBox(width: 12),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '$kAppName v$kAppVersion',
-                                style: TextStyle(
-                                  color: p.textPrimary,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '$kAppName v$kAppVersion',
+                                  style: TextStyle(
+                                    color: p.textPrimary,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '$kAppTagline · Flutter + libmpv',
-                                style: TextStyle(
-                                  color: p.textSecondary,
-                                  fontSize: 12,
+                                const SizedBox(height: 2),
+                                Text(
+                                  '$kAppTagline · Flutter + libmpv',
+                                  style: TextStyle(
+                                    color: p.textSecondary,
+                                    fontSize: 12,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ],
                       ),
@@ -904,35 +986,54 @@ class _SliderRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = StormPalette.of(context);
     final safe = value.clamp(min, max).toDouble();
+    final labelWidget = Text(
+      label,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(color: p.textPrimary, fontSize: 13),
+    );
+    final valueWidget = Text(
+      valueText,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.right,
+      style: TextStyle(color: p.textSecondary, fontSize: 12),
+    );
+    final slider = Slider(
+      min: min,
+      max: max,
+      divisions: divisions,
+      value: safe,
+      onChanged: onChanged,
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 12, 0),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 128,
-            child: Text(
-              label,
-              style: TextStyle(color: p.textPrimary, fontSize: 13),
-            ),
-          ),
-          Expanded(
-            child: Slider(
-              min: min,
-              max: max,
-              divisions: divisions,
-              value: safe,
-              onChanged: onChanged,
-            ),
-          ),
-          SizedBox(
-            width: 64,
-            child: Text(
-              valueText,
-              textAlign: TextAlign.right,
-              style: TextStyle(color: p.textSecondary, fontSize: 12),
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, c) {
+          // 窄屏（手机）：标题与数值占一行，滑杆独占下一行，避免标签被挤压或滑杆过短。
+          if (c.maxWidth < 380) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: labelWidget),
+                    const SizedBox(width: 8),
+                    Flexible(child: valueWidget),
+                  ],
+                ),
+                slider,
+              ],
+            );
+          }
+          return Row(
+            children: [
+              SizedBox(width: 128, child: labelWidget),
+              Expanded(child: slider),
+              SizedBox(width: 64, child: valueWidget),
+            ],
+          );
+        },
       ),
     );
   }
@@ -984,152 +1085,232 @@ class _TextFieldRowState extends State<_TextFieldRow> {
   @override
   Widget build(BuildContext context) {
     final p = StormPalette.of(context);
+    final labelWidget = Text(
+      widget.label,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(color: p.textPrimary, fontSize: 13),
+    );
+    final input = SizedBox(
+      height: 38,
+      child: TextField(
+        controller: _controller,
+        onSubmitted: (_) => _commit(),
+        onTapOutside: (_) {
+          _commit();
+          FocusScope.of(context).unfocus();
+        },
+        style: TextStyle(color: p.textPrimary, fontSize: 13),
+        decoration: InputDecoration(
+          hintText: widget.hint,
+          hintStyle: TextStyle(color: p.textSecondary, fontSize: 12),
+          isDense: true,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(color: p.divider),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(color: p.accent),
+          ),
+        ),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 128,
-            child: Text(
-              widget.label,
-              style: TextStyle(color: p.textPrimary, fontSize: 13),
-            ),
-          ),
-          Expanded(
-            child: SizedBox(
-              height: 38,
-              child: TextField(
-                controller: _controller,
-                onSubmitted: (_) => _commit(),
-                onTapOutside: (_) {
-                  _commit();
-                  FocusScope.of(context).unfocus();
-                },
-                style: TextStyle(color: p.textPrimary, fontSize: 13),
-                decoration: InputDecoration(
-                  hintText: widget.hint,
-                  hintStyle: TextStyle(color: p.textSecondary, fontSize: 12),
-                  isDense: true,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: p.divider),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: p.accent),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, c) {
+          if (c.maxWidth < 380) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [labelWidget, const SizedBox(height: 6), input],
+            );
+          }
+          return Row(
+            children: [
+              SizedBox(width: 128, child: labelWidget),
+              Expanded(child: input),
+            ],
+          );
+        },
       ),
     );
   }
 }
 
-class _SkinCard extends StatelessWidget {
-  const _SkinCard({
-    required this.palette,
-    required this.selected,
-    required this.onTap,
+/// 皮肤下拉选择器：展开项展示配色预览色点 + 名称 + 描述，收起态展示当前皮肤。
+class _SkinSelect extends StatelessWidget {
+  const _SkinSelect({
+    required this.value,
+    required this.skins,
+    required this.onChanged,
   });
 
-  final StormPalette palette;
-  final bool selected;
-  final VoidCallback onTap;
+  final String value;
+  final List<StormPalette> skins;
+  final ValueChanged<String?> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final current = StormPalette.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        width: 176,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: palette.background,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: selected ? current.accent : current.divider,
-            width: selected ? 2 : 1,
+    final p = StormPalette.of(context);
+    final safeValue = skins.any((e) => e.id == value) ? value : skins.first.id;
+    return Container(
+      height: 52,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: p.background,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: p.divider),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: safeValue,
+          isExpanded: true,
+          isDense: true,
+          itemHeight: 58,
+          borderRadius: BorderRadius.circular(12),
+          dropdownColor: p.surface,
+          icon: Icon(Icons.expand_more_rounded, color: p.textSecondary),
+          selectedItemBuilder: (context) => [
+            for (final skin in skins)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: _SkinOptionRow(palette: skin, compact: true),
+              ),
+          ],
+          items: [
+            for (final skin in skins)
+              DropdownMenuItem<String>(
+                value: skin.id,
+                child: _SkinOptionRow(palette: skin),
+              ),
+          ],
+          onChanged: onChanged,
+        ),
+      ),
+    );
+  }
+}
+
+class _SkinOptionRow extends StatelessWidget {
+  const _SkinOptionRow({required this.palette, this.compact = false});
+
+  final StormPalette palette;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final cur = StormPalette.of(context);
+    return Row(
+      children: [
+        Container(
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(colors: palette.brandGradient),
           ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: palette.surface,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: palette.divider),
-                    ),
-                    child: Row(
-                      children: [
-                        const SizedBox(width: 6),
-                        Container(
-                          width: 16,
-                          height: 16,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: palette.brandGradient,
-                            ),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Container(
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: palette.textSecondary.withValues(alpha: 0.5),
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                    ),
-                  ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr(palette.label),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: cur.textPrimary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
+              ),
+              if (!compact)
                 Text(
-                  tr(palette.label),
-                  style: TextStyle(
-                    color: palette.textPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  tr(palette.description),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: cur.textSecondary, fontSize: 11.5),
                 ),
-                const Spacer(),
-                if (selected)
-                  Icon(Icons.check_circle_rounded, size: 16, color: palette.accent),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(
-              tr(palette.description),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: palette.textSecondary,
-                fontSize: 10.5,
-                height: 1.3,
+            ],
+          ),
+        ),
+        if (compact)
+          for (final color in [
+            palette.background,
+            palette.surface,
+            palette.accent,
+            palette.accentAlt,
+          ])
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: cur.divider),
+                ),
               ),
             ),
+      ],
+    );
+  }
+}
+
+/// 带边框的统一下拉选择框（标题在上、当前值在下拉框内）。
+class _SelectField<T> extends StatelessWidget {
+  const _SelectField({
+    required this.value,
+    required this.items,
+    required this.onChanged,
+    this.icon,
+  });
+
+  final T value;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T?> onChanged;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = StormPalette.of(context);
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: p.background,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: p.divider),
+      ),
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 18, color: p.accent),
+            const SizedBox(width: 8),
           ],
-        ),
+          Expanded(
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<T>(
+                value: value,
+                isExpanded: true,
+                isDense: true,
+                itemHeight: 48,
+                borderRadius: BorderRadius.circular(12),
+                dropdownColor: p.surface,
+                icon: Icon(Icons.expand_more_rounded, color: p.textSecondary),
+                style: TextStyle(color: p.textPrimary, fontSize: 13.5),
+                items: items,
+                onChanged: onChanged,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
