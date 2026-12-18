@@ -27,7 +27,7 @@ LstormPlayer（以下简称“本软件”）是一款独立开发、开源的�
 用户应遵守适用的出口管制与经济制裁法律法规，不得将本软件用于任何违反前述法律法规的用途。
 
 ### 七、知识产权投诉与联系方式
-如权利人认为本软件的某部分内容侵犯其合法权益，或有任何合规疑问，请通过项目仓库 [Issues](https://github.com/looomix/LstormPlayer/issues) 渠道或联系邮箱 **wu011111@gmail.com** 与我们联系，我们将依法及时处理。项目发布页：<https://github.com/looomix/LstormPlayer/releases>。
+如权利人认为本软件的某部分内容侵犯其合法权益，或有任何合规疑问，请通过项目仓库 [Issues](https://github.com/looomix/LstormPlayer/issues) 渠道与我们联系，我们将依法及时处理。项目发布页：<https://github.com/looomix/LstormPlayer/releases>。
 
 ### 八、条款变更
 本声明可能随项目版本更新而修订，修订后的声明自发布之日起生效。
@@ -55,7 +55,7 @@ The Software is built on open-source components including Flutter, media_kit, li
 Users shall comply with applicable export control and economic sanctions laws and regulations and shall not use the Software for any purpose that violates such laws and regulations.
 
 ### 7. Intellectual Property Complaints and Contact
-If any rights holder believes that any part of the Software infringes their lawful rights, or for any compliance inquiry, please contact us through the project repository's [Issues](https://github.com/looomix/LstormPlayer/issues) channel or at **wu011111@gmail.com**, and we will handle the matter promptly in accordance with applicable law. Releases: <https://github.com/looomix/LstormPlayer/releases>.
+If any rights holder believes that any part of the Software infringes their lawful rights, or for any compliance inquiry, please contact us through the project repository's [Issues](https://github.com/looomix/LstormPlayer/issues) channel, and we will handle the matter promptly in accordance with applicable law. Releases: <https://github.com/looomix/LstormPlayer/releases>.
 
 ### 8. Changes to These Terms
 This notice may be revised as the project evolves; revised versions take effect upon publication.

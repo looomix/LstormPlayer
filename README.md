@@ -50,7 +50,6 @@
 
 ## 关于
 
-- 开发者邮箱：<wu011111@gmail.com>
 - 项目主页：<https://github.com/looomix/LstormPlayer>
 - 发布页：<https://github.com/looomix/LstormPlayer/releases>
 - 应用内「设置 → 关于」展示邮箱、发布页与仓库地址，点击即可复制。
@@ -142,9 +141,9 @@ THIRD_PARTY_NOTICES.md           # 第三方组件许可
 
 ## 免责声明
 
-**中文摘要**：LstormPlayer 为独立开发的开源本地媒体播放器，界面、LOGO、图标与代码均为原创，与任何第三方软件、品牌或公司无隶属、授权或合作关系。本软件仅提供本地媒体解码播放，不提供、不内置、不引导获取任何音视频内容；用户应确保所播放媒体来源合法并自行承担相应责任。本软件按「现状」（AS IS）提供，不附带任何明示或暗示担保，开发者与贡献者不对使用或无法使用本软件造成的任何直接或间接损失负责。第三方开源组件遵循各自许可。如认为内容侵权，请通过 Issues 或邮箱 wu011111@gmail.com 联系。
+**中文摘要**：LstormPlayer 为独立开发的开源本地媒体播放器，界面、LOGO、图标与代码均为原创，与任何第三方软件、品牌或公司无隶属、授权或合作关系。本软件仅提供本地媒体解码播放，不提供、不内置、不引导获取任何音视频内容；用户应确保所播放媒体来源合法并自行承担相应责任。本软件按「现状」（AS IS）提供，不附带任何明示或暗示担保，开发者与贡献者不对使用或无法使用本软件造成的任何直接或间接损失负责。第三方开源组件遵循各自许可。如认为内容侵权，请通过项目仓库 Issues 联系。
 
-**English Summary**: LstormPlayer is an independently developed, open-source local media player; its UI, logo, icons, and code are original works, and it has no affiliation with or authorization from any third-party software, brand, or company. It only decodes and plays local media files and does not provide, embed, or facilitate access to any audio-visual content; users are solely responsible for ensuring the lawfulness of the media they play. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, AND THE DEVELOPERS AND CONTRIBUTORS SHALL NOT BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES ARISING FROM ITS USE. Third-party open-source components remain under their respective licenses. For infringement concerns, contact us via Issues or wu011111@gmail.com.
+**English Summary**: LstormPlayer is an independently developed, open-source local media player; its UI, logo, icons, and code are original works, and it has no affiliation with or authorization from any third-party software, brand, or company. It only decodes and plays local media files and does not provide, embed, or facilitate access to any audio-visual content; users are solely responsible for ensuring the lawfulness of the media they play. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, AND THE DEVELOPERS AND CONTRIBUTORS SHALL NOT BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES ARISING FROM ITS USE. Third-party open-source components remain under their respective licenses. For infringement concerns, contact us via the project repository Issues.
 
 完整条款见 [DISCLAIMER.md](DISCLAIMER.md) 与软件内「设置 → 关于 → 法律声明」。
 
