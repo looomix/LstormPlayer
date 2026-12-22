@@ -186,8 +186,17 @@ class _PlayerPageState extends State<PlayerPage> {
   // 键盘快捷键
   // ---------------------------------------------------------------------------
 
+  bool _isEditingText() {
+    final ctx = FocusManager.instance.primaryFocus?.context;
+    if (ctx == null) return false;
+    if (ctx.widget is EditableText) return true;
+    return ctx.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
+    // 文本输入（搜索框、弹窗输入框、IME 组合输入）期间不拦截空格/方向键等快捷键。
+    if (_isEditingText()) return KeyEventResult.ignored;
     final key = event.logicalKey;
     // 长按产生的重复事件只允许方向键 / 字幕延迟键连续触发，其余按键只响应首次按下。
     final repeatable = key == LogicalKeyboardKey.arrowLeft ||
@@ -234,14 +243,18 @@ class _PlayerPageState extends State<PlayerPage> {
       c.addBookmark();
     } else if (key == LogicalKeyboardKey.bracketLeft) {
       c.setSubtitleDelayMs(c.settings.subtitleDelayMs - 100);
-      _showHud(Icons.subtitles_rounded,
-          trArgs('字幕延迟 {0}s', [(c.settings.subtitleDelayMs / 1000).toStringAsFixed(1)]),
+      _showHud(
+          Icons.subtitles_rounded,
+          trArgs('字幕延迟 {0}s',
+              [(c.settings.subtitleDelayMs / 1000).toStringAsFixed(1)]),
           sticky: true);
       _hideHudSoon();
     } else if (key == LogicalKeyboardKey.bracketRight) {
       c.setSubtitleDelayMs(c.settings.subtitleDelayMs + 100);
-      _showHud(Icons.subtitles_rounded,
-          trArgs('字幕延迟 {0}s', [(c.settings.subtitleDelayMs / 1000).toStringAsFixed(1)]),
+      _showHud(
+          Icons.subtitles_rounded,
+          trArgs('字幕延迟 {0}s',
+              [(c.settings.subtitleDelayMs / 1000).toStringAsFixed(1)]),
           sticky: true);
       _hideHudSoon();
     } else if (key == LogicalKeyboardKey.escape) {
@@ -276,7 +289,8 @@ class _PlayerPageState extends State<PlayerPage> {
 
   Future<void> _rotateWithHud() async {
     final deg = await c.rotateVideo();
-    _showHud(Icons.rotate_right_rounded, trArgs('画面旋转至 {0}°', [deg]), sticky: true);
+    _showHud(Icons.rotate_right_rounded, trArgs('画面旋转至 {0}°', [deg]),
+        sticky: true);
     _hideHudSoon();
   }
 
@@ -1179,8 +1193,8 @@ class _PlayerPageState extends State<PlayerPage> {
                 : _chapterIndex(c.chapters, pos.inMilliseconds);
             final lines = <String>[
               trArgs('分辨率: {0}', [w > 0 && h > 0 ? '${w}x$h' : '—']),
-              trArgs('进度: {0} / {1}',
-                  [formatDuration(pos), formatDuration(dur)]),
+              trArgs(
+                  '进度: {0} / {1}', [formatDuration(pos), formatDuration(dur)]),
               trArgs('倍速: {0}x · 音量: {1}%', [
                 formatRate(player.state.rate),
                 player.state.volume.round(),
@@ -1193,7 +1207,8 @@ class _PlayerPageState extends State<PlayerPage> {
                 s.secondarySubtitle ? ' · ${tr('双语')}' : '',
                 s.eqPreset,
               ]),
-              if (chapterIdx >= 0) trArgs('章节: {0}', [tr(c.chapters[chapterIdx].label)]),
+              if (chapterIdx >= 0)
+                trArgs('章节: {0}', [tr(c.chapters[chapterIdx].label)]),
               if (stat != null)
                 trArgs('统计: 播放 {0} 次 · 累计 {1}', [
                   stat.playCount,
@@ -1320,7 +1335,8 @@ class _PlayerPageState extends State<PlayerPage> {
                         .where((e) => e.trim().isNotEmpty)
                         .join(' · ');
                     return Text(
-                      trArgs('字幕：{0}', [label.isEmpty ? track.codec ?? track.id : label]),
+                      trArgs('字幕：{0}',
+                          [label.isEmpty ? track.codec ?? track.id : label]),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -1430,7 +1446,8 @@ class _PlayerPageState extends State<PlayerPage> {
                 PopupMenuItem(value: 'chapters', child: Text(tr('章节与书签'))),
                 PopupMenuItem(value: 'stats', child: Text(tr('播放统计信息'))),
                 PopupMenuItem(value: 'lyrics', child: Text(tr('显示 / 隐藏歌词'))),
-                PopupMenuItem(value: 'orientation', child: Text(tr('锁定 / 解锁屏幕方向'))),
+                PopupMenuItem(
+                    value: 'orientation', child: Text(tr('锁定 / 解锁屏幕方向'))),
                 PopupMenuItem(value: 'rate', child: Text(tr('选择播放速度'))),
               ],
             ),
@@ -1502,33 +1519,43 @@ class _PlayerPageState extends State<PlayerPage> {
                   ),
                 ),
                 Expanded(
-                  child: SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      trackHeight: 3,
-                      thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 6,
+                  child: Semantics(
+                    slider: true,
+                    label: tr('播放进度'),
+                    value:
+                        '${formatDuration(Duration(milliseconds: currentMs.round()))} / '
+                        '${formatDuration(duration)}',
+                    child: SizedBox(
+                      height: 44,
+                      child: SliderTheme(
+                        data: SliderTheme.of(context).copyWith(
+                          trackHeight: 3,
+                          thumbShape: const RoundSliderThumbShape(
+                            enabledThumbRadius: 6,
+                          ),
+                          overlayShape: const RoundSliderOverlayShape(
+                            overlayRadius: 16,
+                          ),
+                          activeTrackColor: palette.accent,
+                          inactiveTrackColor: Colors.white24,
+                          thumbColor: Colors.white,
+                          overlayColor: palette.accent.withValues(alpha: 0.2),
+                        ),
+                        child: Slider(
+                          min: 0,
+                          max: maxMs,
+                          value: currentMs,
+                          onChanged: (v) {
+                            setState(() => _seekingMs = v);
+                            _showControls();
+                          },
+                          onChangeEnd: (v) {
+                            setState(() => _seekingMs = null);
+                            c.seekTo(Duration(milliseconds: v.round()));
+                            _showControls();
+                          },
+                        ),
                       ),
-                      overlayShape: const RoundSliderOverlayShape(
-                        overlayRadius: 13,
-                      ),
-                      activeTrackColor: palette.accent,
-                      inactiveTrackColor: Colors.white24,
-                      thumbColor: Colors.white,
-                      overlayColor: palette.accent.withValues(alpha: 0.2),
-                    ),
-                    child: Slider(
-                      min: 0,
-                      max: maxMs,
-                      value: currentMs,
-                      onChanged: (v) {
-                        setState(() => _seekingMs = v);
-                        _showControls();
-                      },
-                      onChangeEnd: (v) {
-                        setState(() => _seekingMs = null);
-                        c.seekTo(Duration(milliseconds: v.round()));
-                        _showControls();
-                      },
                     ),
                   ),
                 ),
@@ -1553,7 +1580,11 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   Widget _buildButtonRow(StormPalette palette) {
-    return Row(
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 2,
+      runSpacing: 4,
       children: [
         _OverlayIconButton(
           icon: Icons.skip_previous_rounded,
@@ -1588,7 +1619,6 @@ class _PlayerPageState extends State<PlayerPage> {
             _showControls();
           },
         ),
-        const SizedBox(width: 4),
         // 循环模式
         StreamBuilder<PlaylistMode>(
           stream: player.stream.playlistMode,
@@ -1627,8 +1657,8 @@ class _PlayerPageState extends State<PlayerPage> {
                   _showControls();
                 },
                 style: TextButton.styleFrom(
-                  minimumSize: const Size(44, 36),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
                 child: Text(
                   '${formatRate(rate)}x',
@@ -1642,7 +1672,6 @@ class _PlayerPageState extends State<PlayerPage> {
             );
           },
         ),
-        const Spacer(),
         if (isDesktopPlatform) _buildVolumeControl(),
         _OverlayIconButton(
           icon: Icons.playlist_play_rounded,
@@ -1760,8 +1789,8 @@ class _OverlayIconButton extends StatelessWidget {
           onTap: onTap,
           radius: 22,
           child: SizedBox(
-            width: 38,
-            height: 38,
+            width: 48,
+            height: 48,
             child: Icon(
               icon,
               size: iconSize,
@@ -1787,32 +1816,37 @@ class _BigPlayButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: playing ? tr('暂停（空格）') : tr('播放（空格）'),
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: palette.brandGradient,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: palette.accent.withValues(alpha: 0.45),
-                blurRadius: 14,
-                offset: const Offset(0, 3),
+    final label = playing ? tr('暂停（空格）') : tr('播放（空格）');
+    return Semantics(
+      button: true,
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: palette.brandGradient,
               ),
-            ],
-          ),
-          child: Icon(
-            playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-            color: Colors.white,
-            size: 30,
+              boxShadow: [
+                BoxShadow(
+                  color: palette.accent.withValues(alpha: 0.45),
+                  blurRadius: 14,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Icon(
+              playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              color: Colors.white,
+              size: 30,
+            ),
           ),
         ),
       ),

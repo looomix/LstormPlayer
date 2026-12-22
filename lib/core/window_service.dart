@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'models.dart';
@@ -13,8 +14,7 @@ bool get isDesktopPlatform =>
     !kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux);
 
 /// 当前平台是否为移动端（Android / iOS）。
-bool get isMobilePlatform =>
-    !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+bool get isMobilePlatform => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
 /// 桌面端窗口能力封装：无边框标题栏、置顶、迷你模式、全屏、窗口位置/尺寸持久化。
 ///
@@ -46,11 +46,11 @@ class WindowService {
     if (!isDesktopPlatform || _initialized) return;
     _onSave = onSave;
     await windowManager.ensureInitialized();
+    final restored = saved == null ? null : await clampToVisible(saved);
     final options = WindowOptions(
-      size: saved == null
+      size: restored == null
           ? defaultSize
-          : Size(saved.width.clamp(320, 10000).toDouble(),
-              saved.height.clamp(96, 10000).toDouble()),
+          : Size(restored.width, restored.height),
       minimumSize: const Size(960, 620),
       center: saved == null,
       title: 'LstormPlayer',
@@ -59,13 +59,10 @@ class WindowService {
       backgroundColor: Colors.transparent,
     );
     await windowManager.waitUntilReadyToShow(options, () async {
-      if (saved != null && !saved.maximized) {
-        // 仅当保存的位置仍落在某个显示器可见范围内才恢复，避免窗口跑到屏幕外。
-        if (_isOnScreen(saved.x, saved.y)) {
-          await windowManager.setPosition(Offset(saved.x, saved.y));
-        }
+      if (restored != null && !restored.maximized) {
+        await windowManager.setPosition(Offset(restored.x, restored.y));
       }
-      if (saved != null && saved.maximized) {
+      if (restored != null && restored.maximized) {
         await windowManager.maximize();
       }
       await windowManager.show();
@@ -76,9 +73,61 @@ class WindowService {
     _initialized = true;
   }
 
-  static bool _isOnScreen(double x, double y) {
-    // 留 80px 容差，避免标题栏完全移出屏幕无法拖回。
-    return x > -4000 && y > -4000 && x < 12000 && y < 12000;
+  /// 把保存的窗口边框夹紧到当前仍存在的显示器可用区域。
+  ///
+  /// 多显示器被拔掉 / 分辨率变化后，旧坐标可能落在不存在的区域；此时把窗口
+  /// 移回主显示器内，并保证标题栏（至少 48px）始终可见、可拖动。
+  static Future<WindowBounds> clampToVisible(WindowBounds saved) async {
+    try {
+      final displays = await screenRetriever.getAllDisplays();
+      final primary = await screenRetriever.getPrimaryDisplay();
+      final pool = displays.isEmpty ? <Display>[primary] : displays;
+      Display? target;
+      var bestArea = 0.0;
+      final left = saved.x;
+      final top = saved.y;
+      final right = saved.x + saved.width;
+      final bottom = saved.y + saved.height;
+      for (final d in pool) {
+        final pos = d.visiblePosition ?? Offset.zero;
+        final size = d.visibleSize ?? d.size;
+        final ix = (right < pos.dx + size.width ? right : pos.dx + size.width) -
+            (left > pos.dx ? left : pos.dx);
+        final iy =
+            (bottom < pos.dy + size.height ? bottom : pos.dy + size.height) -
+                (top > pos.dy ? top : pos.dy);
+        final area = ix > 0 && iy > 0 ? ix * iy : 0.0;
+        if (area > bestArea) {
+          bestArea = area;
+          target = d;
+        }
+      }
+      target ??= primary;
+      final pos = target.visiblePosition ?? Offset.zero;
+      final avail = target.visibleSize ?? target.size;
+      return clampBoundsToRect(saved, pos & avail);
+    } catch (_) {
+      return saved;
+    }
+  }
+
+  /// 纯函数：把窗口边框夹紧到显示器可用区域 [visible]（便于单元测试）。
+  static WindowBounds clampBoundsToRect(WindowBounds saved, Rect visible) {
+    final w = saved.width.clamp(320.0, visible.width).toDouble();
+    final h = saved.height.clamp(96.0, visible.height).toDouble();
+    final minX = visible.left;
+    final maxX = visible.right - w;
+    final minY = visible.top;
+    final maxY = visible.bottom - 48.0;
+    final x = saved.x.clamp(minX, maxX < minX ? minX : maxX).toDouble();
+    final y = saved.y.clamp(minY, maxY < minY ? minY : maxY).toDouble();
+    return WindowBounds(
+      x: x,
+      y: y,
+      width: w,
+      height: h,
+      maximized: saved.maximized,
+    );
   }
 
   static Future<WindowBounds> _captureBounds() async {

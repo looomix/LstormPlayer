@@ -1,4 +1,6 @@
 // ignore_for_file: deprecated_member_use
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
@@ -8,6 +10,8 @@ import '../../core/media_scanner.dart';
 import '../../core/player_controller.dart';
 import '../../core/theme.dart';
 import '../../core/l10n/l10n.dart';
+import '../widgets/busy_guard.dart';
+import '../widgets/empty_state.dart';
 
 /// 媒体库（P3）：收藏、最近播放、本地文件夹聚合。
 class LibraryTab extends StatefulWidget {
@@ -24,34 +28,105 @@ class LibraryTab extends StatefulWidget {
   State<LibraryTab> createState() => _LibraryTabState();
 }
 
-class _LibraryTabState extends State<LibraryTab> {
+class _LibraryTabState extends State<LibraryTab> with BusyGuard {
   final Map<String, List<String>> _scanned = {};
   final Set<String> _loading = {};
+  final Map<String, MediaScanTask> _tasks = {};
+  final Map<String, Timer> _scanDebounce = {};
+  final List<String> _queue = [];
+  int _activeScans = 0;
+  static const int _maxConcurrentScans = 2;
   String _query = '';
   String _sortBy = 'name';
 
   PlayerController get c => widget.controller;
 
   void _ensureScanned(List<String> folders) {
+    // 清理已移除文件夹的缓存与后台任务，释放 isolate 与大列表内存。
+    final removed = _scanned.keys.where((f) => !folders.contains(f)).toList();
+    for (final folder in removed) {
+      _scanned.remove(folder);
+    }
+    final stale = _tasks.keys.where((f) => !folders.contains(f)).toList();
+    for (final folder in stale) {
+      _tasks.remove(folder)?.cancel();
+      _loading.remove(folder);
+    }
     for (final folder in folders) {
-      if (!_scanned.containsKey(folder) && !_loading.contains(folder)) {
-        _loading.add(folder);
-        // 后台 isolate 扫描，避免大目录卡住界面。
-        scanMediaFolderInIsolate(folder).then((files) {
-          if (!mounted) return;
-          setState(() {
-            _scanned[folder] = files;
-            _loading.remove(folder);
-          });
-        }).catchError((_) {
-          if (!mounted) return;
-          setState(() {
-            _scanned[folder] = <String>[];
-            _loading.remove(folder);
-          });
-        });
+      if (!_scanned.containsKey(folder) &&
+          !_tasks.containsKey(folder) &&
+          !_queue.contains(folder)) {
+        _queue.add(folder);
       }
     }
+    _pumpQueue();
+  }
+
+  void _scheduleScan(String folder) {
+    _scanDebounce.remove(folder)?.cancel();
+    _scanDebounce[folder] = Timer(const Duration(milliseconds: 120), () {
+      _scanDebounce.remove(folder);
+      if (!mounted || !c.libraryFolders.contains(folder)) return;
+      if (!_scanned.containsKey(folder) &&
+          !_tasks.containsKey(folder) &&
+          !_queue.contains(folder)) {
+        _queue.add(folder);
+      }
+      _pumpQueue();
+    });
+  }
+
+  void _pumpQueue() {
+    while (_activeScans < _maxConcurrentScans && _queue.isNotEmpty) {
+      final folder = _queue.removeAt(0);
+      if (_scanned.containsKey(folder) ||
+          _tasks.containsKey(folder) ||
+          !c.libraryFolders.contains(folder)) {
+        continue;
+      }
+      _startScan(folder);
+    }
+  }
+
+  void _startScan(String folder) {
+    _activeScans++;
+    _loading.add(folder);
+    final task = startMediaFolderScan(folder);
+    _tasks[folder] = task;
+    task.future.then((files) {
+      if (!mounted || _tasks[folder] != task || task.isCancelled) return;
+      setState(() {
+        _scanned[folder] = files;
+        _loading.remove(folder);
+        _tasks.remove(folder);
+      });
+    }).catchError((_) {
+      if (!mounted || _tasks[folder] != task) return;
+      setState(() {
+        _scanned[folder] = <String>[];
+        _loading.remove(folder);
+        _tasks.remove(folder);
+      });
+    }).whenComplete(() {
+      if (_tasks[folder] == task) _tasks.remove(folder);
+      _loading.remove(folder);
+      if (_activeScans > 0) _activeScans--;
+      if (mounted) _pumpQueue();
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final task in _tasks.values) {
+      task.cancel();
+    }
+    _tasks.clear();
+    for (final t in _scanDebounce.values) {
+      t.cancel();
+    }
+    _scanDebounce.clear();
+    _queue.clear();
+    super.dispose();
   }
 
   List<String> _allScannedFiles() {
@@ -63,18 +138,20 @@ class _LibraryTabState extends State<LibraryTab> {
   }
 
   Future<void> _rescan(String folder) async {
-    setState(() {
-      _scanned.remove(folder);
-      _loading.remove(folder);
-    });
-    _ensureScanned([folder]);
+    _scanDebounce.remove(folder)?.cancel();
+    _queue.remove(folder);
+    _tasks.remove(folder)?.cancel();
+    _loading.remove(folder);
+    if (mounted) setState(() => _scanned.remove(folder));
+    _scheduleScan(folder);
   }
 
-  Future<void> _addFolder() async {
-    final dir = await FilePicker.platform.getDirectoryPath();
-    if (dir == null) return;
-    await c.addLibraryFolder(dir);
-  }
+  Future<void> _addFolder() => runGuarded('addFolder', () async {
+        final dir = await FilePicker.platform.getDirectoryPath();
+        if (dir == null) return;
+        await c.addLibraryFolder(dir);
+        _scheduleScan(dir);
+      });
 
   Future<void> _playList(List<String> list, int index) async {
     if (index < 0 || index >= list.length) return;
@@ -96,70 +173,7 @@ class _LibraryTabState extends State<LibraryTab> {
         return CustomScrollView(
           slivers: [
             SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 22, 16, 8),
-                child: Row(
-                  children: [
-                    Text(
-                      tr('媒体库'),
-                      style: TextStyle(
-                        color: p.textPrimary,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const Spacer(),
-                    if (folders.isNotEmpty || _allScannedFiles().isNotEmpty) ...[
-                      SizedBox(
-                        width: 200,
-                        child: TextField(
-                          decoration: InputDecoration(
-                            isDense: true,
-                            hintText: tr('搜索媒体…'),
-                            hintStyle: TextStyle(
-                              color: p.textSecondary,
-                              fontSize: 13,
-                            ),
-                            prefixIcon: Icon(
-                              Icons.search_rounded,
-                              size: 18,
-                              color: p.textSecondary,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(22),
-                              borderSide: BorderSide(color: p.divider),
-                            ),
-                          ),
-                          style: TextStyle(color: p.textPrimary, fontSize: 13),
-                          onChanged: (v) => setState(() => _query = v),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      PopupMenuButton<String>(
-                        tooltip: tr('排序方式'),
-                        icon: Icon(Icons.sort_rounded,
-                            size: 20, color: p.textSecondary),
-                        onSelected: (v) => setState(() => _sortBy = v),
-                        itemBuilder: (ctx) => [
-                          PopupMenuItem(value: 'name', child: Text(tr('按名称'))),
-                          PopupMenuItem(value: 'time', child: Text(tr('按修改时间'))),
-                          PopupMenuItem(value: 'size', child: Text(tr('按文件大小'))),
-                          PopupMenuItem(value: 'path', child: Text(tr('按路径'))),
-                        ],
-                      ),
-                    ],
-                    FilledButton.icon(
-                      onPressed: _addFolder,
-                      icon: const Icon(Icons.create_new_folder_outlined, size: 18),
-                      label: Text(tr('添加文件夹')),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: p.accent,
-                        foregroundColor: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              child: _buildHeader(context, p, folders),
             ),
             if (_query.trim().isNotEmpty)
               SliverToBoxAdapter(
@@ -168,37 +182,13 @@ class _LibraryTabState extends State<LibraryTab> {
             if (folders.isEmpty && favorites.isEmpty && recent.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.video_library_outlined,
-                        size: 64,
-                        color: p.textSecondary,
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        tr('媒体库还是空的'),
-                        style: TextStyle(
-                          color: p.textPrimary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        tr('添加一个文件夹，自动收录其中的视频与音乐'),
-                        style: TextStyle(color: p.textSecondary, fontSize: 13),
-                      ),
-                      const SizedBox(height: 18),
-                      OutlinedButton.icon(
-                        onPressed: _addFolder,
-                        icon: const Icon(Icons.add_rounded),
-                        label: Text(tr('添加文件夹')),
-                      ),
-                    ],
-                  ),
+                child: StormEmptyState(
+                  icon: Icons.video_library_outlined,
+                  title: tr('媒体库还是空的'),
+                  message: tr('添加一个文件夹，自动收录其中的视频与音乐'),
+                  actionLabel: isBusy('addFolder') ? tr('扫描中…') : tr('添加文件夹'),
+                  actionIcon: Icons.add_rounded,
+                  onAction: isBusy('addFolder') ? null : _addFolder,
                 ),
               ),
             if (recent.isNotEmpty)
@@ -251,7 +241,10 @@ class _LibraryTabState extends State<LibraryTab> {
               ),
             for (final folder in folders)
               SliverToBoxAdapter(
-                child: _buildFolderCard(context, folder),
+                child: RepaintBoundary(
+                  key: ValueKey<String>('folder-$folder'),
+                  child: _buildFolderCard(context, folder),
+                ),
               ),
             const SliverToBoxAdapter(child: SizedBox(height: 24)),
           ],
@@ -260,10 +253,111 @@ class _LibraryTabState extends State<LibraryTab> {
     );
   }
 
+  Widget _buildHeader(
+    BuildContext context,
+    StormPalette p,
+    List<String> folders,
+  ) {
+    final showSearch = folders.isNotEmpty || _allScannedFiles().isNotEmpty;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 16, 8),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 680;
+          return Wrap(
+            spacing: 8,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Text(
+                tr('媒体库'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: p.textPrimary,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (showSearch)
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: compact ? constraints.maxWidth : 230,
+                  ),
+                  child: TextField(
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: tr('搜索媒体…'),
+                      hintStyle: TextStyle(
+                        color: p.textSecondary,
+                        fontSize: 13,
+                      ),
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
+                        size: 18,
+                        color: p.textSecondary,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(22),
+                        borderSide: BorderSide(color: p.divider),
+                      ),
+                    ),
+                    style: TextStyle(color: p.textPrimary, fontSize: 13),
+                    onChanged: (v) => setState(() => _query = v),
+                  ),
+                ),
+              if (showSearch)
+                PopupMenuButton<String>(
+                  tooltip: tr('排序方式'),
+                  icon: Icon(
+                    Icons.sort_rounded,
+                    size: 20,
+                    color: p.textSecondary,
+                  ),
+                  onSelected: (v) => setState(() => _sortBy = v),
+                  itemBuilder: (ctx) => [
+                    PopupMenuItem(value: 'name', child: Text(tr('按名称'))),
+                    PopupMenuItem(value: 'time', child: Text(tr('按修改时间'))),
+                    PopupMenuItem(value: 'size', child: Text(tr('按文件大小'))),
+                    PopupMenuItem(value: 'path', child: Text(tr('按路径'))),
+                  ],
+                ),
+              Semantics(
+                button: true,
+                enabled: !isBusy('addFolder'),
+                child: FilledButton.icon(
+                  onPressed: isBusy('addFolder') ? null : _addFolder,
+                  icon: isBusy('addFolder')
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.create_new_folder_outlined, size: 18),
+                  label: Text(tr('添加文件夹')),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: p.accent,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(48, 48),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   String? _resumeLabel(String path) {
     final e = c.resumeFor(path);
     if (e == null || e.positionMs < 5000) return null;
-    return trArgs('看到 {0}', [formatDuration(Duration(milliseconds: e.positionMs))]);
+    return trArgs(
+        '看到 {0}', [formatDuration(Duration(milliseconds: e.positionMs))]);
   }
 
   Widget _buildSearchResults(BuildContext context) {
@@ -277,12 +371,11 @@ class _LibraryTabState extends State<LibraryTab> {
       title: trArgs('搜索结果（{0}）', [matches.length]),
       icon: Icons.search_rounded,
       child: matches.isEmpty
-          ? Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                trArgs('没有匹配「{0}」的媒体', [_query.trim()]),
-                style: TextStyle(color: p.textSecondary, fontSize: 13),
-              ),
+          ? StormEmptyState(
+              compact: true,
+              icon: Icons.search_off_rounded,
+              title: trArgs('没有匹配「{0}」的媒体', [_query.trim()]),
+              message: tr('试试更短的关键词，或清除搜索查看全部媒体'),
             )
           : Column(
               children: [
@@ -296,9 +389,11 @@ class _LibraryTabState extends State<LibraryTab> {
                   ),
                 if (matches.length > 80)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+                    padding:
+                        const EdgeInsetsDirectional.fromSTEB(16, 6, 16, 12),
                     child: Text(
-                      trArgs('共 {0} 个结果，仅展示前 80 个，请输入更精确的关键词', [matches.length]),
+                      trArgs(
+                          '共 {0} 个结果，仅展示前 80 个，请输入更精确的关键词', [matches.length]),
                       style: TextStyle(color: p.textSecondary, fontSize: 12),
                     ),
                   ),
@@ -315,10 +410,10 @@ class _LibraryTabState extends State<LibraryTab> {
         ? const <String>[]
         : filterAndSortMedia(rawFiles, sortBy: _sortBy);
     final folderName = folder
-        .replaceAll('\\', '/')
-        .split('/')
-        .where((s) => s.isNotEmpty)
-        .lastOrNull ??
+            .replaceAll('\\', '/')
+            .split('/')
+            .where((s) => s.isNotEmpty)
+            .lastOrNull ??
         folder;
 
     return _Section(
@@ -355,12 +450,10 @@ class _LibraryTabState extends State<LibraryTab> {
               ),
             )
           : files.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    tr('没有找到可播放的媒体文件'),
-                    style: TextStyle(color: p.textSecondary, fontSize: 13),
-                  ),
+              ? StormEmptyState(
+                  compact: true,
+                  icon: Icons.videocam_off_outlined,
+                  title: tr('没有找到可播放的媒体文件'),
                 )
               : Column(
                   children: [
@@ -374,7 +467,8 @@ class _LibraryTabState extends State<LibraryTab> {
                       ),
                     if (files.length > 40)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+                        padding:
+                            const EdgeInsetsDirectional.fromSTEB(16, 6, 16, 12),
                         child: Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
@@ -411,7 +505,7 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = StormPalette.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 6),
       child: Container(
         decoration: BoxDecoration(
           color: p.surface,
@@ -423,7 +517,7 @@ class _Section extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 6, 6),
+              padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 6, 6),
               child: Row(
                 children: [
                   Icon(icon, size: 18, color: p.accent),
@@ -493,66 +587,76 @@ class _MediaRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = StormPalette.of(context);
     final ext = extensionOf(path);
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        child: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: p.surfaceAlt,
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Icon(
-                leadingIcon ??
-                    (kAudioExtensions.contains(ext)
-                        ? Icons.music_note_rounded
-                        : Icons.movie_outlined),
-                size: 18,
-                color: leadingColor ?? p.accent,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    displayNameOf(path),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: p.textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
+    return RepaintBoundary(
+      key: ValueKey<String>('media-$path'),
+      child: Semantics(
+        button: true,
+        label: trailingText == null
+            ? displayNameOf(path)
+            : '${displayNameOf(path)}，$trailingText',
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: p.surfaceAlt,
+                    borderRadius: BorderRadius.circular(9),
                   ),
-                  if (trailingText != null)
-                    Text(
-                      trailingText!,
-                      style: TextStyle(color: p.accent, fontSize: 11),
-                    ),
-                ],
-              ),
-            ),
-            if (onFavorite != null)
-              IconButton(
-                tooltip: isFavorite ? tr('取消收藏') : tr('收藏'),
-                visualDensity: VisualDensity.compact,
-                icon: Icon(
-                  isFavorite
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
-                  size: 18,
-                  color: isFavorite ? p.danger : p.textSecondary,
+                  child: Icon(
+                    leadingIcon ??
+                        (kAudioExtensions.contains(ext)
+                            ? Icons.music_note_rounded
+                            : Icons.movie_outlined),
+                    size: 18,
+                    color: leadingColor ?? p.accent,
+                  ),
                 ),
-                onPressed: onFavorite,
-              ),
-            if (trailing != null) trailing!,
-          ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        displayNameOf(path),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: p.textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      if (trailingText != null)
+                        Text(
+                          trailingText!,
+                          style: TextStyle(color: p.accent, fontSize: 11),
+                        ),
+                    ],
+                  ),
+                ),
+                if (onFavorite != null)
+                  IconButton(
+                    tooltip: isFavorite ? tr('取消收藏') : tr('收藏'),
+                    constraints:
+                        const BoxConstraints(minWidth: 48, minHeight: 48),
+                    icon: Icon(
+                      isFavorite
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
+                      size: 18,
+                      color: isFavorite ? p.danger : p.textSecondary,
+                    ),
+                    onPressed: onFavorite,
+                  ),
+                if (trailing != null) trailing!,
+              ],
+            ),
+          ),
         ),
       ),
     );

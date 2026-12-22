@@ -95,150 +95,150 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: c,
-      builder: (context, _) {
-        final palette = StormPalette.of(context);
-        return ValueListenableBuilder<bool>(
-          valueListenable: WindowService.mini,
-          builder: (context, mini, _) {
-            if (mini && isDesktopPlatform) {
-              return _MiniModeView(
-                controller: c,
-                onExit: () => WindowService.setMiniMode(false),
-                onOpenPlayer: _exitMiniAndOpenPlayer,
-              );
-            }
-            return Scaffold(
-              backgroundColor: palette.background,
-              body: _withDropTarget(
-                Stack(
+    final palette = StormPalette.of(context);
+    return ValueListenableBuilder<bool>(
+      valueListenable: WindowService.mini,
+      builder: (context, mini, _) {
+        if (mini && isDesktopPlatform) {
+          return _MiniModeView(
+            controller: c,
+            onExit: () => WindowService.setMiniMode(false),
+            onOpenPlayer: _exitMiniAndOpenPlayer,
+          );
+        }
+        return Scaffold(
+          backgroundColor: palette.background,
+          body: _withDropTarget(
+            Stack(
+              children: [
+                Column(
                   children: [
-                    Column(
-                      children: [
-                        if (isDesktopPlatform) _DesktopTitleBar(controller: c),
-                        Expanded(
-                          // Android 15+ 强制 edge-to-edge：内容区需避让状态栏/刘海。
-                          child: SafeArea(
-                            top: !isDesktopPlatform,
-                            bottom: false,
-                            left: !isDesktopPlatform,
-                            right: !isDesktopPlatform,
-                            child: Row(
-                              children: [
-                                if (isDesktopPlatform)
-                                  _SideNav(
-                                    index: _tabIndex,
-                                    onChanged: (i) =>
-                                        setState(() => _tabIndex = i),
-                                  ),
-                                Expanded(
-                                  child: IndexedStack(
-                                    index: _tabIndex,
-                                    children: [
-                                      PlayerHomeTab(
-                                        controller: c,
-                                        onOpenPlayer: _openPlayer,
-                                      ),
-                                      LibraryTab(
-                                        controller: c,
-                                        onOpenPlayer: _openPlayer,
-                                      ),
-                                      SettingsTab(controller: c),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        if (!isDesktopPlatform)
-                          SafeArea(
-                            top: false,
-                            child: NavigationBar(
-                              selectedIndex: _tabIndex,
-                              onDestinationSelected: (i) =>
-                                  setState(() => _tabIndex = i),
-                              height: 64,
-                              labelBehavior:
-                                  NavigationDestinationLabelBehavior.alwaysShow,
-                              destinations: [
-                                NavigationDestination(
-                                  icon: const Icon(Icons.play_circle_outline_rounded),
-                                  selectedIcon: const Icon(Icons.play_circle_rounded),
-                                  label: tr('播放'),
-                                ),
-                                NavigationDestination(
-                                  icon: const Icon(Icons.video_library_outlined),
-                                  selectedIcon:
-                                      const Icon(Icons.video_library_rounded),
-                                  label: tr('媒体库'),
-                                ),
-                                NavigationDestination(
-                                  icon: const Icon(Icons.settings_outlined),
-                                  selectedIcon: const Icon(Icons.settings_rounded),
-                                  label: tr('设置'),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                    if (_dragging)
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: Container(
-                            color: palette.background.withValues(alpha: 0.78),
-                            alignment: Alignment.center,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 36,
-                                vertical: 28,
+                    if (isDesktopPlatform) _DesktopTitleBar(controller: c),
+                    Expanded(
+                      // Android 15+ 强制 edge-to-edge：内容区需避让状态栏/刘海。
+                      child: SafeArea(
+                        top: !isDesktopPlatform,
+                        bottom: false,
+                        left: !isDesktopPlatform,
+                        right: !isDesktopPlatform,
+                        child: Row(
+                          children: [
+                            if (isDesktopPlatform)
+                              _SideNav(
+                                index: _tabIndex,
+                                onChanged: (i) => setState(() => _tabIndex = i),
                               ),
-                              decoration: BoxDecoration(
-                                color: palette.surface,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: palette.accent,
-                                  width: 2,
-                                ),
-                              ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
+                            Expanded(
+                              child: IndexedStack(
+                                index: _tabIndex,
                                 children: [
-                                  Icon(
-                                    Icons.file_download_outlined,
-                                    size: 56,
-                                    color: palette.accent,
+                                  PlayerHomeTab(
+                                    controller: c,
+                                    onOpenPlayer: _openPlayer,
                                   ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    tr('松开鼠标，立即播放'),
-                                    style: TextStyle(
-                                      color: palette.textPrimary,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                  LibraryTab(
+                                    controller: c,
+                                    onOpenPlayer: _openPlayer,
                                   ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    tr('支持视频、音频、字幕与文件夹'),
-                                    style: TextStyle(
-                                      color: palette.textSecondary,
-                                      fontSize: 13,
-                                    ),
-                                  ),
+                                  SettingsTab(controller: c),
                                 ],
                               ),
                             ),
-                          ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (!isDesktopPlatform)
+                      SafeArea(
+                        top: false,
+                        // 只避让底部手势条/Home 指示条；左右由 NavigationBar
+                        // 自身按屏幕宽度均分，避免横屏左侧出现整块留白。
+                        left: false,
+                        right: false,
+                        child: NavigationBar(
+                          selectedIndex: _tabIndex,
+                          onDestinationSelected: (i) =>
+                              setState(() => _tabIndex = i),
+                          height: 64,
+                          labelBehavior:
+                              NavigationDestinationLabelBehavior.alwaysShow,
+                          destinations: [
+                            NavigationDestination(
+                              icon:
+                                  const Icon(Icons.play_circle_outline_rounded),
+                              selectedIcon:
+                                  const Icon(Icons.play_circle_rounded),
+                              label: tr('播放'),
+                            ),
+                            NavigationDestination(
+                              icon: const Icon(Icons.video_library_outlined),
+                              selectedIcon:
+                                  const Icon(Icons.video_library_rounded),
+                              label: tr('媒体库'),
+                            ),
+                            NavigationDestination(
+                              icon: const Icon(Icons.settings_outlined),
+                              selectedIcon: const Icon(Icons.settings_rounded),
+                              label: tr('设置'),
+                            ),
+                          ],
                         ),
                       ),
                   ],
                 ),
-              ),
-            );
-          },
+                if (_dragging)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: Container(
+                        color: palette.background.withValues(alpha: 0.78),
+                        alignment: Alignment.center,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 36,
+                            vertical: 28,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.surface,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: palette.accent,
+                              width: 2,
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.file_download_outlined,
+                                size: 56,
+                                color: palette.accent,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                tr('松开鼠标，立即播放'),
+                                style: TextStyle(
+                                  color: palette.textPrimary,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                tr('支持视频、音频、字幕与文件夹'),
+                                style: TextStyle(
+                                  color: palette.textSecondary,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         );
       },
     );
@@ -385,7 +385,7 @@ class _WinButtonState extends State<_WinButton> {
     final p = StormPalette.of(context);
     final Color bg;
     if (_hover) {
-      bg = widget.danger ? const Color(0xFFE81123) : p.surfaceAlt;
+      bg = widget.danger ? p.danger : p.surfaceAlt;
     } else {
       bg = Colors.transparent;
     }

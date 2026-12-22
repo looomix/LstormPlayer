@@ -45,6 +45,10 @@ class StormPalette extends ThemeExtension<StormPalette> {
   /// 播放按钮 / 主按钮使用的品牌渐变。
   List<Color> get brandGradient => [accent, accentAlt];
 
+  /// 卡片投影令牌（浅色更轻，深色不额外加阴影）。
+  Color get cardShadow =>
+      isDark ? const Color(0x00000000) : const Color(0x0F14202E);
+
   static const StormPalette classicBlue = StormPalette(
     id: kSkinClassicBlue,
     label: '经典蓝',
@@ -90,11 +94,11 @@ class StormPalette extends ThemeExtension<StormPalette> {
     surface: Color(0xFFFFFFFF),
     surfaceAlt: Color(0xFFE3EBF5),
     titleBar: Color(0xFFF6F9FD),
-    accent: Color(0xFF0A6EDB),
-    accentAlt: Color(0xFF12A8EC),
+    accent: Color(0xFF0761C4),
+    accentAlt: Color(0xFF0F8FD6),
     textPrimary: Color(0xFF14202E),
-    textSecondary: Color(0xFF5A6B80),
-    divider: Color(0xFFD3DEEB),
+    textSecondary: Color(0xFF4B5C70),
+    divider: Color(0xFFC8D5E4),
     danger: Color(0xFFD93036),
     isDark: false,
   );
@@ -108,7 +112,7 @@ class StormPalette extends ThemeExtension<StormPalette> {
     surface: Color(0xFF171331),
     surfaceAlt: Color(0xFF221B45),
     titleBar: Color(0xFF120E28),
-    accent: Color(0xFF8B5CF6),
+    accent: Color(0xFFA78BFA),
     accentAlt: Color(0xFF22D3EE),
     textPrimary: Color(0xFFF3F0FF),
     textSecondary: Color(0xFFA59FC7),
@@ -162,11 +166,11 @@ class StormPalette extends ThemeExtension<StormPalette> {
     surface: Color(0xFFFFFFFF),
     surfaceAlt: Color(0xFFFFE3EC),
     titleBar: Color(0xFFFFF8FA),
-    accent: Color(0xFFE5488A),
-    accentAlt: Color(0xFFFF8FB8),
+    accent: Color(0xFFC92B6E),
+    accentAlt: Color(0xFFF06BA0),
     textPrimary: Color(0xFF3A1826),
-    textSecondary: Color(0xFF8C6675),
-    divider: Color(0xFFF6D5E0),
+    textSecondary: Color(0xFF7A5564),
+    divider: Color(0xFFEBC3D1),
     danger: Color(0xFFD9304F),
     isDark: false,
   );
@@ -353,8 +357,22 @@ class StormPalette extends ThemeExtension<StormPalette> {
   }
 }
 
-/// 根据皮肤构建全局 [ThemeData]。
+final Map<String, ThemeData> _stormThemeCache = <String, ThemeData>{};
+
+/// 根据皮肤构建全局 [ThemeData]（带缓存：同一皮肤只在首次或变更时构建，避免每帧重建）。
 ThemeData buildStormTheme(StormPalette p) {
+  final key = jsonEncode(p.toJson());
+  final cached = _stormThemeCache[key];
+  if (cached != null) return cached;
+  final theme = _buildStormThemeUncached(p);
+  if (_stormThemeCache.length >= 16) {
+    _stormThemeCache.remove(_stormThemeCache.keys.first);
+  }
+  _stormThemeCache[key] = theme;
+  return theme;
+}
+
+ThemeData _buildStormThemeUncached(StormPalette p) {
   final scheme = ColorScheme(
     brightness: p.brightness,
     primary: p.accent,
@@ -379,7 +397,58 @@ ThemeData buildStormTheme(StormPalette p) {
     canvasColor: p.surface,
     dividerColor: p.divider,
     splashFactory: InkSparkle.splashFactory,
+    visualDensity: VisualDensity.standard,
+    materialTapTargetSize: MaterialTapTargetSize.padded,
     extensions: [p],
+    iconButtonTheme: const IconButtonThemeData(
+      style: ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
+    ),
+    filledButtonTheme: const FilledButtonThemeData(
+      style: ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
+    ),
+    outlinedButtonTheme: const OutlinedButtonThemeData(
+      style: ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
+    ),
+    textButtonTheme: const TextButtonThemeData(
+      style: ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
+    ),
+    listTileTheme: ListTileThemeData(
+      textColor: p.textPrimary,
+      iconColor: p.textSecondary,
+      titleTextStyle: TextStyle(
+        color: p.textPrimary,
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+      ),
+      subtitleTextStyle: TextStyle(
+        color: p.textSecondary,
+        fontSize: 12,
+        height: 1.35,
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: p.divider),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: p.accent, width: 1.6),
+      ),
+      hintStyle: TextStyle(color: p.textSecondary, fontSize: 13),
+    ),
     appBarTheme: AppBarTheme(
       backgroundColor: p.titleBar,
       foregroundColor: p.textPrimary,

@@ -5,6 +5,8 @@
 /// 带变量的文案使用 `{0}` / `{1}` 占位符，通过 [trArgs] 填充。
 library;
 
+import 'dart:ui' show Locale;
+
 import 'ar.dart';
 import 'de.dart';
 import 'en.dart';
@@ -28,6 +30,15 @@ const Map<String, String> kLanguageNativeNames = {
   'es': 'Español',
   'ar': 'العربية',
 };
+
+/// 把应用语言代码映射为标准 [Locale]（`zh-Hant` 需要按 script 子标签解析，
+/// 直接 `Locale('zh-Hant')` 会被误当成地区代码，导致繁中系统控件回退失败）。
+Locale localeForLanguage(String code) {
+  if (code == 'zh-Hant') {
+    return const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');
+  }
+  return Locale(code);
+}
 
 String _current = 'zh';
 

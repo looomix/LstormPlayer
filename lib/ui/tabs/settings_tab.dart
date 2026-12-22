@@ -11,14 +11,23 @@ import '../../core/legal.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../../core/theme.dart';
+import '../design.dart';
+import '../widgets/busy_guard.dart';
 import '../widgets/lstorm_logo.dart';
 import '../../core/l10n/l10n.dart';
 
 /// 设置页（P3 皮肤 / P1 字幕与续播 / P4 画质增强）。
-class SettingsTab extends StatelessWidget {
+class SettingsTab extends StatefulWidget {
   const SettingsTab({super.key, required this.controller});
 
   final PlayerController controller;
+
+  @override
+  State<SettingsTab> createState() => _SettingsTabState();
+}
+
+class _SettingsTabState extends State<SettingsTab> with BusyGuard {
+  PlayerController get controller => widget.controller;
 
   @override
   Widget build(BuildContext context) {
@@ -28,754 +37,823 @@ class SettingsTab extends StatelessWidget {
       builder: (context, _) {
         final s = controller.settings;
         final narrow = MediaQuery.sizeOf(context).width < 520;
-        return ListView(
-          padding: narrow
-              ? const EdgeInsets.fromLTRB(14, 16, 14, 32)
-              : const EdgeInsets.fromLTRB(24, 22, 24, 40),
-          children: [
-            Text(
-              tr('设置'),
-              style: TextStyle(
-                color: p.textPrimary,
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 16),
-            _SectionCard(
-              title: tr('播放'),
-              icon: Icons.play_circle_outline_rounded,
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: ListView(
+              padding: narrow ? StormSpacing.pageNarrow : StormSpacing.page,
               children: [
-                _SwitchRow(
-                  title: tr('续播记忆'),
-                  subtitle: tr('再次打开同一媒体时，自动回到上次看到的位置'),
-                  value: s.resumePlayback,
-                  onChanged: (v) =>
-                      controller.updateSettings(s.copyWith(resumePlayback: v)),
-                ),
-                _SwitchRow(
-                  title: tr('自动加载同名字幕'),
-                  subtitle: tr('播放时自动匹配同目录下的同名 SRT / ASS / 双语字幕'),
-                  value: s.autoSubtitle,
-                  onChanged: (v) =>
-                      controller.updateSettings(s.copyWith(autoSubtitle: v)),
-                ),
-                ListTile(
-                  dense: true,
-                  leading: Icon(Icons.delete_outline_rounded, color: p.accent),
-                  title: Text(tr('清除全部续播记录')),
-                  trailing: TextButton(
-                    onPressed: () async {
-                      await controller.clearResumeHistory();
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(tr('续播记录已清除'))),
-                      );
-                    },
-                    child: Text(tr('清除')),
+                Text(
+                  tr('设置'),
+                  style: TextStyle(
+                    color: p.textPrimary,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            _SectionCard(
-              title: tr('播放与解码'),
-              icon: Icons.memory_rounded,
-              children: [
-                _SwitchRow(
-                  title: tr('播放时保持屏幕常亮'),
-                  subtitle: tr('仅在播放中保持亮屏，暂停后自动恢复系统息屏策略'),
-                  value: s.keepScreenOn,
-                  onChanged: (v) =>
-                      controller.updateSettings(s.copyWith(keepScreenOn: v)),
-                ),
-                _SwitchRow(
-                  title: tr('解码失败自动跳过'),
-                  subtitle: tr('遇到损坏或无法解码的文件时提示并自动跳到下一项'),
-                  value: s.autoSkipOnError,
-                  onChanged: (v) =>
-                      controller.updateSettings(s.copyWith(autoSkipOnError: v)),
-                ),
-                _SwitchRow(
-                  title: tr('变速时保持音调'),
-                  subtitle: tr('关闭后倍速播放时音调会随速度升高（磁带效果）'),
-                  value: s.pitchCorrection,
-                  onChanged: controller.setPitchCorrection,
-                ),
-                ListTile(
-                  dense: true,
-                  leading: Icon(Icons.tune_rounded, color: p.accent),
-                  title: Text(tr('导入 mpv.conf 配置')),
-                  subtitle: Text(
-                    tr('仅导入字幕 / 画质 / 音频等安全项；vo、hwdec、网络相关项会被忽略'),
-                  ),
-                  onTap: () => _importMpvConf(context),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tr('硬件解码策略'),
-                        style: TextStyle(color: p.textPrimary, fontSize: 13),
+                const SizedBox(height: 16),
+                _SectionCard(
+                  title: tr('播放'),
+                  icon: Icons.play_circle_outline_rounded,
+                  children: [
+                    _SwitchRow(
+                      title: tr('续播记忆'),
+                      subtitle: tr('再次打开同一媒体时，自动回到上次看到的位置'),
+                      value: s.resumePlayback,
+                      onChanged: (v) => controller
+                          .updateSettings(s.copyWith(resumePlayback: v)),
+                    ),
+                    _SwitchRow(
+                      title: tr('自动加载同名字幕'),
+                      subtitle: tr('播放时自动匹配同目录下的同名 SRT / ASS / 双语字幕'),
+                      value: s.autoSubtitle,
+                      onChanged: (v) => controller
+                          .updateSettings(s.copyWith(autoSubtitle: v)),
+                    ),
+                    ListTile(
+                      dense: true,
+                      leading:
+                          Icon(Icons.delete_outline_rounded, color: p.accent),
+                      title: Text(tr('清除全部续播记录')),
+                      trailing: TextButton(
+                        onPressed: isBusy('clearResume')
+                            ? null
+                            : () => runGuarded('clearResume', () async {
+                                  await controller.clearResumeHistory();
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(tr('续播记录已清除'))),
+                                  );
+                                }),
+                        child: Text(tr('清除')),
                       ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                _SectionCard(
+                  title: tr('播放与解码'),
+                  icon: Icons.memory_rounded,
+                  children: [
+                    _SwitchRow(
+                      title: tr('播放时保持屏幕常亮'),
+                      subtitle: tr('仅在播放中保持亮屏，暂停后自动恢复系统息屏策略'),
+                      value: s.keepScreenOn,
+                      onChanged: (v) => controller
+                          .updateSettings(s.copyWith(keepScreenOn: v)),
+                    ),
+                    _SwitchRow(
+                      title: tr('解码失败自动跳过'),
+                      subtitle: tr('遇到损坏或无法解码的文件时提示并自动跳到下一项'),
+                      value: s.autoSkipOnError,
+                      onChanged: (v) => controller
+                          .updateSettings(s.copyWith(autoSkipOnError: v)),
+                    ),
+                    _SwitchRow(
+                      title: tr('变速时保持音调'),
+                      subtitle: tr('关闭后倍速播放时音调会随速度升高（磁带效果）'),
+                      value: s.pitchCorrection,
+                      onChanged: controller.setPitchCorrection,
+                    ),
+                    ListTile(
+                      dense: true,
+                      leading: Icon(Icons.tune_rounded, color: p.accent),
+                      title: Text(tr('导入 mpv.conf 配置')),
+                      subtitle: Text(
+                        tr('仅导入字幕 / 画质 / 音频等安全项；vo、hwdec、网络相关项会被忽略'),
+                      ),
+                      onTap: isBusy('importMpv')
+                          ? null
+                          : () => runGuarded(
+                              'importMpv', () => _importMpvConf(context)),
+                    ),
+                    Padding(
+                      padding:
+                          const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          for (final mode in [
-                            ('auto-safe', tr('自动（推荐）')),
-                            ('auto', tr('强制硬解')),
-                            ('no', tr('仅软解')),
-                          ])
-                            ChoiceChip(
-                              label: Text(mode.$2),
-                              selected: s.hardwareDecode == mode.$1,
-                              onSelected: (_) => controller.updateSettings(
-                                s.copyWith(hardwareDecode: mode.$1),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tr('语言 / Language'),
-                        style: TextStyle(color: p.textPrimary, fontSize: 13),
-                      ),
-                      const SizedBox(height: 8),
-                      _SelectField<String>(
-                        value: kLanguageNativeNames.containsKey(s.language)
-                            ? s.language
-                            : 'zh',
-                        icon: Icons.translate_rounded,
-                        items: [
-                          for (final entry in kLanguageNativeNames.entries)
-                            DropdownMenuItem(
-                              value: entry.key,
-                              child: Text(
-                                entry.value,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) controller.setLanguage(v);
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tr('首选音轨 / 字幕语言'),
-                        style: TextStyle(color: p.textPrimary, fontSize: 13),
-                      ),
-                      const SizedBox(height: 8),
-                      LayoutBuilder(
-                        builder: (context, c) {
-                          final audioField = _SelectField<String>(
-                            value: const {'zh', 'en', 'ja', ''}
-                                    .contains(s.preferredAudioLang)
-                                ? s.preferredAudioLang
-                                : 'zh',
-                            icon: Icons.audiotrack_rounded,
-                            items: [
-                              for (final opt in const [
-                                ('zh', '中文音轨'),
-                                ('en', '英语音轨'),
-                                ('ja', '日语音轨'),
-                                ('', '不指定'),
+                          Text(
+                            tr('硬件解码策略'),
+                            style:
+                                TextStyle(color: p.textPrimary, fontSize: 13),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final mode in [
+                                ('auto-safe', tr('自动（推荐）')),
+                                ('auto', tr('强制硬解')),
+                                ('no', tr('仅软解')),
                               ])
+                                ChoiceChip(
+                                  label: Text(mode.$2),
+                                  selected: s.hardwareDecode == mode.$1,
+                                  onSelected: (_) => controller.updateSettings(
+                                    s.copyWith(hardwareDecode: mode.$1),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding:
+                          const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr('语言 / Language'),
+                            style:
+                                TextStyle(color: p.textPrimary, fontSize: 13),
+                          ),
+                          const SizedBox(height: 8),
+                          _SelectField<String>(
+                            value: kLanguageNativeNames.containsKey(s.language)
+                                ? s.language
+                                : 'zh',
+                            icon: Icons.translate_rounded,
+                            items: [
+                              for (final entry in kLanguageNativeNames.entries)
                                 DropdownMenuItem(
-                                  value: opt.$1,
+                                  value: entry.key,
                                   child: Text(
-                                    tr(opt.$2),
+                                    entry.value,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                             ],
-                            onChanged: (v) => controller.updateSettings(
-                              s.copyWith(preferredAudioLang: v ?? 'zh'),
-                            ),
-                          );
-                          final subtitleField = _SelectField<String>(
-                            value:
-                                kLanguages.contains(s.preferredSubtitleLang) ||
+                            onChanged: (v) {
+                              if (v != null) controller.setLanguage(v);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding:
+                          const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr('首选音轨 / 字幕语言'),
+                            style:
+                                TextStyle(color: p.textPrimary, fontSize: 13),
+                          ),
+                          const SizedBox(height: 8),
+                          LayoutBuilder(
+                            builder: (context, c) {
+                              final audioField = _SelectField<String>(
+                                value: const {'zh', 'en', 'ja', ''}
+                                        .contains(s.preferredAudioLang)
+                                    ? s.preferredAudioLang
+                                    : 'zh',
+                                icon: Icons.audiotrack_rounded,
+                                items: [
+                                  for (final opt in const [
+                                    ('zh', '中文音轨'),
+                                    ('en', '英语音轨'),
+                                    ('ja', '日语音轨'),
+                                    ('', '不指定'),
+                                  ])
+                                    DropdownMenuItem(
+                                      value: opt.$1,
+                                      child: Text(
+                                        tr(opt.$2),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                ],
+                                onChanged: (v) => controller.updateSettings(
+                                  s.copyWith(preferredAudioLang: v ?? 'zh'),
+                                ),
+                              );
+                              final subtitleField = _SelectField<String>(
+                                value: kLanguages.contains(
+                                            s.preferredSubtitleLang) ||
                                         const {'ja', 'ko', ''}
                                             .contains(s.preferredSubtitleLang)
                                     ? s.preferredSubtitleLang
                                     : 'zh',
-                            icon: Icons.subtitles_rounded,
-                            items: [
-                              for (final opt in const [
-                                ('zh', '中文字幕'),
-                                ('en', '英文字幕'),
-                                ('ja', '日文字幕'),
-                                ('', '不指定'),
-                              ])
-                                DropdownMenuItem(
-                                  value: opt.$1,
-                                  child: Text(
-                                    tr(opt.$2),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                icon: Icons.subtitles_rounded,
+                                items: [
+                                  for (final opt in const [
+                                    ('zh', '中文字幕'),
+                                    ('en', '英文字幕'),
+                                    ('ja', '日文字幕'),
+                                    ('', '不指定'),
+                                  ])
+                                    DropdownMenuItem(
+                                      value: opt.$1,
+                                      child: Text(
+                                        tr(opt.$2),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                ],
+                                onChanged: (v) => controller.updateSettings(
+                                  s.copyWith(preferredSubtitleLang: v ?? 'zh'),
                                 ),
-                            ],
-                            onChanged: (v) => controller.updateSettings(
-                              s.copyWith(preferredSubtitleLang: v ?? 'zh'),
+                              );
+                              if (c.maxWidth >= 460) {
+                                return Row(
+                                  children: [
+                                    Expanded(child: audioField),
+                                    const SizedBox(width: 12),
+                                    Expanded(child: subtitleField),
+                                  ],
+                                );
+                              }
+                              return Column(
+                                children: [
+                                  audioField,
+                                  const SizedBox(height: 10),
+                                  subtitleField,
+                                ],
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                _GroupLabel(tr('音频与画质')),
+                _SectionCard(
+                  title: tr('音频处理'),
+                  icon: Icons.graphic_eq_rounded,
+                  children: [
+                    Padding(
+                      padding:
+                          const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 4),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final preset in kEqPresets)
+                            ChoiceChip(
+                              label: Text(tr(preset.label)),
+                              selected: s.eqPreset == preset.id,
+                              onSelected: (_) =>
+                                  controller.setEqPreset(preset.id),
                             ),
+                        ],
+                      ),
+                    ),
+                    _SwitchRow(
+                      title: tr('响度归一化'),
+                      subtitle: tr('统一不同片源音量（loudnorm，I=-16 LUFS）'),
+                      value: s.loudNorm,
+                      onChanged: controller.setLoudNorm,
+                    ),
+                    _SwitchRow(
+                      title: tr('多声道下混为立体声'),
+                      subtitle: tr('5.1 / 7.1 片源在没有多声道设备时下混为 2 声道'),
+                      value: s.downmixStereo,
+                      onChanged: controller.setDownmixStereo,
+                    ),
+                    _SliderRow(
+                      label: tr('音频延迟'),
+                      valueText: trArgs('{0} 秒',
+                          [(s.audioDelayMs / 1000).toStringAsFixed(2)]),
+                      min: -5,
+                      max: 5,
+                      divisions: 200,
+                      value: (s.audioDelayMs / 1000).clamp(-5, 5).toDouble(),
+                      onChanged: (v) => controller.setAudioDelayMs(v * 1000),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                _SectionCard(
+                  title: tr('画质与 HDR'),
+                  icon: Icons.hdr_on_rounded,
+                  children: [
+                    Padding(
+                      padding:
+                          const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 8),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final mode in [
+                            ('off', tr('色调映射：关')),
+                            ('auto', tr('自动')),
+                            ('spline', 'Spline'),
+                            ('bt.2390', 'BT.2390'),
+                            ('reinhard', 'Reinhard'),
+                            ('clip', 'Clip'),
+                          ])
+                            ChoiceChip(
+                              label: Text(mode.$2),
+                              selected: s.toneMapping == mode.$1,
+                              onSelected: (_) =>
+                                  controller.setToneMapping(mode.$1),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding:
+                          const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final preset in kShaderPresets)
+                            ChoiceChip(
+                              label:
+                                  Text(trArgs('着色器：{0}', [tr(preset.label)])),
+                              selected: s.shaderPreset == preset.id,
+                              onSelected: (_) =>
+                                  controller.setShaderPreset(preset.id),
+                            ),
+                        ],
+                      ),
+                    ),
+                    _SwitchRow(
+                      title: tr('帧同步 / 运动补帧'),
+                      subtitle: tr('display-resample + interpolation，减少运动画面抖动'),
+                      value: s.frameSync,
+                      onChanged: controller.setFrameSync,
+                    ),
+                    Padding(
+                      padding:
+                          const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 10),
+                      child: Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final mode in kAspectModes)
+                            ChoiceChip(
+                              label: Text(trArgs('比例：{0}', [tr(mode.label)])),
+                              selected: s.aspectMode == mode.id,
+                              onSelected: (_) =>
+                                  controller.setAspectMode(mode.id),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                _GroupLabel(tr('字幕')),
+                _SectionCard(
+                  title: tr('字幕'),
+                  icon: Icons.subtitles_rounded,
+                  children: [
+                    _SliderRow(
+                      label: tr('字幕字号'),
+                      valueText: '${s.subtitleFontSize.round()}',
+                      min: 14,
+                      max: 44,
+                      divisions: 30,
+                      value: s.subtitleFontSize.clamp(14, 44).toDouble(),
+                      onChanged: controller.setSubtitleFontSize,
+                    ),
+                    _SliderRow(
+                      label: tr('字幕位置（距底部）'),
+                      valueText: '${s.subtitleBottom.round()}',
+                      min: 24,
+                      max: 260,
+                      divisions: 59,
+                      value: s.subtitleBottom.clamp(24, 260).toDouble(),
+                      onChanged: controller.setSubtitleBottom,
+                    ),
+                    _SliderRow(
+                      label: tr('字幕延迟'),
+                      valueText: trArgs('{0} 秒',
+                          [(s.subtitleDelayMs / 1000).toStringAsFixed(1)]),
+                      min: -10,
+                      max: 10,
+                      divisions: 200,
+                      value:
+                          (s.subtitleDelayMs / 1000).clamp(-10, 10).toDouble(),
+                      onChanged: (v) => controller.setSubtitleDelayMs(v * 1000),
+                    ),
+                    _SliderRow(
+                      label: tr('字幕编码'),
+                      valueText: s.subtitleEncoding,
+                      min: 0,
+                      max: 4,
+                      divisions: 4,
+                      value: const [
+                        'auto',
+                        'utf-8',
+                        'gb18030',
+                        'big5',
+                        'shift_jis'
+                      ].indexOf(s.subtitleEncoding).clamp(0, 4).toDouble(),
+                      onChanged: (v) {
+                        const list = [
+                          'auto',
+                          'utf-8',
+                          'gb18030',
+                          'big5',
+                          'shift_jis',
+                        ];
+                        controller
+                            .setSubtitleEncoding(list[v.round().clamp(0, 4)]);
+                      },
+                    ),
+                    _SwitchRow(
+                      title: tr('双语双字幕叠加'),
+                      subtitle: tr('主字幕 + 第二字幕同时显示（可在播放页加载第二字幕）'),
+                      value: s.secondarySubtitle,
+                      onChanged: controller.setSecondarySubtitle,
+                    ),
+                    _SwitchRow(
+                      title: tr('粗体字幕'),
+                      subtitle: tr('内封 / 外挂文本字幕使用粗体显示'),
+                      value: s.subtitleBold,
+                      onChanged: controller.setSubtitleBold,
+                    ),
+                    _SliderRow(
+                      label: tr('字幕描边'),
+                      valueText: s.subtitleBorder.toStringAsFixed(1),
+                      min: 0,
+                      max: 8,
+                      divisions: 16,
+                      value: s.subtitleBorder.clamp(0, 8).toDouble(),
+                      onChanged: controller.setSubtitleBorder,
+                    ),
+                    _TextFieldRow(
+                      label: tr('字幕字体'),
+                      value: s.subtitleFontFamily,
+                      hint: tr('留空跟随系统默认'),
+                      onCommit: controller.setSubtitleFontFamily,
+                    ),
+                    _SwitchRow(
+                      title: tr('保留内嵌 ASS 样式'),
+                      subtitle: tr('关闭时用上面的字幕设置覆盖片源内嵌样式'),
+                      value: s.keepAssStyle,
+                      onChanged: controller.setKeepAssStyle,
+                    ),
+                    Padding(
+                      padding:
+                          const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: controller.resetSubtitleStyle,
+                          icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                          label: Text(tr('恢复默认字幕样式')),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                _SectionCard(
+                  title: tr('画质增强'),
+                  icon: Icons.auto_awesome_rounded,
+                  children: [
+                    Padding(
+                      padding:
+                          const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 8),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final preset in kVideoPresets)
+                            ChoiceChip(
+                              label: Text(tr(preset.label)),
+                              selected: s.presetId == preset.id,
+                              onSelected: (_) =>
+                                  controller.applyVideoPreset(preset),
+                            ),
+                          if (s.presetId == 'custom')
+                            ChoiceChip(
+                              label: Text(tr('自定义')),
+                              selected: true,
+                              onSelected: (_) {},
+                            ),
+                        ],
+                      ),
+                    ),
+                    _SliderRow(
+                      label: tr('亮度'),
+                      valueText: s.brightness.round().toString(),
+                      min: -50,
+                      max: 50,
+                      divisions: 100,
+                      value: s.brightness.clamp(-50, 50).toDouble(),
+                      onChanged: (v) => controller.updateSettings(
+                          s.copyWith(brightness: v.roundToDouble())),
+                    ),
+                    _SliderRow(
+                      label: tr('对比度'),
+                      valueText: s.contrast.round().toString(),
+                      min: -50,
+                      max: 50,
+                      divisions: 100,
+                      value: s.contrast.clamp(-50, 50).toDouble(),
+                      onChanged: (v) => controller.updateSettings(
+                          s.copyWith(contrast: v.roundToDouble())),
+                    ),
+                    _SliderRow(
+                      label: tr('饱和度'),
+                      valueText: s.saturation.round().toString(),
+                      min: -50,
+                      max: 50,
+                      divisions: 100,
+                      value: s.saturation.clamp(-50, 50).toDouble(),
+                      onChanged: (v) => controller.updateSettings(
+                          s.copyWith(saturation: v.roundToDouble())),
+                    ),
+                    _SliderRow(
+                      label: tr('伽马'),
+                      valueText: s.gamma.round().toString(),
+                      min: -50,
+                      max: 50,
+                      divisions: 100,
+                      value: s.gamma.clamp(-50, 50).toDouble(),
+                      onChanged: (v) => controller
+                          .updateSettings(s.copyWith(gamma: v.roundToDouble())),
+                    ),
+                    _SliderRow(
+                      label: tr('色相'),
+                      valueText: s.hue.round().toString(),
+                      min: -50,
+                      max: 50,
+                      divisions: 100,
+                      value: s.hue.clamp(-50, 50).toDouble(),
+                      onChanged: (v) => controller
+                          .updateSettings(s.copyWith(hue: v.roundToDouble())),
+                    ),
+                    _SliderRow(
+                      label: tr('锐化'),
+                      valueText: s.sharpen.toStringAsFixed(2),
+                      min: 0,
+                      max: 1,
+                      divisions: 20,
+                      value: s.sharpen.clamp(0, 1).toDouble(),
+                      onChanged: (v) => controller.updateSettings(
+                          s.copyWith(sharpen: (v * 100).round() / 100)),
+                    ),
+                    _SwitchRow(
+                      title: tr('反交错'),
+                      subtitle: tr('改善隔行扫描的老旧 DVD / TS 片源'),
+                      value: s.deinterlace,
+                      onChanged: (v) =>
+                          controller.updateSettings(s.copyWith(deinterlace: v)),
+                    ),
+                    Padding(
+                      padding:
+                          const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 10),
+                      child: LayoutBuilder(
+                        builder: (context, box) {
+                          final hint = Text(
+                            tr('参数实时作用于 libmpv 渲染管线，播放中立即生效'),
+                            style:
+                                TextStyle(color: p.textSecondary, fontSize: 12),
                           );
-                          if (c.maxWidth >= 460) {
-                            return Row(
+                          final reset = TextButton.icon(
+                            onPressed: controller.resetVideoEnhancement,
+                            icon:
+                                const Icon(Icons.restart_alt_rounded, size: 18),
+                            label: Text(tr('复位')),
+                          );
+                          if (box.maxWidth < 520) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Expanded(child: audioField),
-                                const SizedBox(width: 12),
-                                Expanded(child: subtitleField),
+                                hint,
+                                Align(
+                                  alignment: AlignmentDirectional.centerEnd,
+                                  child: reset,
+                                ),
                               ],
                             );
                           }
-                          return Column(
+                          return Row(
                             children: [
-                              audioField,
-                              const SizedBox(height: 10),
-                              subtitleField,
+                              Expanded(child: hint),
+                              reset,
                             ],
                           );
                         },
                       ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            _SectionCard(
-              title: tr('音频处理'),
-              icon: Icons.graphic_eq_rounded,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final preset in kEqPresets)
-                        ChoiceChip(
-                          label: Text(tr(preset.label)),
-                          selected: s.eqPreset == preset.id,
-                          onSelected: (_) => controller.setEqPreset(preset.id),
-                        ),
-                    ],
-                  ),
-                ),
-                _SwitchRow(
-                  title: tr('响度归一化'),
-                  subtitle: tr('统一不同片源音量（loudnorm，I=-16 LUFS）'),
-                  value: s.loudNorm,
-                  onChanged: controller.setLoudNorm,
-                ),
-                _SwitchRow(
-                  title: tr('多声道下混为立体声'),
-                  subtitle: tr('5.1 / 7.1 片源在没有多声道设备时下混为 2 声道'),
-                  value: s.downmixStereo,
-                  onChanged: controller.setDownmixStereo,
-                ),
-                _SliderRow(
-                  label: tr('音频延迟'),
-                  valueText: trArgs(
-                      '{0} 秒', [(s.audioDelayMs / 1000).toStringAsFixed(2)]),
-                  min: -5,
-                  max: 5,
-                  divisions: 200,
-                  value: (s.audioDelayMs / 1000).clamp(-5, 5).toDouble(),
-                  onChanged: (v) => controller.setAudioDelayMs(v * 1000),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            _SectionCard(
-              title: tr('画质与 HDR'),
-              icon: Icons.hdr_on_rounded,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final mode in [
-                        ('off', tr('色调映射：关')),
-                        ('auto', tr('自动')),
-                        ('spline', 'Spline'),
-                        ('bt.2390', 'BT.2390'),
-                        ('reinhard', 'Reinhard'),
-                        ('clip', 'Clip'),
-                      ])
-                        ChoiceChip(
-                          label: Text(mode.$2),
-                          selected: s.toneMapping == mode.$1,
-                          onSelected: (_) => controller.setToneMapping(mode.$1),
-                        ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final preset in kShaderPresets)
-                        ChoiceChip(
-                          label: Text(trArgs('着色器：{0}', [tr(preset.label)])),
-                          selected: s.shaderPreset == preset.id,
-                          onSelected: (_) =>
-                              controller.setShaderPreset(preset.id),
-                        ),
-                    ],
-                  ),
-                ),
-                _SwitchRow(
-                  title: tr('帧同步 / 运动补帧'),
-                  subtitle: tr('display-resample + interpolation，减少运动画面抖动'),
-                  value: s.frameSync,
-                  onChanged: controller.setFrameSync,
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                  child: Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final mode in kAspectModes)
-                        ChoiceChip(
-                          label: Text(trArgs('比例：{0}', [tr(mode.label)])),
-                          selected: s.aspectMode == mode.id,
-                          onSelected: (_) => controller.setAspectMode(mode.id),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            _SectionCard(
-              title: tr('字幕'),
-              icon: Icons.subtitles_rounded,
-              children: [
-                _SliderRow(
-                  label: tr('字幕字号'),
-                  valueText: '${s.subtitleFontSize.round()}',
-                  min: 14,
-                  max: 44,
-                  divisions: 30,
-                  value: s.subtitleFontSize.clamp(14, 44).toDouble(),
-                  onChanged: controller.setSubtitleFontSize,
-                ),
-                _SliderRow(
-                  label: tr('字幕位置（距底部）'),
-                  valueText: '${s.subtitleBottom.round()}',
-                  min: 24,
-                  max: 260,
-                  divisions: 59,
-                  value: s.subtitleBottom.clamp(24, 260).toDouble(),
-                  onChanged: controller.setSubtitleBottom,
-                ),
-                _SliderRow(
-                  label: tr('字幕延迟'),
-                  valueText: trArgs(
-                      '{0} 秒', [(s.subtitleDelayMs / 1000).toStringAsFixed(1)]),
-                  min: -10,
-                  max: 10,
-                  divisions: 200,
-                  value: (s.subtitleDelayMs / 1000).clamp(-10, 10).toDouble(),
-                  onChanged: (v) => controller.setSubtitleDelayMs(v * 1000),
-                ),
-                _SliderRow(
-                  label: tr('字幕编码'),
-                  valueText: s.subtitleEncoding,
-                  min: 0,
-                  max: 4,
-                  divisions: 4,
-                  value: const ['auto', 'utf-8', 'gb18030', 'big5', 'shift_jis']
-                      .indexOf(s.subtitleEncoding)
-                      .clamp(0, 4)
-                      .toDouble(),
-                  onChanged: (v) {
-                    const list = [
-                      'auto',
-                      'utf-8',
-                      'gb18030',
-                      'big5',
-                      'shift_jis',
-                    ];
-                    controller.setSubtitleEncoding(list[v.round().clamp(0, 4)]);
-                  },
-                ),
-                _SwitchRow(
-                  title: tr('双语双字幕叠加'),
-                  subtitle: tr('主字幕 + 第二字幕同时显示（可在播放页加载第二字幕）'),
-                  value: s.secondarySubtitle,
-                  onChanged: controller.setSecondarySubtitle,
-                ),
-                _SwitchRow(
-                  title: tr('粗体字幕'),
-                  subtitle: tr('内封 / 外挂文本字幕使用粗体显示'),
-                  value: s.subtitleBold,
-                  onChanged: controller.setSubtitleBold,
-                ),
-                _SliderRow(
-                  label: tr('字幕描边'),
-                  valueText: s.subtitleBorder.toStringAsFixed(1),
-                  min: 0,
-                  max: 8,
-                  divisions: 16,
-                  value: s.subtitleBorder.clamp(0, 8).toDouble(),
-                  onChanged: controller.setSubtitleBorder,
-                ),
-                _TextFieldRow(
-                  label: tr('字幕字体'),
-                  value: s.subtitleFontFamily,
-                  hint: tr('留空跟随系统默认'),
-                  onCommit: controller.setSubtitleFontFamily,
-                ),
-                _SwitchRow(
-                  title: tr('保留内嵌 ASS 样式'),
-                  subtitle: tr('关闭时用上面的字幕设置覆盖片源内嵌样式'),
-                  value: s.keepAssStyle,
-                  onChanged: controller.setKeepAssStyle,
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: controller.resetSubtitleStyle,
-                      icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                      label: Text(tr('恢复默认字幕样式')),
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            _SectionCard(
-              title: tr('画质增强'),
-              icon: Icons.auto_awesome_rounded,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final preset in kVideoPresets)
-                        ChoiceChip(
-                          label: Text(tr(preset.label)),
-                          selected: s.presetId == preset.id,
-                          onSelected: (_) =>
-                              controller.applyVideoPreset(preset),
-                        ),
-                      if (s.presetId == 'custom')
-                        ChoiceChip(
-                          label: Text(tr('自定义')),
-                          selected: true,
-                          onSelected: (_) {},
-                        ),
-                    ],
-                  ),
-                ),
-                _SliderRow(
-                  label: tr('亮度'),
-                  valueText: s.brightness.round().toString(),
-                  min: -50,
-                  max: 50,
-                  divisions: 100,
-                  value: s.brightness.clamp(-50, 50).toDouble(),
-                  onChanged: (v) => controller.updateSettings(
-                      s.copyWith(brightness: v.roundToDouble())),
-                ),
-                _SliderRow(
-                  label: tr('对比度'),
-                  valueText: s.contrast.round().toString(),
-                  min: -50,
-                  max: 50,
-                  divisions: 100,
-                  value: s.contrast.clamp(-50, 50).toDouble(),
-                  onChanged: (v) => controller
-                      .updateSettings(s.copyWith(contrast: v.roundToDouble())),
-                ),
-                _SliderRow(
-                  label: tr('饱和度'),
-                  valueText: s.saturation.round().toString(),
-                  min: -50,
-                  max: 50,
-                  divisions: 100,
-                  value: s.saturation.clamp(-50, 50).toDouble(),
-                  onChanged: (v) => controller.updateSettings(
-                      s.copyWith(saturation: v.roundToDouble())),
-                ),
-                _SliderRow(
-                  label: tr('伽马'),
-                  valueText: s.gamma.round().toString(),
-                  min: -50,
-                  max: 50,
-                  divisions: 100,
-                  value: s.gamma.clamp(-50, 50).toDouble(),
-                  onChanged: (v) => controller
-                      .updateSettings(s.copyWith(gamma: v.roundToDouble())),
-                ),
-                _SliderRow(
-                  label: tr('色相'),
-                  valueText: s.hue.round().toString(),
-                  min: -50,
-                  max: 50,
-                  divisions: 100,
-                  value: s.hue.clamp(-50, 50).toDouble(),
-                  onChanged: (v) => controller
-                      .updateSettings(s.copyWith(hue: v.roundToDouble())),
-                ),
-                _SliderRow(
-                  label: tr('锐化'),
-                  valueText: s.sharpen.toStringAsFixed(2),
-                  min: 0,
-                  max: 1,
-                  divisions: 20,
-                  value: s.sharpen.clamp(0, 1).toDouble(),
-                  onChanged: (v) => controller.updateSettings(
-                      s.copyWith(sharpen: (v * 100).round() / 100)),
-                ),
-                _SwitchRow(
-                  title: tr('反交错'),
-                  subtitle: tr('改善隔行扫描的老旧 DVD / TS 片源'),
-                  value: s.deinterlace,
-                  onChanged: (v) =>
-                      controller.updateSettings(s.copyWith(deinterlace: v)),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          tr('参数实时作用于 libmpv 渲染管线，播放中立即生效'),
-                          style:
-                              TextStyle(color: p.textSecondary, fontSize: 12),
-                        ),
+                const SizedBox(height: 18),
+                _GroupLabel(tr('外观与语言')),
+                _SectionCard(
+                  title: tr('外观皮肤'),
+                  icon: Icons.palette_outlined,
+                  children: [
+                    Padding(
+                      padding:
+                          const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 6),
+                      child: Builder(
+                        builder: (context) {
+                          final skins = <StormPalette>[
+                            ...StormPalette.all,
+                            if (StormPalette.isCustomId(s.skinId) &&
+                                StormPalette.fromSettings(s).label.isNotEmpty)
+                              StormPalette.fromSettings(s),
+                          ];
+                          final current = skins.firstWhere(
+                            (e) => e.id == s.skinId,
+                            orElse: () => StormPalette.byId(s.skinId),
+                          );
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _SkinSelect(
+                                value: current.id,
+                                skins: skins,
+                                onChanged: (id) {
+                                  if (id != null && id != s.skinId) {
+                                    controller.setSkin(id);
+                                  }
+                                },
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                tr(current.description),
+                                style: TextStyle(
+                                    color: p.textSecondary, fontSize: 12),
+                              ),
+                            ],
+                          );
+                        },
                       ),
-                      TextButton.icon(
-                        onPressed: controller.resetVideoEnhancement,
-                        icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                        label: Text(tr('复位')),
+                    ),
+                    Padding(
+                      padding:
+                          const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 12),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: isBusy('exportTheme')
+                                ? null
+                                : () => runGuarded(
+                                    'exportTheme', () => _exportTheme(context)),
+                            icon: const Icon(Icons.ios_share_rounded, size: 17),
+                            label: Text(tr('导出当前主题 JSON')),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: isBusy('importTheme')
+                                ? null
+                                : () => runGuarded(
+                                    'importTheme', () => _importTheme(context)),
+                            icon: const Icon(Icons.file_open_rounded, size: 17),
+                            label: Text(tr('导入主题 JSON')),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            _SectionCard(
-              title: tr('外观皮肤'),
-              icon: Icons.palette_outlined,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-                  child: Builder(
-                    builder: (context) {
-                      final skins = <StormPalette>[
-                        ...StormPalette.all,
-                        if (StormPalette.isCustomId(s.skinId) &&
-                            StormPalette.fromSettings(s).label.isNotEmpty)
-                          StormPalette.fromSettings(s),
-                      ];
-                      final current = skins.firstWhere(
-                        (e) => e.id == s.skinId,
-                        orElse: () => StormPalette.byId(s.skinId),
-                      );
-                      return Column(
+                const SizedBox(height: 18),
+                _GroupLabel(tr('数据与关于')),
+                _SectionCard(
+                  title: tr('数据与诊断'),
+                  icon: Icons.assessment_outlined,
+                  children: [
+                    Padding(
+                      padding:
+                          const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 6),
+                      child: Text(
+                        trArgs('已记录 {0} 个媒体的播放统计 · 累计播放 {1} 次 · 累计观看 {2}', [
+                          controller.totalStatCount,
+                          controller.totalPlayCount,
+                          formatDuration(Duration(
+                              milliseconds: controller.totalWatchedMs)),
+                        ]),
+                        style: TextStyle(color: p.textSecondary, fontSize: 12),
+                      ),
+                    ),
+                    Padding(
+                      padding:
+                          const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 12),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: isBusy('exportDiag')
+                                ? null
+                                : () => runGuarded('exportDiag',
+                                    () => _exportDiagnostics(context)),
+                            icon:
+                                const Icon(Icons.bug_report_outlined, size: 17),
+                            label: Text(tr('导出诊断信息（本地）')),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: isBusy('clearStats')
+                                ? null
+                                : () => runGuarded('clearStats', () async {
+                                      await controller.clearStats();
+                                      if (!context.mounted) return;
+                                      _toast(context, tr('播放统计已清空'));
+                                    }),
+                            icon: const Icon(Icons.delete_outline_rounded,
+                                size: 17),
+                            label: Text(tr('清空播放统计')),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                _SectionCard(
+                  title: tr('关于'),
+                  icon: Icons.info_outline_rounded,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _SkinSelect(
-                            value: current.id,
-                            skins: skins,
-                            onChanged: (id) {
-                              if (id != null && id != s.skinId) {
-                                controller.setSkin(id);
-                              }
-                            },
+                          Row(
+                            children: [
+                              const LstormLogo(size: 44),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '$kAppName v$kAppVersion',
+                                      style: TextStyle(
+                                        color: p.textPrimary,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${tr(kAppTagline)} · Flutter + libmpv',
+                                      style: TextStyle(
+                                        color: p.textSecondary,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 12),
                           Text(
-                            tr(current.description),
-                            style:
-                                TextStyle(color: p.textSecondary, fontSize: 12),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: () => _exportTheme(context),
-                        icon: const Icon(Icons.ios_share_rounded, size: 17),
-                        label: Text(tr('导出当前主题 JSON')),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () => _importTheme(context),
-                        icon: const Icon(Icons.file_open_rounded, size: 17),
-                        label: Text(tr('导入主题 JSON')),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            _SectionCard(
-              title: tr('数据与诊断'),
-              icon: Icons.assessment_outlined,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-                  child: Text(
-                    trArgs('已记录 {0} 个媒体的播放统计 · 累计播放 {1} 次 · 累计观看 {2}', [
-                      controller.totalStatCount,
-                      controller.totalPlayCount,
-                      formatDuration(
-                          Duration(milliseconds: controller.totalWatchedMs)),
-                    ]),
-                    style: TextStyle(color: p.textSecondary, fontSize: 12),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: () => _exportDiagnostics(context),
-                        icon: const Icon(Icons.bug_report_outlined, size: 17),
-                        label: Text(tr('导出诊断信息（本地）')),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          await controller.clearStats();
-                          if (!context.mounted) return;
-                          _toast(context, tr('播放统计已清空'));
-                        },
-                        icon:
-                            const Icon(Icons.delete_outline_rounded, size: 17),
-                        label: Text(tr('清空播放统计')),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            _SectionCard(
-              title: tr('关于'),
-              icon: Icons.info_outline_rounded,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const LstormLogo(size: 44),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '$kAppName v$kAppVersion',
-                                  style: TextStyle(
-                                    color: p.textPrimary,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${tr(kAppTagline)} · Flutter + libmpv',
-                                  style: TextStyle(
-                                    color: p.textSecondary,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
+                            '${tr('一套 Dart 代码覆盖 Android 与桌面端（Windows / macOS / Linux）。')}\n'
+                            '${tr('本软件为独立开发的开源项目，界面、LOGO 与代码均为原创。')}',
+                            style: TextStyle(
+                              color: p.textSecondary,
+                              fontSize: 13,
+                              height: 1.6,
                             ),
                           ),
+                          const SizedBox(height: 12),
+                          _InfoRow(
+                            icon: Icons.alternate_email_rounded,
+                            label: tr('联系邮箱'),
+                            value: kAppEmail,
+                            onTap: () => _copy(context, kAppEmail),
+                          ),
+                          const SizedBox(height: 6),
+                          _InfoRow(
+                            icon: Icons.open_in_new_rounded,
+                            label: tr('项目发布页'),
+                            value: kAppReleasesUrl,
+                            onTap: () => _copy(context, kAppReleasesUrl),
+                          ),
+                          const SizedBox(height: 6),
+                          _InfoRow(
+                            icon: Icons.source_rounded,
+                            label: tr('开源仓库'),
+                            value: kAppRepoUrl,
+                            onTap: () => _copy(context, kAppRepoUrl),
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: () => _showDisclaimer(context),
+                            icon: const Icon(Icons.gavel_rounded, size: 18),
+                            label: Text(tr('查看完整免责声明')),
+                          ),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      Text(
-                        '${tr('一套 Dart 代码覆盖 Android 与桌面端（Windows / macOS / Linux）。')}\n'
-                        '${tr('本软件为独立开发的开源项目，界面、LOGO 与代码均为原创。')}',
-                        style: TextStyle(
-                          color: p.textSecondary,
-                          fontSize: 13,
-                          height: 1.6,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      _InfoRow(
-                        icon: Icons.alternate_email_rounded,
-                        label: tr('联系邮箱'),
-                        value: kAppEmail,
-                        onTap: () => _copy(context, kAppEmail),
-                      ),
-                      const SizedBox(height: 6),
-                      _InfoRow(
-                        icon: Icons.open_in_new_rounded,
-                        label: tr('项目发布页'),
-                        value: kAppReleasesUrl,
-                        onTap: () => _copy(context, kAppReleasesUrl),
-                      ),
-                      const SizedBox(height: 6),
-                      _InfoRow(
-                        icon: Icons.source_rounded,
-                        label: tr('开源仓库'),
-                        value: kAppRepoUrl,
-                        onTap: () => _copy(context, kAppRepoUrl),
-                      ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: () => _showDisclaimer(context),
-                        icon: const Icon(Icons.gavel_rounded, size: 18),
-                        label: Text(tr('查看完整免责声明')),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         );
       },
     );
@@ -885,6 +963,32 @@ class SettingsTab extends StatelessWidget {
   }
 }
 
+class _GroupLabel extends StatelessWidget {
+  const _GroupLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = StormPalette.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 4, 8),
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: TextStyle(
+            color: p.textSecondary,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SectionCard extends StatelessWidget {
   const _SectionCard({
     required this.title,
@@ -902,33 +1006,49 @@ class _SectionCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(StormRadius.lg),
         border: Border.all(color: p.divider),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-            child: Row(
-              children: [
-                Icon(icon, size: 18, color: p.accent),
-                const SizedBox(width: 8),
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: p.textPrimary,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
+        boxShadow: p.isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: p.cardShadow,
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
                 ),
               ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 13, 16, 11),
+              child: Row(
+                children: [
+                  Icon(icon, size: 18, color: p.accent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: p.textPrimary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          Divider(height: 1, color: p.divider),
-          ...children,
-        ],
+            Divider(height: 1, color: p.divider),
+            ...children,
+          ],
+        ),
       ),
     );
   }
@@ -1007,7 +1127,7 @@ class _SliderRow extends StatelessWidget {
       onChanged: onChanged,
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 12, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 12, 0),
       child: LayoutBuilder(
         builder: (context, c) {
           // 窄屏（手机）：标题与数值占一行，滑杆独占下一行，避免标签被挤压或滑杆过短。
@@ -1119,7 +1239,7 @@ class _TextFieldRowState extends State<_TextFieldRow> {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 16, 2),
       child: LayoutBuilder(
         builder: (context, c) {
           if (c.maxWidth < 380) {

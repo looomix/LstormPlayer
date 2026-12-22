@@ -11,11 +11,13 @@ import '../../core/m3u.dart';
 import '../../core/media_scanner.dart';
 import '../../core/player_controller.dart';
 import '../../core/theme.dart';
+import '../design.dart';
+import '../widgets/busy_guard.dart';
 import '../widgets/lstorm_logo.dart';
 import '../../core/l10n/l10n.dart';
 
 /// 首页「播放」标签：欢迎引导 / 继续播放 / 当前播放列表。
-class PlayerHomeTab extends StatelessWidget {
+class PlayerHomeTab extends StatefulWidget {
   const PlayerHomeTab({
     super.key,
     required this.controller,
@@ -24,6 +26,15 @@ class PlayerHomeTab extends StatelessWidget {
 
   final PlayerController controller;
   final VoidCallback onOpenPlayer;
+
+  @override
+  State<PlayerHomeTab> createState() => _PlayerHomeTabState();
+}
+
+class _PlayerHomeTabState extends State<PlayerHomeTab> with BusyGuard {
+  PlayerController get controller => widget.controller;
+  VoidCallback get onOpenPlayer => widget.onOpenPlayer;
+  PlayerController get c => controller;
 
   static const List<String> _showcaseFormats = [
     'mp4',
@@ -52,55 +63,57 @@ class PlayerHomeTab extends StatelessWidget {
     'vtt',
   ];
 
-  PlayerController get c => controller;
+  Future<void> _pickFiles(BuildContext context) =>
+      runGuarded('pickFiles', () async {
+        final List<String> paths;
+        if (DevicePicker.isSupported) {
+          // Android 走 SAF：返回 content:// URI，避免 file_picker 把大视频复制到缓存目录。
+          paths = await DevicePicker.pickFiles(multiple: true);
+        } else {
+          final result = await FilePicker.platform.pickFiles(
+            allowMultiple: true,
+            type: FileType.any,
+          );
+          paths =
+              result?.files.map((f) => f.path).whereType<String>().toList() ??
+                  const <String>[];
+        }
+        if (paths.isEmpty) return;
+        if (!c.hasMedia) {
+          await c.openPaths(paths);
+          onOpenPlayer();
+        } else {
+          await c.addPaths(paths);
+          if (!context.mounted) return;
+          _toast(context, trArgs('已添加 {0} 个文件到播放列表', [paths.length]));
+        }
+      });
 
-  Future<void> _pickFiles(BuildContext context) async {
-    final List<String> paths;
-    if (DevicePicker.isSupported) {
-      // Android 走 SAF：返回 content:// URI，避免 file_picker 把大视频复制到缓存目录。
-      paths = await DevicePicker.pickFiles(multiple: true);
-    } else {
-      final result = await FilePicker.platform.pickFiles(
-        allowMultiple: true,
-        type: FileType.any,
-      );
-      paths = result?.files.map((f) => f.path).whereType<String>().toList() ??
-          const <String>[];
-    }
-    if (paths.isEmpty) return;
-    if (!c.hasMedia) {
-      await c.openPaths(paths);
-      onOpenPlayer();
-    } else {
-      await c.addPaths(paths);
-      if (!context.mounted) return;
-      _toast(context, trArgs('已添加 {0} 个文件到播放列表', [paths.length]));
-    }
-  }
+  Future<void> _pickFolder(BuildContext context) =>
+      runGuarded('pickFolder', () async {
+        final dirPath = await FilePicker.platform.getDirectoryPath();
+        if (dirPath == null) return;
+        final files = await scanMediaFolderInIsolate(dirPath);
+        if (!context.mounted) return;
+        if (files.isEmpty) {
+          _toast(context, tr('该文件夹下没有找到可播放的媒体文件'));
+          return;
+        }
+        if (!c.hasMedia) {
+          await c.openPaths(files);
+          onOpenPlayer();
+        } else {
+          await c.addPaths(files);
+          if (!context.mounted) return;
+          _toast(context, trArgs('已添加 {0} 个文件到播放列表', [files.length]));
+        }
+      });
 
-  Future<void> _pickFolder(BuildContext context) async {
-    final dirPath = await FilePicker.platform.getDirectoryPath();
-    if (dirPath == null) return;
-    final files = await scanMediaFolder(dirPath);
-    if (!context.mounted) return;
-    if (files.isEmpty) {
-      _toast(context, tr('该文件夹下没有找到可播放的媒体文件'));
-      return;
-    }
-    if (!c.hasMedia) {
-      await c.openPaths(files);
-      onOpenPlayer();
-    } else {
-      await c.addPaths(files);
-      if (!context.mounted) return;
-      _toast(context, trArgs('已添加 {0} 个文件到播放列表', [files.length]));
-    }
-  }
-
-  Future<void> _openSingle(BuildContext context, String path) async {
-    await c.openPaths([path]);
-    onOpenPlayer();
-  }
+  Future<void> _openSingle(BuildContext context, String path) =>
+      runGuarded('openSingle', () async {
+        await c.openPaths([path]);
+        onOpenPlayer();
+      });
 
   void _toast(BuildContext context, String message) {
     ScaffoldMessenger.of(context)
@@ -108,51 +121,53 @@ class PlayerHomeTab extends StatelessWidget {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _importM3u(BuildContext context) async {
-    try {
-      final result = await FilePicker.platform.pickFiles(
-        allowMultiple: false,
-        type: FileType.custom,
-        allowedExtensions: const ['m3u', 'm3u8'],
-      );
-      final path = result?.files.single.path;
-      if (path == null) return;
-      final bytes = await File(path).readAsBytes();
-      final content = decodeM3uBytes(bytes);
-      final baseDir = File(path).parent.path;
-      final count = await c.importM3u(content, baseDir: baseDir);
-      if (!context.mounted) return;
-      if (count > 0) {
-        _toast(context, trArgs('已从 M3U 导入 {0} 个条目', [count]));
-        if (!c.hasMedia) return;
-      }
-    } catch (e) {
-      if (context.mounted) _toast(context, trArgs('M3U 导入失败：{0}', [e]));
-    }
-  }
-
-  Future<void> _exportM3u(BuildContext context) async {
-    if (!c.hasMedia) return;
-    try {
-      final text = c.exportM3u();
-      final path = await FilePicker.platform.saveFile(
-        dialogTitle: tr('导出播放列表'),
-        fileName: 'lstormplayer-playlist.m3u',
-        bytes: utf8.encode(text),
-      );
-      if (!context.mounted) return;
-      if (path != null) {
+  Future<void> _importM3u(BuildContext context) =>
+      runGuarded('importM3u', () async {
         try {
-          await File(path).writeAsString(text, flush: true);
-        } catch (_) {
-          // saveFile 在部分平台已自动写入，忽略重复写入失败。
+          final result = await FilePicker.platform.pickFiles(
+            allowMultiple: false,
+            type: FileType.custom,
+            allowedExtensions: const ['m3u', 'm3u8'],
+          );
+          final path = result?.files.single.path;
+          if (path == null) return;
+          final bytes = await File(path).readAsBytes();
+          final content = decodeM3uBytes(bytes);
+          final baseDir = File(path).parent.path;
+          final count = await c.importM3u(content, baseDir: baseDir);
+          if (!context.mounted) return;
+          if (count > 0) {
+            _toast(context, trArgs('已从 M3U 导入 {0} 个条目', [count]));
+            if (!c.hasMedia) return;
+          }
+        } catch (e) {
+          if (context.mounted) _toast(context, trArgs('M3U 导入失败：{0}', [e]));
         }
-        if (context.mounted) _toast(context, trArgs('播放列表已导出：{0}', [path]));
-      }
-    } catch (e) {
-      if (context.mounted) _toast(context, trArgs('M3U 导出失败：{0}', [e]));
-    }
-  }
+      });
+
+  Future<void> _exportM3u(BuildContext context) =>
+      runGuarded('exportM3u', () async {
+        if (!c.hasMedia) return;
+        try {
+          final text = c.exportM3u();
+          final path = await FilePicker.platform.saveFile(
+            dialogTitle: tr('导出播放列表'),
+            fileName: 'lstormplayer-playlist.m3u',
+            bytes: utf8.encode(text),
+          );
+          if (!context.mounted) return;
+          if (path != null) {
+            try {
+              await File(path).writeAsString(text, flush: true);
+            } catch (_) {
+              // saveFile 在部分平台已自动写入，忽略重复写入失败。
+            }
+            if (context.mounted) _toast(context, trArgs('播放列表已导出：{0}', [path]));
+          }
+        } catch (e) {
+          if (context.mounted) _toast(context, trArgs('M3U 导出失败：{0}', [e]));
+        }
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -173,7 +188,7 @@ class PlayerHomeTab extends StatelessWidget {
     final resumePath = c.latestResumePath;
     final resumeEntry = c.resumeFor(resumePath);
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
+      padding: const EdgeInsetsDirectional.fromSTEB(24, 28, 24, 32),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
@@ -204,11 +219,13 @@ class PlayerHomeTab extends StatelessWidget {
                   _GradientButton(
                     icon: Icons.folder_open_rounded,
                     label: tr('打开文件'),
+                    busy: isBusy('pickFiles'),
                     onTap: () => _pickFiles(context),
                   ),
                   _GhostButton(
                     icon: Icons.create_new_folder_outlined,
                     label: tr('打开文件夹'),
+                    busy: isBusy('pickFolder'),
                     onTap: () => _pickFolder(context),
                   ),
                 ],
@@ -274,11 +291,11 @@ class PlayerHomeTab extends StatelessWidget {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 8),
           child: _NowPlayingCard(controller: c, onOpenPlayer: onOpenPlayer),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 12, 4),
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 12, 4),
           child: Row(
             children: [
               Icon(Icons.queue_music_rounded, size: 18, color: p.accent),
@@ -295,12 +312,20 @@ class PlayerHomeTab extends StatelessWidget {
               IconButton(
                 tooltip: tr('添加文件'),
                 icon: const Icon(Icons.add_rounded, size: 20),
-                onPressed: () => _pickFiles(context),
+                onPressed:
+                    isBusy('pickFiles') ? null : () => _pickFiles(context),
               ),
               IconButton(
                 tooltip: tr('添加文件夹'),
-                icon: const Icon(Icons.create_new_folder_outlined, size: 20),
-                onPressed: () => _pickFolder(context),
+                icon: isBusy('pickFolder')
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.create_new_folder_outlined, size: 20),
+                onPressed:
+                    isBusy('pickFolder') ? null : () => _pickFolder(context),
               ),
               IconButton(
                 tooltip: c.settings.shuffle ? tr('关闭随机播放') : tr('随机播放'),
@@ -341,8 +366,7 @@ class PlayerHomeTab extends StatelessWidget {
                     child: Text(tr('导出为 M3U')),
                   ),
                   const PopupMenuDivider(),
-                  PopupMenuItem(
-                      value: 'sort_name', child: Text(tr('按文件名排序'))),
+                  PopupMenuItem(value: 'sort_name', child: Text(tr('按文件名排序'))),
                   PopupMenuItem(value: 'sort_path', child: Text(tr('按路径排序'))),
                   PopupMenuItem(value: 'dedupe', child: Text(tr('去除重复项'))),
                   PopupMenuItem(value: 'missing', child: Text(tr('清理失效文件'))),
@@ -354,7 +378,7 @@ class PlayerHomeTab extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 4),
           child: Row(
             children: [
               Icon(Icons.drag_indicator_rounded,
@@ -424,41 +448,70 @@ class _GradientButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.busy = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
     final p = StormPalette.of(context);
-    return Material(
-      borderRadius: BorderRadius.circular(28),
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: p.brandGradient),
-          borderRadius: BorderRadius.circular(28),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, color: Colors.white, size: 20),
-                const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+    return Semantics(
+      button: true,
+      enabled: !busy,
+      label: label,
+      child: Opacity(
+        opacity: busy ? 0.6 : 1,
+        child: Material(
+          borderRadius: BorderRadius.circular(StormRadius.pill),
+          clipBehavior: Clip.antiAlias,
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: p.brandGradient),
+              borderRadius: BorderRadius.circular(StormRadius.pill),
+            ),
+            child: InkWell(
+              onTap: busy ? null : onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: kMinTouchTarget),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (busy)
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      else
+                        Icon(icon, color: Colors.white, size: 20),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -472,20 +525,30 @@ class _GhostButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.busy = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
     final p = StormPalette.of(context);
     return OutlinedButton.icon(
-      onPressed: onTap,
-      icon: Icon(icon, size: 20),
+      onPressed: busy ? null : onTap,
+      icon: busy
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Icon(icon, size: 20),
       label: Text(
         label,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
       style: OutlinedButton.styleFrom(
@@ -581,7 +644,9 @@ class _ResumeCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${trArgs('上次看到 {0}', [formatDuration(Duration(milliseconds: positionMs))])}'
+                        '${trArgs('上次看到 {0}', [
+                              formatDuration(Duration(milliseconds: positionMs))
+                            ])}'
                         ' / ${formatDuration(Duration(milliseconds: durationMs))}',
                         style: TextStyle(color: p.textSecondary, fontSize: 11),
                       ),

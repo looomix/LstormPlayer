@@ -4,6 +4,19 @@
 /// 这样持久化格式稳定、可读，也便于单元测试。
 library;
 
+int _intOf(Object? v) {
+  if (v is int) return v;
+  if (v is num && v.isFinite) return v.toInt();
+  if (v is String) return int.tryParse(v.trim()) ?? 0;
+  return 0;
+}
+
+double _doubleOf(Object? v, double fallback) {
+  if (v is num && v.isFinite) return v.toDouble();
+  if (v is String) return double.tryParse(v.trim()) ?? fallback;
+  return fallback;
+}
+
 /// 单条续播记录（按媒体路径索引）。
 class ResumeEntry {
   const ResumeEntry({
@@ -17,9 +30,9 @@ class ResumeEntry {
   final int updatedAt;
 
   factory ResumeEntry.fromJson(Map<String, dynamic> json) => ResumeEntry(
-        positionMs: (json['p'] as num?)?.toInt() ?? 0,
-        durationMs: (json['d'] as num?)?.toInt() ?? 0,
-        updatedAt: (json['t'] as num?)?.toInt() ?? 0,
+        positionMs: _intOf(json['p']),
+        durationMs: _intOf(json['d']),
+        updatedAt: _intOf(json['t']),
       );
 
   Map<String, dynamic> toJson() => {
@@ -42,9 +55,9 @@ class Bookmark {
   final int createdAt;
 
   factory Bookmark.fromJson(Map<String, dynamic> json) => Bookmark(
-        positionMs: (json['p'] as num?)?.toInt() ?? 0,
+        positionMs: _intOf(json['p']),
         note: json['n'] is String ? json['n'] as String : '',
-        createdAt: (json['t'] as num?)?.toInt() ?? 0,
+        createdAt: _intOf(json['t']),
       );
 
   Map<String, dynamic> toJson() => {
@@ -74,9 +87,9 @@ class PlayStat {
       );
 
   factory PlayStat.fromJson(Map<String, dynamic> json) => PlayStat(
-        playCount: (json['c'] as num?)?.toInt() ?? 0,
-        watchedMs: (json['w'] as num?)?.toInt() ?? 0,
-        lastPlayedAt: (json['t'] as num?)?.toInt() ?? 0,
+        playCount: _intOf(json['c']),
+        watchedMs: _intOf(json['w']),
+        lastPlayedAt: _intOf(json['t']),
       );
 
   Map<String, dynamic> toJson() => {
@@ -121,10 +134,10 @@ class WindowBounds {
   final bool maximized;
 
   factory WindowBounds.fromJson(Map<String, dynamic> json) => WindowBounds(
-        x: (json['x'] as num?)?.toDouble() ?? 0,
-        y: (json['y'] as num?)?.toDouble() ?? 0,
-        width: (json['w'] as num?)?.toDouble() ?? 1240,
-        height: (json['h'] as num?)?.toDouble() ?? 780,
+        x: _doubleOf(json['x'], 0),
+        y: _doubleOf(json['y'], 0),
+        width: _doubleOf(json['w'], 1240),
+        height: _doubleOf(json['h'], 780),
         maximized: json['m'] is bool ? json['m'] as bool : false,
       );
 

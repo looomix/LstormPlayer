@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,6 +30,15 @@ class AppStorage {
 
   final SharedPreferences? _prefs;
 
+  /// 去抖队列：合并高频写入（进度 / 统计 / 设置），退出或切后台时用 [flush] 强制落盘。
+  final Map<String, String> _pending = <String, String>{};
+  final Map<String, Timer> _timers = <String, Timer>{};
+  final Set<String> _backedUpCorrupt = <String>{};
+  static const Duration writeDebounce = Duration(milliseconds: 350);
+
+  /// 当前是否有尚未落盘的写入（供诊断与测试使用）。
+  bool get hasPendingWrites => _pending.isNotEmpty;
+
   static Future<AppStorage> load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -48,9 +58,21 @@ class AppStorage {
     await _prefs?.setInt(_kSchema, schemaVersion);
   }
 
-  String? _getString(String key) => _prefs?.getString(key);
+  String? _getString(String key) => _pending[key] ?? _prefs?.getString(key);
 
-  Future<void> _setString(String key, String value) async {
+  /// 去抖写入：同一键的连续写只保留最后一次，[_flushKey] 或 [flush] 时真正落盘。
+  Future<void> _setString(String key, String value, {bool immediate = false}) async {
+    if (_prefs == null) return;
+    _pending[key] = value;
+    _timers.remove(key)?.cancel();
+    if (immediate) return _flushKey(key);
+    _timers[key] = Timer(writeDebounce, () => unawaited(_flushKey(key)));
+  }
+
+  Future<void> _flushKey(String key) async {
+    _timers.remove(key)?.cancel();
+    final value = _pending.remove(key);
+    if (value == null) return;
     try {
       await _prefs?.setString(key, value);
     } catch (_) {
@@ -58,31 +80,60 @@ class AppStorage {
     }
   }
 
-  Map<String, dynamic>? _readMap(String key) {
+  /// 立即把队列中的所有待写数据落盘（退出 / 切后台 / 关键设置变更时调用）。
+  Future<void> flush() async {
+    final keys = _pending.keys.toList();
+    for (final key in keys) {
+      await _flushKey(key);
+    }
+  }
+
+  void dispose() {
+    for (final t in _timers.values) {
+      t.cancel();
+    }
+    _timers.clear();
+  }
+
+  /// 损坏的 JSON 原文另存到 `sp.corrupt.<key>`，便于事后排查，同时不阻塞读取回退默认值。
+  void _backupCorrupt(String key, String raw) {
+    if (!_backedUpCorrupt.add(key)) return;
+    try {
+      unawaited(_prefs?.setString('sp.corrupt.$key', raw));
+    } catch (_) {}
+  }
+
+  T? _decodeOrBackup<T>(String key, T? Function(Object? decoded) parse) {
     final raw = _getString(key);
     if (raw == null || raw.isEmpty) return null;
     try {
-      final decoded = jsonDecode(raw);
-      return decoded is Map<String, dynamic> ? decoded : null;
+      return parse(jsonDecode(raw));
     } catch (_) {
+      _backupCorrupt(key, raw);
       return null;
     }
   }
 
-  List<String> _readStringList(String key) {
-    final raw = _getString(key);
-    if (raw == null || raw.isEmpty) return <String>[];
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) return <String>[];
-      return decoded.whereType<String>().toList();
-    } catch (_) {
-      return <String>[];
-    }
+  Map<String, dynamic>? _readMap(String key) {
+    return _decodeOrBackup<Map<String, dynamic>>(key, (decoded) {
+      return decoded is Map<String, dynamic> ? decoded : null;
+    });
   }
 
-  Future<void> _writeJson(String key, Object value) =>
-      _setString(key, jsonEncode(value));
+  List<String> _readStringList(String key) {
+    final parsed = _decodeOrBackup<List<String>>(key, (decoded) {
+      if (decoded is! List) return <String>[];
+      return decoded
+          .whereType<String>()
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    });
+    return parsed ?? <String>[];
+  }
+
+  Future<void> _writeJson(String key, Object value, {bool immediate = false}) =>
+      _setString(key, jsonEncode(value), immediate: immediate);
 
   // ---------------------------------------------------------------------------
   // 设置
@@ -110,9 +161,13 @@ class AppStorage {
     if (map == null) return <String, ResumeEntry>{};
     final result = <String, ResumeEntry>{};
     map.forEach((path, value) {
-      if (value is Map) {
-        final entry = ResumeEntry.fromJson(Map<String, dynamic>.from(value));
-        if (entry.positionMs > 0) result[path] = entry;
+      if (value is Map && path.isNotEmpty) {
+        try {
+          final entry = ResumeEntry.fromJson(Map<String, dynamic>.from(value));
+          if (entry.positionMs > 0 && entry.durationMs >= 0) {
+            result[path] = entry;
+          }
+        } catch (_) {}
       }
     });
     return result;
@@ -166,7 +221,9 @@ class AppStorage {
         final list = <Bookmark>[];
         for (final item in value) {
           if (item is Map) {
-            list.add(Bookmark.fromJson(Map<String, dynamic>.from(item)));
+            try {
+              list.add(Bookmark.fromJson(Map<String, dynamic>.from(item)));
+            } catch (_) {}
           }
         }
         if (list.isNotEmpty) result[path] = list;
@@ -194,8 +251,10 @@ class AppStorage {
     if (map == null) return <String, TrackMemory>{};
     final result = <String, TrackMemory>{};
     map.forEach((path, value) {
-      if (value is Map) {
-        result[path] = TrackMemory.fromJson(Map<String, dynamic>.from(value));
+      if (value is Map && path.isNotEmpty) {
+        try {
+          result[path] = TrackMemory.fromJson(Map<String, dynamic>.from(value));
+        } catch (_) {}
       }
     });
     return result;
@@ -223,8 +282,10 @@ class AppStorage {
     if (map == null) return <String, PlayStat>{};
     final result = <String, PlayStat>{};
     map.forEach((path, value) {
-      if (value is Map) {
-        result[path] = PlayStat.fromJson(Map<String, dynamic>.from(value));
+      if (value is Map && path.isNotEmpty) {
+        try {
+          result[path] = PlayStat.fromJson(Map<String, dynamic>.from(value));
+        } catch (_) {}
       }
     });
     return result;

@@ -1,7 +1,7 @@
 name: lstormplayer
 description: "LstormPlayer —— 一套代码覆盖 Android 与桌面端（Windows/macOS/Linux）的纯本地媒体播放器，基于 Flutter + media_kit(libmpv)。"
 publish_to: 'none'
-version: 2.1.1+7
+version: 2.2.0+8
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -22,6 +22,8 @@ dependencies:
   path_provider: ^2.1.4
   # 桌面端窗口管理：无边框标题栏、置顶、迷你模式、全屏
   window_manager: ^0.5.0
+  # 读取显示器可用区域，防止拔掉副屏后窗口落在屏幕外
+  screen_retriever: ^0.2.2
   # 桌面端拖拽文件打开
   desktop_drop: ^0.5.0
   # 移动端手势调节屏幕亮度（仅 Android / iOS）

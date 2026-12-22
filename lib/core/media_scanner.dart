@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 
@@ -45,6 +47,77 @@ Future<List<String>> scanMediaFolder(
 /// 在后台 isolate 中扫描文件夹，避免大目录阻塞 UI 线程（媒体库使用）。
 Future<List<String>> scanMediaFolderInIsolate(String root) {
   return compute(_scanTask, root);
+}
+
+/// 可取消的后台扫描任务：切换页面或重新扫描时调用 [cancel] 直接终止 isolate，
+/// 避免旧目录的大扫描结果回来覆盖新状态。
+class MediaScanTask {
+  MediaScanTask._(this.future, this._cancel);
+
+  final Future<List<String>> future;
+  final void Function() _cancel;
+  bool _cancelled = false;
+
+  bool get isCancelled => _cancelled;
+
+  void cancel() {
+    if (_cancelled) return;
+    _cancelled = true;
+    _cancel();
+  }
+}
+
+/// 启动可取消的媒体目录扫描（最多同时保留少量任务由调用方控制）。
+MediaScanTask startMediaFolderScan(String root) {
+  final receivePort = ReceivePort();
+  final done = Completer<List<String>>();
+  Isolate? isolate;
+  var finished = false;
+
+  void finish(List<String> result) {
+    if (finished) return;
+    finished = true;
+    receivePort.close();
+    if (!done.isCompleted) done.complete(result);
+  }
+
+  receivePort.listen((message) {
+    if (message is List) {
+      finish(message.whereType<String>().toList());
+    } else {
+      finish(<String>[]);
+    }
+  });
+
+  Isolate.spawn<List<Object?>>(_scanIsolateEntry, <Object?>[receivePort.sendPort, root])
+      .then((iso) {
+    if (finished || done.isCompleted) {
+      iso.kill(priority: Isolate.immediate);
+    } else {
+      isolate = iso;
+    }
+  }).catchError((_) {
+    finish(<String>[]);
+  });
+
+  return MediaScanTask._(done.future, () {
+    if (finished) return;
+    finished = true;
+    receivePort.close();
+    isolate?.kill(priority: Isolate.immediate);
+    isolate = null;
+    if (!done.isCompleted) done.complete(<String>[]);
+  });
+}
+
+void _scanIsolateEntry(List<Object?> args) {
+  final sendPort = args[0] as SendPort;
+  final root = args[1] as String;
+  try {
+    sendPort.send(_scanTask(root));
+  } catch (_) {
+    sendPort.send(<String>[]);
+  }
 }
 
 List<String> _scanTask(String root) {

@@ -19,36 +19,119 @@ import 'core/theme.dart';
 import 'core/window_service.dart';
 import 'ui/app_shell.dart';
 
-Future<void> main(List<String> args) async {
+void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
   // media_kit（libmpv）全局初始化，必须在创建 Player 之前调用。
   MediaKit.ensureInitialized();
-  final storage = await AppStorage.load();
-  final controller = PlayerController(storage: storage);
-  setL10nLang(controller.settings.language);
+  runApp(_LstormBootstrap(args: args));
+}
 
-  // 音频焦点：来电 / 其他 App 播放时自动暂停并恢复。
-  unawaited(
-    PlaybackService.init(
-      onInterruption: controller.handleAudioInterruption,
-    ),
-  );
+/// 启动引导：先渲染首帧与轻量占位，再异步加载本地存储与窗口，缩短冷启动白屏。
+class _LstormBootstrap extends StatefulWidget {
+  const _LstormBootstrap({required this.args});
 
-  // 桌面窗口：恢复上次的位置/尺寸，并在移动/缩放后防抖保存。
-  await WindowService.init(
-    saved: storage.readWindowBounds(),
-    onSave: storage.writeWindowBounds,
-  );
+  final List<String> args;
 
-  // 注意：必须先 runApp 让首帧渲染，再恢复会话。
-  // media_kit 的 VideoController 要等首帧回调后才完成初始化，而
-  // setProperty / open 会等待 VideoController；若在 runApp 之前 await
-  // restoreSession，会形成「main 等 VideoController → VideoController 等首帧
-  // → 首帧等 runApp → runApp 等 main」的死锁（Android 上表现为启动白屏）。
-  runApp(LstormPlayerApp(controller: controller));
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    unawaited(_bootstrapPlayback(controller, args));
-  });
+  @override
+  State<_LstormBootstrap> createState() => _LstormBootstrapState();
+}
+
+class _LstormBootstrapState extends State<_LstormBootstrap> {
+  PlayerController? _controller;
+  AppStorage? _storage;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _boot();
+  }
+
+  Future<void> _boot() async {
+    try {
+      final storage = await AppStorage.load();
+      final controller = PlayerController(storage: storage);
+      setL10nLang(controller.settings.language);
+      if (!mounted) {
+        controller.dispose();
+        return;
+      }
+      _storage = storage;
+      setState(() => _controller = controller);
+
+      // 音频焦点：来电 / 其他 App 播放时自动暂停并恢复。
+      unawaited(
+        PlaybackService.init(
+          onInterruption: controller.handleAudioInterruption,
+        ),
+      );
+      // 注意：必须先让首帧渲染，再恢复会话与桌面窗口。
+      // media_kit 的 VideoController 要等首帧回调后才完成初始化，而
+      // setProperty / open 会等待 VideoController；若在 runApp 之前 await
+      // restoreSession，会形成「main 等 VideoController → VideoController 等首帧
+      // → 首帧等 runApp → runApp 等 main」的死锁（Android 上表现为启动白屏）。
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (isDesktopPlatform) {
+          unawaited(
+            WindowService.init(
+              saved: storage.readWindowBounds(),
+              onSave: storage.writeWindowBounds,
+            ),
+          );
+        }
+        unawaited(_bootstrapPlayback(controller, widget.args));
+      });
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    _storage?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (controller != null) {
+      return LstormPlayerApp(controller: controller);
+    }
+    const palette = StormPalette.classicBlue;
+    return MaterialApp(
+      title: 'LstormPlayer',
+      debugShowCheckedModeBanner: false,
+      theme: buildStormTheme(palette),
+      home: Scaffold(
+        backgroundColor: palette.background,
+        body: Center(
+          child: _failed
+              ? Text(
+                  '启动失败，请重新打开应用',
+                  style: TextStyle(color: palette.textPrimary, fontSize: 15),
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.play_circle_fill_rounded,
+                      size: 56,
+                      color: palette.accent,
+                    ),
+                    const SizedBox(height: 12),
+                    const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
 }
 
 Future<void> _bootstrapPlayback(
@@ -110,7 +193,9 @@ class _LstormPlayerAppState extends State<LstormPlayerApp> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
-      onPause: _flush,
+      onPause: _onPause,
+      onResume: _onResume,
+      onHide: _flush,
       onDetach: _flush,
       onExitRequested: () async {
         await widget.controller.flush();
@@ -122,6 +207,10 @@ class _LstormPlayerAppState extends State<LstormPlayerApp> {
 
   Future<void> _flush() => widget.controller.flush();
 
+  Future<void> _onPause() => widget.controller.handleAppLifecycle(true);
+
+  Future<void> _onResume() => widget.controller.handleAppLifecycle(false);
+
   @override
   void dispose() {
     _lifecycle?.dispose();
@@ -131,18 +220,24 @@ class _LstormPlayerAppState extends State<LstormPlayerApp> {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: widget.controller,
-      builder: (context, _) {
+    return ValueListenableBuilder<int>(
+      valueListenable: widget.controller.appearanceRevision,
+      builder: (context, _, __) {
         final settings = widget.controller.settings;
         setL10nLang(settings.language);
         final palette = StormPalette.fromSettings(settings);
-        final locale = Locale(settings.language);
+        final locale = localeForLanguage(settings.language);
         // 状态栏图标明暗跟随主题（Android 15+ edge-to-edge 下尤其重要）。
         return AnnotatedRegion<SystemUiOverlayStyle>(
-          value: palette.isDark
-              ? SystemUiOverlayStyle.light
-              : SystemUiOverlayStyle.dark,
+          value: (palette.isDark
+                  ? SystemUiOverlayStyle.light
+                  : SystemUiOverlayStyle.dark)
+              .copyWith(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: palette.surface,
+            systemNavigationBarIconBrightness:
+                palette.isDark ? Brightness.light : Brightness.dark,
+          ),
           child: MaterialApp(
             title: 'LstormPlayer',
             debugShowCheckedModeBanner: false,
@@ -156,6 +251,11 @@ class _LstormPlayerAppState extends State<LstormPlayerApp> {
               GlobalCupertinoLocalizations.delegate,
             ],
             theme: buildStormTheme(palette),
+            builder: (context, child) => Directionality(
+              textDirection:
+                  isCurrentLtr ? TextDirection.ltr : TextDirection.rtl,
+              child: child ?? const SizedBox.shrink(),
+            ),
             home: AppShell(controller: widget.controller),
           ),
         );

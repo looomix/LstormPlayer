@@ -10,7 +10,13 @@
   <a href="DISCLAIMER.md"><img alt="Disclaimer" src="https://img.shields.io/badge/legal-disclaimer-lightgrey?style=flat-square"></a>
 </p>
 
-当前版本：**v2.1.1**（versionCode 7）
+当前版本：**v2.2.0**（versionCode 8）
+
+### v2.2.0 更新摘要（不新增功能）
+- **稳定性**：播放控制器拆分职责并加固销毁；打开 / 切集 / 切轨请求序号防竞态；硬解回退防重入；前后台 / 音频焦点策略化；存储写入去抖 + 退出强制落盘；损坏 JSON 备份自愈；桌面窗口按显示器可用区夹紧；快捷键在输入框 / IME 输入时不误触；媒体库后台扫描可取消、限并发、防抖。
+- **性能与体积**：首帧占位后延迟初始化窗口；主题缓存 + 外观通知隔离；控制层流式刷新；列表懒构建与 RepaintBoundary；资源缓存裁剪上限；Android Release 开启 R8 与资源裁剪。
+- **界面与可访问性**：修复横屏底部导航左侧留白；统一间距 / 圆角 / 字号常量；设置页分组与宽屏限宽；浅色皮肤对比度调整；播放控制层热区 / 语义标签；统一空状态；长词省略与 RTL 镜像内边距；系统状态栏 / 导航栏随皮肤同步。
+- **测试门禁**：存储 / 竞态 / 生命周期 / 旋转 / 扫描取消单测，320dp 窄屏 + 2.0 倍字体回归，8 套皮肤与 10 种语言关键页面黄金快照，修复繁体中文 `zh-Hant` Locale 解析。
 
 ## 下载
 
@@ -63,7 +69,7 @@
 | macOS | 11+ | GitHub Actions | 产出 `.app` zip |
 | Linux | x64（GTK3） | 本地 / GitHub Actions | 产出 tar.gz，需系统 `libmpv` |
 
-每次提交自动运行：`flutter analyze`、`flutter test`（80 个用例）、覆盖率门禁（≥75%）、许可证检查，随后构建四端产物。
+每次提交自动运行：`flutter analyze`、`flutter test`（105 个用例，含 8 套皮肤 × 10 种语言关键页面黄金快照、320dp 窄屏 + 2.0 倍字体回归、存储损坏自愈 / 竞态 / 生命周期单测）、核心逻辑覆盖率门禁（≥75%）、许可证检查，随后构建四端产物。
 
 ## 从源码构建
 
@@ -87,23 +93,26 @@ flutter build linux --release
 
 ```
 lib/
-├── main.dart                    # 入口：初始化 media_kit / 存储 / 本地化 / 音频焦点 / 窗口 / 外部打开
+├── main.dart                    # 入口：首帧占位 → 异步加载存储 → 延后初始化窗口与播放会话
 ├── core/
-│   ├── player_controller.dart   # 播放内核封装与业务状态
+│   ├── player_controller.dart   # 播放内核封装与业务状态（生命周期 / 设置 / 外观通知）
+│   ├── player_controller_*.dart # 按职责拆分的扩展：播放控制 / 播放列表 / 持久化 / 媒体库
+│   ├── playback_guards.dart     # 请求序号、前后台与音频焦点策略、旋转归一化（纯逻辑可单测）
 │   ├── models.dart              # 设置、皮肤、语言、书签、统计、轨道记忆、窗口状态
 │   ├── storage.dart             # SharedPreferences 版本化 JSON 持久化（schema v2）
 │   ├── legal.dart               # 应用名 / 版本 / 联系方式 / 中英文免责声明
 │   ├── l10n/                    # 10 种语言翻译表与 tr()/trArgs() 运行时
 │   ├── theme.dart               # 8 套内置皮肤 + 自定义主题
 │   ├── subtitle_*.dart / lrc.dart / chapters.dart / eq.dart / m3u.dart / mpv_conf.dart
-│   └── window_service.dart / playback_service.dart / pip_service.dart / intent_service.dart / device_picker.dart
+│   └── window_service.dart / playback_service.dart / pip_service.dart / intent_service.dart / device_picker.dart / media_scanner.dart
 ├── ui/
 │   ├── app_shell.dart           # 外壳：标题栏 / 导航 / 拖拽 / 迷你模式
 │   ├── player_page.dart         # 播放页：渲染 + 控制层 + 手势 + 快捷键 + 歌词 / 统计
-│   ├── tabs/                    # 首页播放列表 / 媒体库 / 设置（皮肤、语言、关于）
-│   └── widgets/                 # LstormLogo / 轨道面板 / 画面音频字幕面板
-test/                            # 8 个测试文件，80 个用例
-tool/check_coverage.sh           # 覆盖率门禁
+│   ├── design.dart              # 间距 / 圆角 / 字号 / 最小 48dp 热区设计常量
+│   ├── tabs/                    # 首页播放列表 / 媒体库 / 设置（防重复点击、分组、响应式）
+│   └── widgets/                 # LstormLogo / 空状态 / 忙碌守卫 / 轨道与音画面板
+test/                            # 11 个测试文件，105 个用例（含 test/goldens/ 18 张快照）
+tool/check_coverage.sh           # 核心逻辑覆盖率门禁（排除展示层与 libmpv 原生控制器）
 .github/workflows/build.yml      # 质检 + 四端构建 + Release
 DISCLAIMER.md                    # 中英双语法律声明
 THIRD_PARTY_NOTICES.md           # 第三方组件许可

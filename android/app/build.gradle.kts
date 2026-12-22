@@ -59,6 +59,13 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
+            // 体积优化：移除未使用资源与 Kotlin/Java 代码，并保留插件与 MethodChannel 入口。
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }
