@@ -1,5 +1,5 @@
 name: lstormplayer
-description: "LstormPlayer —— 一套代码覆盖 Android 与桌面端（Windows/macOS/Linux）的纯本地媒体播放器，基于 Flutter + media_kit(libmpv)。"
+description: "LstormPlayer — a purely local media player for Android and desktop (Windows/macOS/Linux) built with one codebase using Flutter + media_kit (libmpv)."
 publish_to: 'none'
 version: 2.2.2+10
 
@@ -11,26 +11,26 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  # 播放内核：media_kit 封装 libmpv（FFmpeg），全格式 / 硬解 / ASS 字幕 / 多音轨
+  # Playback core: media_kit wraps libmpv (FFmpeg) for all formats / hardware decoding / ASS subtitles / multi-track audio
   media_kit: ^1.2.6
   media_kit_video: ^2.0.1
   media_kit_libs_video: ^1.0.7
-  # 文件 / 文件夹选择（Android 走 SAF，桌面走原生对话框）
+  # File / folder picking (SAF on Android, native dialogs on desktop)
   file_picker: ^8.1.2
-  # 本地持久化：偏好设置、续播位置、媒体库
+  # Local persistence: preferences, resume positions, media library
   shared_preferences: ^2.3.2
   path_provider: ^2.1.4
-  # 桌面端窗口管理：无边框标题栏、置顶、迷你模式、全屏
+  # Desktop window management: borderless title bar, always on top, mini mode, fullscreen
   window_manager: ^0.5.0
-  # 读取显示器可用区域，防止拔掉副屏后窗口落在屏幕外
+  # Read monitor work areas so windows do not land off-screen after a secondary display is unplugged
   screen_retriever: ^0.2.2
-  # 桌面端拖拽文件打开
+  # Desktop drag-and-drop file opening
   desktop_drop: ^0.5.0
-  # 移动端手势调节屏幕亮度（仅 Android / iOS）
+  # Mobile gesture brightness control (Android / iOS only)
   screen_brightness: ^2.1.6
-  # 音频焦点（来电/其他 App 播放时自动暂停与恢复）
+  # Audio focus (auto-pause and resume for calls or other app playback)
   audio_session: ^0.2.2
-  # 播放期间保持屏幕常亮（Android / iOS / 桌面）
+  # Keep the screen awake during playback (Android / iOS / desktop)
   wakelock_plus: ^1.3.2
 
 dev_dependencies:

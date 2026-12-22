@@ -1,9 +1,9 @@
-# 第三方依赖声明 / Third-Party Notices
+# Third-Party Notices
 
-本项目依赖以下开源软件包。各包的完整许可证文本随其发布包一同分发（见 pub.dev 对应版本页面或本地 Pub Cache）。
-本项目自身采用 [MIT License](LICENSE)。播放内核 libmpv / FFmpeg 的分发变体遵循其各自的 LGPL/GPL 义务。
+This project depends on the following open-source packages. The full license text of each package is distributed with its release package (see the corresponding version page on pub.dev or the local Pub Cache).
+This project itself is licensed under the [MIT License](LICENSE). The distributed variants of the libmpv / FFmpeg playback core remain subject to their respective LGPL/GPL obligations.
 
-| 包名 | 版本 | 来源 |
+| Package | Version | Source |
 | --- | --- | --- |
 | archive | 4.7.1 | [pub.dev](https://pub.dev/packages/archive/versions/4.7.1) |
 | args | 2.7.0 | [pub.dev](https://pub.dev/packages/args/versions/2.7.0) |
@@ -113,4 +113,4 @@
 | xml | 7.2.0 | [pub.dev](https://pub.dev/packages/xml/versions/7.2.0) |
 | yaml | 3.1.4 | [pub.dev](https://pub.dev/packages/yaml/versions/3.1.4) |
 
-SDK 依赖：Flutter / flutter_test / flutter_web_plugins / sky_engine（Google LLC，BSD-style License）。
+SDK dependencies: Flutter / flutter_test / flutter_web_plugins / sky_engine (Google LLC, BSD-style License).

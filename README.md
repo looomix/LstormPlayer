@@ -2,7 +2,7 @@
 
 <h1 align="center">LstormPlayer</h1>
 
-<p align="center"><b>纯粹 · 本地 · 全格式</b><br>一套 Dart 代码（Flutter + media_kit / libmpv）实现的纯本地跨端播放器，覆盖 Android 与 Windows / macOS / Linux。</p>
+<p align="center"><b>Pure · Local · Universal</b><br>A purely local cross-platform media player built with one Dart codebase (Flutter + media_kit / libmpv), covering Android and Windows / macOS / Linux.</p>
 
 <p align="center">
   <a href="https://github.com/looomix/LstormPlayer/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/looomix/LstormPlayer?style=flat-square"></a>
@@ -10,164 +10,162 @@
   <a href="DISCLAIMER.md"><img alt="Disclaimer" src="https://img.shields.io/badge/legal-disclaimer-lightgrey?style=flat-square"></a>
 </p>
 
-当前版本：**v2.2.2**（versionCode 10）
+Current version: **v2.2.2** (versionCode 10)
 
-### v2.2.2 更新摘要（设置项改为下拉选择）
-- **设置页**：硬件解码策略、均衡器、色调映射、GLSL 着色器、画面比例、字幕编码、画质预设统一改为紧行式下拉选择（标签在左、下拉在右），窄屏自动上下排列；语言与首选音轨 / 字幕也统一为同款下拉行，显著压缩纵向占空间。
-- **播放设置面板**：画面 / 音频 / 字幕弹窗内的画质预设、画面比例、色调映射、着色器、均衡器与字幕编码同样改为下拉选择；旋转按钮与字幕颜色色块保留快捷操作。
-- **一致性与测试**：抽取公共下拉组件 `StormSelectField` 并复用色调映射 / 字幕编码选项表；补齐 4 个界面标签的 10 种语言翻译；更新 12 张设置页黄金快照并新增下拉交互回归测试，110 项测试全部通过，静态分析零告警。
+### v2.2.2 Release Notes (Dropdown Selections in Settings)
+- **Settings page**: Hardware decoding policy, equalizer, tone mapping, GLSL shaders, aspect ratio, subtitle encoding, and video presets now use compact single-row dropdowns (label on the left, dropdown on the right), stacking automatically on narrow screens. Language and preferred audio / subtitle tracks use the same dropdown rows, substantially reducing vertical space.
+- **Playback settings sheet**: Picture presets, aspect ratio, tone mapping, shaders, equalizer, and subtitle encoding in the Picture / Audio / Subtitles sheet are also dropdowns; the rotate button and subtitle color swatches remain quick actions.
+- **Consistency and testing**: Extracted the shared `StormSelectField` widget and reused the tone mapping / subtitle encoding option tables; added translations for 4 new UI labels across all 10 languages; updated 12 settings golden snapshots and added a dropdown interaction regression test. All 110 tests pass with zero analyzer warnings.
 
-### v2.2.1 更新摘要（逻辑审查与缺陷修复）
-- **字幕与歌词**：修复 `movie_zh.srt`、`movie[zh].srt`、`movie(chs).srt` 等同名语言标签字幕无法识别；补齐 `<影片名>.lrc` 歌词匹配；超长字幕探测按 UTF-8 字符边界采样，避免多字节字符截断误判编码；外挂主 / 副字幕加载失败不再误报成功，主轨与副轨互不覆盖。
-- **播放控制**：耳机拔出 / 蓝牙断开仅暂停并记录续播，不再错误触发焦点恢复逻辑；长按 2× 临时倍速不再写回默认设置；重试打开不再重复累计播放次数；设置音量会记住上次音量；字幕开关、轨道记忆与自动字幕加载按顺序执行，避免互相覆盖。
-- **播放列表与会话**：打开、切集、排序、去重、清理缺失文件统一串行防竞态；清空播放列表完整重置状态，重新打开同一文件可正常触发字幕 / 章节 / 歌词；恢复上次会话不重复计入播放统计。
-- **窗口与稳定性**：最大化状态下进入迷你模式不再把全屏尺寸记为普通窗口尺寸；极小显示器窗口夹紧不抛异常；扫描 isolate 异常退出不会永久挂起；存储不可用时内存回退保持一致，损坏数据备份不再产生未捕获异常；应用退出前等待窗口尺寸落盘。
-- **界面与本地化**：播放页移动端顶栏精简防窄屏溢出，字幕入口直达字幕标签页，字幕颜色行支持换行和大触控区；首页功能卡切换语言实时刷新；媒体库显示解析后的真实文件名；修正字幕首选语言下拉框非法值断言；`trArgs` 占位符参数含 `{1}` 时不再被二次替换；补齐 RTL 镜像内边距与定位；清理未使用代码、冗余设计常量与重复混淆规则。
-- **测试**：109 项单测 / 组件 / 黄金快照全部通过，核心逻辑行覆盖率 76.5%，静态分析零告警。
+### v2.2.1 Release Notes (Logic Review and Bug Fixes)
+- **Subtitles and lyrics**: Fixed detection of same-name subtitle files with language tags such as `movie_zh.srt`, `movie[zh].srt`, and `movie(chs).srt`; added `<video-name>.lrc` lyric matching; encoding detection for very long subtitles now samples on UTF-8 character boundaries to avoid false encoding guesses caused by truncated multi-byte characters; external primary / secondary subtitle load failures are no longer reported as success, and the two tracks no longer overwrite each other.
+- **Playback controls**: Unplugging headphones or disconnecting Bluetooth now only pauses and records the resume position without incorrectly triggering focus-resume logic; long-pressing for temporary 2× speed no longer writes back to default settings; retrying a file no longer double-counts plays; volume changes remember the last volume; subtitle toggles, track memory, and auto-subtitle loading run in order without overwriting each other.
+- **Playlist and session**: Opening files, switching episodes, sorting, deduplicating, and cleaning missing files are serialized to prevent races; clearing the playlist fully resets state, so reopening the same file triggers subtitles / chapters / lyrics again; restoring the last session no longer double-counts statistics.
+- **Window and stability**: Entering mini mode while maximized no longer records fullscreen dimensions as normal window dimensions; clamping windows on very small displays no longer throws; a crashed scan isolate no longer hangs forever; storage-unavailable memory fallback stays consistent, and corrupted-data backups no longer produce uncaught exceptions; window dimensions are flushed to disk before app exit.
+- **UI and localization**: Simplified the mobile player top bar to avoid narrow-screen overflow; subtitle entry now jumps directly to the Subtitles tab; subtitle color row wraps and uses larger touch targets; home feature cards refresh immediately on language change; media library shows resolved real filenames; fixed invalid-value assertion in the preferred subtitle language dropdown; `trArgs` placeholder arguments containing `{1}` are no longer substituted twice; added RTL-mirrored padding and positioning; removed unused code, redundant design tokens, and duplicate ProGuard rules.
+- **Testing**: All 109 unit / widget / golden tests pass; core logic line coverage is 76.5%; static analysis reports zero issues.
 
-### v2.2.0 更新摘要（不新增功能）
-- **稳定性**：播放控制器拆分职责并加固销毁；打开 / 切集 / 切轨请求序号防竞态；硬解回退防重入；前后台 / 音频焦点策略化；存储写入去抖 + 退出强制落盘；损坏 JSON 备份自愈；桌面窗口按显示器可用区夹紧；快捷键在输入框 / IME 输入时不误触；媒体库后台扫描可取消、限并发、防抖。
-- **性能与体积**：首帧占位后延迟初始化窗口；主题缓存 + 外观通知隔离；控制层流式刷新；列表懒构建与 RepaintBoundary；资源缓存裁剪上限；Android Release 开启 R8 与资源裁剪。
-- **界面与可访问性**：修复横屏底部导航左侧留白；统一间距 / 圆角 / 字号常量；设置页分组与宽屏限宽；浅色皮肤对比度调整；播放控制层热区 / 语义标签；统一空状态；长词省略与 RTL 镜像内边距；系统状态栏 / 导航栏随皮肤同步。
-- **测试门禁**：存储 / 竞态 / 生命周期 / 旋转 / 扫描取消单测，320dp 窄屏 + 2.0 倍字体回归，8 套皮肤与 10 种语言关键页面黄金快照，修复繁体中文 `zh-Hant` Locale 解析。
+### v2.2.0 Release Notes (No New Features)
+- **Stability**: Split controller responsibilities and hardened disposal; request sequence numbers for open / switch-item / switch-track prevent races; hardware-decode fallback prevents re-entry; foreground/background and audio focus policies; debounced storage writes plus forced flush on exit; corrupted JSON backup and self-healing; desktop windows are clamped to the monitor work area; shortcuts ignore text-field / IME input; background library scan is cancellable, concurrency-limited, and debounced.
+- **Performance and size**: Windows are initialized lazily after first-frame placeholder; theme caching and isolated appearance notifications; streaming updates for the control layer; lazy list construction and `RepaintBoundary`; capped resource caches; R8 and resource shrinking enabled for Android release builds.
+- **UI and accessibility**: Fixed left whitespace in the landscape bottom navigation bar; unified spacing / radius / typography tokens; grouped settings page with max-width on wide screens; contrast tuned for light skins; player control layer hit areas / semantic labels; unified empty states; long-word ellipsis and RTL-mirrored padding; system status bar / navigation bar follow the active skin.
+- **Quality gates**: Storage / race / lifecycle / rotation / scan-cancellation unit tests; 320dp narrow-screen + 2.0× font regression; golden snapshots of key pages across 8 skins and 10 languages; fixed Traditional Chinese `zh-Hant` Locale parsing.
 
-## 下载
+## Download
 
-所有安装包发布在 [GitHub Releases](https://github.com/looomix/LstormPlayer/releases/latest)：
+All packages are published on [GitHub Releases](https://github.com/looomix/LstormPlayer/releases/latest):
 
-| 平台 | 文件 | 说明 |
+| Platform | File | Notes |
 | --- | --- | --- |
-| Android 7.0+ | `LstormPlayer-<版本>-android-arm64-v8a.apk` | 现代手机（64 位，推荐） |
-| Android 7.0+ | `LstormPlayer-<版本>-android-armeabi-v7a.apk` | 老旧 32 位手机 |
-| Android 7.0+ | `LstormPlayer-<版本>-android-x86_64.apk` | 模拟器 / x86 设备 |
-| Android 7.0+ | `LstormPlayer-<版本>-android-universal.apk` | 通用包（全 ABI，体积较大） |
-| Windows 10/11 x64 | `LstormPlayer-<版本>-windows-x64-portable.zip` | 解压后运行 `lstormplayer.exe`，免安装 |
-| macOS 11+ | `LstormPlayer-<版本>-macos.zip` | 解压得到 `LstormPlayer.app`（未公证，需右键 → 打开） |
-| Linux x64 | `LstormPlayer-<版本>-linux-x64.tar.gz` | 需系统已安装 `libmpv`（如 `mpv` / `libmpv2`） |
+| Android 7.0+ | `LstormPlayer-<version>-android-arm64-v8a.apk` | Modern phones (64-bit, recommended) |
+| Android 7.0+ | `LstormPlayer-<version>-android-armeabi-v7a.apk` | Older 32-bit phones |
+| Android 7.0+ | `LstormPlayer-<version>-android-x86_64.apk` | Emulators / x86 devices |
+| Android 7.0+ | `LstormPlayer-<version>-android-universal.apk` | Universal package (all ABIs, larger size) |
+| Windows 10/11 x64 | `LstormPlayer-<version>-windows-x64-portable.zip` | Extract and run `lstormplayer.exe`; no installation required |
+| macOS 11+ | `LstormPlayer-<version>-macos.zip` | Extract to get `LstormPlayer.app` (not notarized; right-click → Open) |
+| Linux x64 | `LstormPlayer-<version>-linux-x64.tar.gz` | Requires system `libmpv` (e.g. `mpv` / `libmpv2`) |
 
-> 安装包由 GitHub Actions 自动构建（`.github/workflows/build.yml`）。APK 未配置正式签名时使用 Flutter 模板 debug 签名，仅便于侧载体验；正式分发请配置 `android/key.properties` 或仓库 Secrets。
+> Packages are built automatically by GitHub Actions (`.github/workflows/build.yml`). When official signing is not configured, the APK falls back to the Flutter template debug signature for convenient sideloading only; configure `android/key.properties` or repository Secrets for official distribution.
 
-## 核心功能
+## Core Features
 
-- **格式全**：MP4 / MKV / AVI / WMV / FLV / MOV / RMVB / RM / TS / M2TS / WEBM / VOB / MPG / 3GP；MP3 / FLAC / APE / AAC / M4A / WAV / WMA / OGG / OPUS / AC3 / DTS 等（libmpv / FFmpeg）
-- **解码**：硬件解码策略可选，硬解失败自动回退软解；解码失败自动跳过；支持 `content://`（SAF）
-- **系统集成**：Android「打开方式」、画中画（8.0+，12+ 自动进入）、音频焦点（来电自动暂停恢复）、播放常亮；桌面无边框标题栏、窗口位置 / 尺寸记忆、迷你模式、拖拽打开、命令行参数打开、自动隐藏鼠标；macOS / Linux 随包提供文件关联声明
-- **播放**：0.25x–4.0x 倍速 + 音调修正、AB 循环、章节跳转与书签、画面比例 / 旋转 / 方向锁定、截图
-- **音频**：音频延迟、6 组均衡器预设、响度归一化、多声道下混、音轨切换、按文件记忆音轨 / 字幕与首选语言
-- **字幕**：同名字幕自动匹配、编码自动探测（UTF-8/16、GB18030、Big5、Shift_JIS）与手动指定、字号 / 位置 / 描边 / 字体 / 粗体 / 颜色 / 延迟、内嵌 ASS 样式保留开关、双语双字幕、LRC 歌词侧载与浮层；支持导入 `mpv.conf` 安全白名单项
-- **画质**：亮度 / 对比度 / 饱和度 / 伽马 / 色相 / 锐化 / 反交错与 4 套预设、HDR 色调映射、GLSL 着色器预设、帧同步补帧
-- **媒体库与播放列表**：文件夹扫描（后台 isolate）、搜索、排序、拖拽排序、去重、清理失效、M3U / M3U8 导入导出、随机播放
-- **皮肤与语言**：8 套内置皮肤（经典蓝 / 暗夜黑 / 晨雾白 / 极光 / 翡翠 / 落日 / 樱花 / 海洋）+ 自定义主题 JSON 导入导出；10 种界面语言（简体中文、繁體中文、English、한국어、日本語、Русский、Deutsch、Français、Español、العربية，阿拉伯语自动 RTL 布局）
-- **统计与诊断**：播放次数 / 时长统计与本地诊断导出
-- **隐私**：Android 主清单**不申请 `INTERNET` 权限**，无广告、无弹窗、无在线资源、无自动更新
+- **Broad format support**: MP4 / MKV / AVI / WMV / FLV / MOV / RMVB / RM / TS / M2TS / WEBM / VOB / MPG / 3GP; MP3 / FLAC / APE / AAC / M4A / WAV / WMA / OGG / OPUS / AC3 / DTS, etc. (libmpv / FFmpeg)
+- **Decoding**: Selectable hardware decoding policy with automatic software fallback on failure; automatic skip on decode errors; `content://` (SAF) support.
+- **System integration**: Android "Open with", picture-in-picture (8.0+, auto-enter on 12+), audio focus (auto-pause and resume for calls), keep screen on during playback; desktop borderless title bar, window position / size memory, mini mode, drag-and-drop opening, command-line arguments, auto-hide mouse; macOS / Linux file-association declarations included with the package.
+- **Playback**: 0.25x–4.0x speed with pitch correction, AB repeat, chapter navigation and bookmarks, aspect ratio / rotation / orientation lock, screenshots.
+- **Audio**: Audio delay, 6 equalizer presets, loudness normalization, multichannel downmix to stereo, audio track switching, per-file memory of audio / subtitle tracks, and preferred languages.
+- **Subtitles**: Automatic same-name subtitle matching, encoding auto-detection (UTF-8/16, GB18030, Big5, Shift_JIS) and manual override, font size / position / outline / font family / bold / color / delay, embedded ASS style preservation toggle, dual subtitles, LRC lyrics side-loading and overlay; safe whitelist import of `mpv.conf`.
+- **Picture quality**: Brightness / contrast / saturation / gamma / hue / sharpen / deinterlace with 4 presets, HDR tone mapping, GLSL shader presets, frame sync and motion smoothing.
+- **Library and playlist**: Folder scanning (background isolate), search, sorting, drag-to-reorder, deduplication, missing-file cleanup, M3U / M3U8 import and export, shuffle.
+- **Skins and languages**: 8 built-in skins (Classic Blue / Midnight / Porcelain / Aurora / Emerald / Sunset / Sakura / Ocean) plus custom theme JSON import/export; 10 UI languages (Simplified Chinese, Traditional Chinese, English, 한국어, 日本語, Русский, Deutsch, Français, Español, العربية with automatic RTL layout).
+- **Statistics and diagnostics**: Play count / duration statistics and local diagnostics export.
+- **Privacy**: The Android main manifest **does not request the `INTERNET` permission**; no ads, pop-ups, online resources, or auto-updates.
 
-## 界面与品牌
+## UI and Brand
 
-- LOGO 与图标为 LstormPlayer 原创设计（蓝青风暴漩涡 + 播放键 + 英文渐变字标），见 `assets/logo.png`、`assets/logo_icon.png`，已同步生成 Android / Windows / macOS 全尺寸图标。
-- 界面为原创深色媒体播放器布局：左侧导航 + 首页播放列表 / 媒体库 / 设置，播放页支持手势、快捷键与桌面迷你模式。
-- 本项目与任何第三方播放器品牌及原软件均无关联，详见下方免责声明与 [DISCLAIMER.md](DISCLAIMER.md)。
+- The logo and icons are original LstormPlayer designs (blue-cyan storm vortex + play button + English gradient wordmark), see `assets/logo.png` and `assets/logo_icon.png`; full-size Android / Windows / macOS icons have been generated.
+- The UI is an original dark media-player layout: side navigation plus Home playlist / Library / Settings; the player page supports gestures, keyboard shortcuts, and desktop mini mode.
+- This project is not affiliated with any third-party player brand or software. See the disclaimer below and [DISCLAIMER.md](DISCLAIMER.md).
 
-## 关于
+## About
 
-- 项目主页：<https://github.com/looomix/LstormPlayer>
-- 发布页：<https://github.com/looomix/LstormPlayer/releases>
-- 应用内「设置 → 关于」展示邮箱、发布页与仓库地址，点击即可复制。
+- Project home: <https://github.com/looomix/LstormPlayer>
+- Releases: <https://github.com/looomix/LstormPlayer/releases>
+- The in-app "Settings → About" page shows the contact email, releases page, and repository address; tap to copy.
 
-## 平台支持
+## Platform Support
 
-| 平台 | 最低版本 | 构建 | 说明 |
+| Platform | Minimum version | Build | Notes |
 | --- | --- | --- | --- |
-| Android | 7.0（API 24，arm64-v8a / armeabi-v7a / x86_64） | GitHub Actions | 真机实测：启动、打开方式、SAF、播放列表、续播、画中画 |
-| Windows | 10 x64 | GitHub Actions | 产出 portable zip，内含 `lstormplayer.exe` |
-| macOS | 11+ | GitHub Actions | 产出 `.app` zip |
-| Linux | x64（GTK3） | 本地 / GitHub Actions | 产出 tar.gz，需系统 `libmpv` |
+| Android | 7.0 (API 24, arm64-v8a / armeabi-v7a / x86_64) | GitHub Actions | Verified on a physical device: launch, Open with, SAF, playlist, resume, picture-in-picture |
+| Windows | 10 x64 | GitHub Actions | Produces a portable zip containing `lstormplayer.exe` |
+| macOS | 11+ | GitHub Actions | Produces a `.app` zip |
+| Linux | x64 (GTK3) | Local / GitHub Actions | Produces tar.gz; requires system `libmpv` |
 
-每次提交自动运行：`flutter analyze`、`flutter test`（105 个用例，含 8 套皮肤 × 10 种语言关键页面黄金快照、320dp 窄屏 + 2.0 倍字体回归、存储损坏自愈 / 竞态 / 生命周期单测）、核心逻辑覆盖率门禁（≥75%）、许可证检查，随后构建四端产物。
+Every push runs: `flutter analyze`, `flutter test` (110 test cases, including golden snapshots of key pages across 8 skins × 10 languages, 320dp narrow-screen + 2.0× font regression, storage corruption self-healing / race / lifecycle unit tests), a core logic coverage gate (≥75%), license checks, and then builds all four platform targets.
 
-## 从源码构建
+## Building from Source
 
-需要 Flutter 3.50+（验证环境 Flutter 3.50.3 / Dart 3.14.3）。
+Requires Flutter 3.50+ (verified with Flutter 3.50.3 / Dart 3.14.3).
 
 ```bash
 flutter pub get
-flutter run -d windows | macos | linux | <android设备>
-flutter build apk --release --split-per-abi    # 按 ABI 拆分 APK
-flutter build apk --release                    # 通用 APK
+flutter run -d windows | macos | linux | <android-device>
+flutter build apk --release --split-per-abi    # split APKs by ABI
+flutter build apk --release                    # universal APK
 flutter build windows --release                # build/windows/x64/runner/Release/
 flutter build macos --release
 flutter build linux --release
 ```
 
-- Windows 需 VS 2022「使用 C++ 的桌面开发」；Linux 需 `clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev`；macOS 需 Xcode。
-- Android 正式签名：配置 `android/key.properties`，或 GitHub Secrets `ANDROID_KEYSTORE_BASE64 / STORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD`。
-- 推送 `v*` 标签触发 CI 构建并上传 Release 资产。
+- Windows requires VS 2022 "Desktop development with C++"; Linux requires `clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev`; macOS requires Xcode.
+- Android official signing: configure `android/key.properties`, or GitHub Secrets `ANDROID_KEYSTORE_BASE64 / STORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD`.
+- Pushing a `v*` tag triggers CI builds and uploads Release assets.
 
-## 项目结构
+## Project Structure
 
 ```
 lib/
-├── main.dart                    # 入口：首帧占位 → 异步加载存储 → 延后初始化窗口与播放会话
+├── main.dart                    # Entry: first-frame placeholder → async storage load → deferred window and playback session init
 ├── core/
-│   ├── player_controller.dart   # 播放内核封装与业务状态（生命周期 / 设置 / 外观通知）
-│   ├── player_controller_*.dart # 按职责拆分的扩展：播放控制 / 播放列表 / 持久化 / 媒体库
-│   ├── playback_guards.dart     # 请求序号、前后台与音频焦点策略、旋转归一化（纯逻辑可单测）
-│   ├── models.dart              # 设置、皮肤、语言、书签、统计、轨道记忆、窗口状态
-│   ├── storage.dart             # SharedPreferences 版本化 JSON 持久化（schema v2）
-│   ├── legal.dart               # 应用名 / 版本 / 联系方式 / 中英文免责声明
-│   ├── l10n/                    # 10 种语言翻译表与 tr()/trArgs() 运行时
-│   ├── theme.dart               # 8 套内置皮肤 + 自定义主题
+│   ├── player_controller.dart   # Player core wrapper and app state (lifecycle / settings / appearance notifications)
+│   ├── player_controller_*.dart # Extensions by responsibility: playback control / playlist / persistence / library
+│   ├── playback_guards.dart     # Request sequence numbers, foreground/background and audio focus policies, rotation normalization (pure logic, unit-testable)
+│   ├── models.dart              # Settings, skins, languages, bookmarks, statistics, track memory, window state
+│   ├── storage.dart             # SharedPreferences versioned JSON persistence (schema v2)
+│   ├── legal.dart               # App name / version / contact / Chinese and English legal notices
+│   ├── l10n/                    # 10 language translation tables and tr()/trArgs() runtime
+│   ├── theme.dart               # 8 built-in skins + custom themes
 │   ├── subtitle_*.dart / lrc.dart / chapters.dart / eq.dart / m3u.dart / mpv_conf.dart
 │   └── window_service.dart / playback_service.dart / pip_service.dart / intent_service.dart / device_picker.dart / media_scanner.dart
 ├── ui/
-│   ├── app_shell.dart           # 外壳：标题栏 / 导航 / 拖拽 / 迷你模式
-│   ├── player_page.dart         # 播放页：渲染 + 控制层 + 手势 + 快捷键 + 歌词 / 统计
-│   ├── design.dart              # 间距 / 圆角 / 字号 / 最小 48dp 热区设计常量
-│   ├── tabs/                    # 首页播放列表 / 媒体库 / 设置（防重复点击、分组、响应式）
-│   └── widgets/                 # LstormLogo / 空状态 / 忙碌守卫 / 轨道与音画面板
-test/                            # 11 个测试文件，105 个用例（含 test/goldens/ 18 张快照）
-tool/check_coverage.sh           # 核心逻辑覆盖率门禁（排除展示层与 libmpv 原生控制器）
-.github/workflows/build.yml      # 质检 + 四端构建 + Release
-DISCLAIMER.md                    # 中英双语法律声明
-THIRD_PARTY_NOTICES.md           # 第三方组件许可
+│   ├── app_shell.dart           # Shell: title bar / navigation / drag-and-drop / mini mode
+│   ├── player_page.dart         # Player page: rendering + control layer + gestures + shortcuts + lyrics / statistics
+│   ├── design.dart              # Spacing / radius / typography / minimum 48dp hit-target design tokens
+│   ├── tabs/                    # Home playlist / Library / Settings (double-tap guard, grouping, responsive)
+│   └── widgets/                 # LstormLogo / empty states / busy guard / track and picture-audio panels
+test/                            # 11 test files, 110 test cases (including 18 snapshots in test/goldens/)
+tool/check_coverage.sh           # Core logic coverage gate (excludes presentation layer and libmpv native controller)
+.github/workflows/build.yml      # Quality checks + four-platform builds + Release
+DISCLAIMER.md                    # Legal disclaimer
+THIRD_PARTY_NOTICES.md           # Third-party component notices
 ```
 
-## 快捷键与手势
+## Shortcuts and Gestures
 
-| 输入 | 功能 |
+| Input | Action |
 | --- | --- |
-| `空格` / `K` | 播放 / 暂停 |
-| `←` / `→` | 快退 / 快进 10 秒 |
-| `↑` / `↓` | 音量 ±5 |
-| `M` / `F` / `S` | 静音 / 全屏 / 截图 |
-| `[` / `]` | 字幕延迟 ∓100ms |
-| `L` / `I` / `R` / `B` | 歌词开关 / 统计 OSD / 旋转 90° / 添加书签 |
-| `Esc` | 退出全屏或返回 |
-| 触屏单击 / 双击中间 | 显隐控制栏 / 播放暂停 |
-| 触屏双击左 / 右侧 | 快退 / 快进 10 秒 |
-| 触屏长按 | 2.0x 倍速（松手恢复） |
-| 触屏横向拖动 / 左右半屏竖拖 | 快进快退 / 亮度与音量 |
+| `Space` / `K` | Play / Pause |
+| `←` / `→` | Seek backward / forward 10 seconds |
+| `↑` / `↓` | Volume ±5 |
+| `M` / `F` / `S` | Mute / Fullscreen / Screenshot |
+| `[` / `]` | Subtitle delay ∓100ms |
+| `L` / `I` / `R` / `B` | Lyrics toggle / Statistics OSD / Rotate 90° / Add bookmark |
+| `Esc` | Exit fullscreen or go back |
+| Touch single tap / double tap center | Toggle controls / Play or pause |
+| Touch double tap left / right | Seek backward / forward 10 seconds |
+| Touch long press | 2.0x speed (restores on release) |
+| Touch horizontal drag / vertical drag on left or right half | Seek / Brightness and volume |
 
-## 已知限制
+## Known Limitations
 
-- 进度条与媒体库暂无视频缩略图（图标占位）
-- 尚未接入 MediaSession 通知栏 / 锁屏控制、桌面系统托盘与全局媒体键、Android TV 遥控器专属焦点
-- 桌面端尚未实现单实例：重复启动会打开新窗口，已运行实例不会接收新文件
-- 数据层为 SharedPreferences 版本化 JSON；超大媒体库场景下查询能力有限
-- Android 11+ 受分区存储限制，媒体库「文件夹扫描」可能读不到任意目录，建议使用系统文件选择器或「打开方式」
-- 系统级对话框 / 原生菜单的文案由操作系统语言决定，界面语言切换作用于应用内文案
-- iOS 未生成工程
+- The progress bar and media library do not currently show video thumbnails (icon placeholders).
+- MediaSession notification / lock-screen controls, desktop system tray and global media keys, and dedicated Android TV remote focus are not yet integrated.
+- Single-instance mode is not implemented on desktop: launching again opens a new window, and an already-running instance does not receive new files.
+- The data layer uses SharedPreferences with versioned JSON; query capabilities are limited for very large media libraries.
+- Due to scoped storage on Android 11+, media library "folder scan" may not be able to read arbitrary directories; use the system file picker or "Open with" instead.
+- System-level dialogs / native menu text follow the OS language; switching the app language affects in-app text only.
+- No iOS project is generated.
 
-## 致谢
+## Acknowledgements
 
-[Flutter](https://flutter.dev) · [media_kit](https://github.com/media-kit/media-kit) · [libmpv / mpv](https://mpv.io) · [FFmpeg](https://ffmpeg.org)，以及 `file_picker`、`window_manager`、`desktop_drop`、`screen_brightness`、`shared_preferences`、`path_provider`、`audio_session`、`wakelock_plus` 等开源项目。
+[Flutter](https://flutter.dev) · [media_kit](https://github.com/media-kit/media-kit) · [libmpv / mpv](https://mpv.io) · [FFmpeg](https://ffmpeg.org), along with open-source projects including `file_picker`, `window_manager`, `desktop_drop`, `screen_brightness`, `shared_preferences`, `path_provider`, `audio_session`, and `wakelock_plus`.
 
-## 免责声明
+## Disclaimer
 
-**中文摘要**：LstormPlayer 为独立开发的开源本地媒体播放器，界面、LOGO、图标与代码均为原创，与任何第三方软件、品牌或公司无隶属、授权或合作关系。本软件仅提供本地媒体解码播放，不提供、不内置、不引导获取任何音视频内容；用户应确保所播放媒体来源合法并自行承担相应责任。本软件按「现状」（AS IS）提供，不附带任何明示或暗示担保，开发者与贡献者不对使用或无法使用本软件造成的任何直接或间接损失负责。第三方开源组件遵循各自许可。如认为内容侵权，请通过项目仓库 Issues 联系。
+**Summary**: LstormPlayer is an independently developed, open-source local media player; its UI, logo, icons, and code are original works, and it has no affiliation with or authorization from any third-party software, brand, or company. It only decodes and plays local media files and does not provide, embed, or facilitate access to any audio-visual content; users are solely responsible for ensuring the lawfulness of the media they play. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, AND THE DEVELOPERS AND CONTRIBUTORS SHALL NOT BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES ARISING FROM ITS USE. Third-party open-source components remain under their respective licenses. For infringement concerns, contact us via the project repository Issues.
 
-**English Summary**: LstormPlayer is an independently developed, open-source local media player; its UI, logo, icons, and code are original works, and it has no affiliation with or authorization from any third-party software, brand, or company. It only decodes and plays local media files and does not provide, embed, or facilitate access to any audio-visual content; users are solely responsible for ensuring the lawfulness of the media they play. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, AND THE DEVELOPERS AND CONTRIBUTORS SHALL NOT BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES ARISING FROM ITS USE. Third-party open-source components remain under their respective licenses. For infringement concerns, contact us via the project repository Issues.
-
-完整条款见 [DISCLAIMER.md](DISCLAIMER.md) 与软件内「设置 → 关于 → 法律声明」。
+See [DISCLAIMER.md](DISCLAIMER.md) and the in-app "Settings → About → Legal Notice" for the full terms.
 
 ## License
 
