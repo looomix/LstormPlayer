@@ -10,3 +10,7 @@
 -keep class com.ryanheise.audio_session.** { *; }
 -keep class dev.fluttercommunity.plus.wakelock.** { *; }
 -keep class com.mr.flutter.plugin.filepicker.** { *; }
+
+# Flutter embedding 内置的 deferred components 引用 Google Play Core，本应用未启用该功能，
+# 忽略缺失类警告，避免 R8 因缺少 Play Core 依赖而中断 Release 构建。
+-dontwarn com.google.android.play.core.**
