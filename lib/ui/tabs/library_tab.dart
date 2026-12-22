@@ -108,8 +108,11 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
         _tasks.remove(folder);
       });
     }).whenComplete(() {
-      if (_tasks[folder] == task) _tasks.remove(folder);
-      _loading.remove(folder);
+      // 被取消的旧任务不能清掉同一文件夹新任务的加载状态。
+      if (_tasks[folder] == task) {
+        _tasks.remove(folder);
+        _loading.remove(folder);
+      }
       if (_activeScans > 0) _activeScans--;
       if (mounted) _pumpQueue();
     });
@@ -150,13 +153,14 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
         final dir = await FilePicker.platform.getDirectoryPath();
         if (dir == null) return;
         await c.addLibraryFolder(dir);
+        if (!mounted) return;
         _scheduleScan(dir);
       });
 
   Future<void> _playList(List<String> list, int index) async {
     if (index < 0 || index >= list.length) return;
     await c.openPaths(list, index: index);
-    widget.onOpenPlayer();
+    if (mounted) widget.onOpenPlayer();
   }
 
   @override
@@ -205,6 +209,7 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
                       for (final path in recent.take(8))
                         _MediaRow(
                           path: path,
+                          name: c.displayNameFor(path),
                           trailingText: _resumeLabel(path),
                           onTap: () => _playList([path], 0),
                         ),
@@ -222,6 +227,7 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
                       for (final path in favorites.take(30))
                         _MediaRow(
                           path: path,
+                          name: c.displayNameFor(path),
                           leadingIcon: Icons.favorite_rounded,
                           leadingColor: p.danger,
                           onTap: () => _playList([path], 0),
@@ -382,6 +388,7 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
                 for (var i = 0; i < matches.length && i < 80; i++)
                   _MediaRow(
                     path: matches[i],
+                    name: c.displayNameFor(matches[i]),
                     trailingText: _resumeLabel(matches[i]),
                     onTap: () => _playList(matches, i),
                     onFavorite: () => c.toggleFavorite(matches[i]),
@@ -460,6 +467,7 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
                     for (var i = 0; i < files.length && i < 40; i++)
                       _MediaRow(
                         path: files[i],
+                        name: c.displayNameFor(files[i]),
                         trailingText: _resumeLabel(files[i]),
                         onTap: () => _playList(files, i),
                         onFavorite: () => c.toggleFavorite(files[i]),
@@ -565,6 +573,7 @@ class _Section extends StatelessWidget {
 class _MediaRow extends StatelessWidget {
   const _MediaRow({
     required this.path,
+    required this.name,
     required this.onTap,
     this.trailingText,
     this.trailing,
@@ -575,6 +584,7 @@ class _MediaRow extends StatelessWidget {
   });
 
   final String path;
+  final String name;
   final VoidCallback onTap;
   final String? trailingText;
   final Widget? trailing;
@@ -591,9 +601,7 @@ class _MediaRow extends StatelessWidget {
       key: ValueKey<String>('media-$path'),
       child: Semantics(
         button: true,
-        label: trailingText == null
-            ? displayNameOf(path)
-            : '${displayNameOf(path)}，$trailingText',
+        label: trailingText == null ? name : '$name，$trailingText',
         child: InkWell(
           onTap: onTap,
           child: Padding(
@@ -622,7 +630,7 @@ class _MediaRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        displayNameOf(path),
+                        name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(

@@ -62,7 +62,8 @@ List<M3uEntry> parseM3u(String content, {String? baseDir}) {
 }
 
 bool _isAbsolute(String path) {
-  if (path.startsWith('/')) return true;
+  // POSIX 绝对路径与 UNC 网络路径（\\server\share 或 //server/share）。
+  if (path.startsWith('/') || path.startsWith(r'\\')) return true;
   // Windows 盘符路径：C:\ 或 C:/
   return path.length >= 3 &&
       RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(path.substring(0, 3));
@@ -73,7 +74,9 @@ String buildM3u(List<String> paths, {String Function(String path)? nameOf}) {
   final sb = StringBuffer('#EXTM3U\n');
   for (final path in paths) {
     if (path.isEmpty) continue;
-    final name = nameOf?.call(path) ?? displayNameOf(path);
+    final rawName = nameOf?.call(path) ?? displayNameOf(path);
+    // 标题中的换行会破坏 M3U 行结构，统一替换为空格。
+    final name = rawName.replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
     sb.write('#EXTINF:-1,$name\n');
     if (path.contains('://')) {
       sb.write('$path\n');

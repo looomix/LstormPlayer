@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -28,7 +29,9 @@ class WindowService {
   static _WindowBridge? _bridge;
   static Future<void> Function(WindowBounds bounds)? _onSave;
   static Timer? _saveTimer;
-  static WindowBounds? _lastBounds;
+  static WindowBounds? _lastNormalBounds;
+  static bool _wasMaximizedBeforeMini = false;
+  static bool _pinnedBeforeMini = false;
 
   /// 迷你模式 / 置顶 / 全屏状态，供界面响应式刷新。
   static final ValueNotifier<bool> mini = ValueNotifier<bool>(false);
@@ -37,7 +40,7 @@ class WindowService {
 
   static Size? _savedSize;
   static Offset? _savedPos;
-  static Size _normalMin = const Size(960, 620);
+  static const Size _normalMin = Size(960, 620);
 
   static Future<void> init({
     WindowBounds? saved,
@@ -58,6 +61,7 @@ class WindowService {
       windowButtonVisibility: false,
       backgroundColor: Colors.transparent,
     );
+    _lastNormalBounds = restored;
     await windowManager.waitUntilReadyToShow(options, () async {
       if (restored != null && !restored.maximized) {
         await windowManager.setPosition(Offset(restored.x, restored.y));
@@ -71,6 +75,10 @@ class WindowService {
     _bridge = _WindowBridge();
     windowManager.addListener(_bridge!);
     _initialized = true;
+    if (_lastNormalBounds == null) {
+      // 首次启动记录默认窗口尺寸，避免用户直接最大化时把全屏尺寸当成普通尺寸保存。
+      await saveBounds();
+    }
   }
 
   /// 把保存的窗口边框夹紧到当前仍存在的显示器可用区域。
@@ -113,8 +121,11 @@ class WindowService {
 
   /// 纯函数：把窗口边框夹紧到显示器可用区域 [visible]（便于单元测试）。
   static WindowBounds clampBoundsToRect(WindowBounds saved, Rect visible) {
-    final w = saved.width.clamp(320.0, visible.width).toDouble();
-    final h = saved.height.clamp(96.0, visible.height).toDouble();
+    if (visible.width <= 0 || visible.height <= 0) return saved;
+    final minW = math.min(320.0, visible.width);
+    final minH = math.min(96.0, visible.height);
+    final w = saved.width.clamp(minW, visible.width).toDouble();
+    final h = saved.height.clamp(minH, visible.height).toDouble();
     final minX = visible.left;
     final maxX = visible.right - w;
     final minY = visible.top;
@@ -130,30 +141,40 @@ class WindowService {
     );
   }
 
-  static Future<WindowBounds> _captureBounds() async {
+  static Future<WindowBounds?> _captureBounds() async {
     final maximized = await windowManager.isMaximized();
-    final Size size;
-    final Offset pos;
-    if (maximized && _lastBounds != null) {
-      size = Size(_lastBounds!.width, _lastBounds!.height);
-      pos = Offset(_lastBounds!.x, _lastBounds!.y);
-    } else {
-      size = await windowManager.getSize();
-      pos = await windowManager.getPosition();
+    if (maximized) {
+      // 最大化时仍保留进入最大化之前的普通窗口尺寸，取消最大化/下次启动才能恢复。
+      final normal = _lastNormalBounds;
+      if (normal == null) return null;
+      return WindowBounds(
+        x: normal.x,
+        y: normal.y,
+        width: normal.width,
+        height: normal.height,
+        maximized: true,
+      );
     }
-    return WindowBounds(
+    final size = await windowManager.getSize();
+    final pos = await windowManager.getPosition();
+    if (size.width < 320 || size.height < 96) return null;
+    final bounds = WindowBounds(
       x: pos.dx,
       y: pos.dy,
       width: size.width,
       height: size.height,
-      maximized: maximized,
+      maximized: false,
     );
+    _lastNormalBounds = bounds;
+    return bounds;
   }
 
   static void _scheduleSave() {
     if (!isDesktopPlatform || _onSave == null) return;
     _saveTimer?.cancel();
-    _saveTimer = Timer(const Duration(milliseconds: 600), () => saveBounds());
+    _saveTimer = Timer(const Duration(milliseconds: 600), () {
+      unawaited(saveBounds());
+    });
   }
 
   /// 立即保存当前窗口位置/尺寸（退出前调用）。
@@ -161,8 +182,7 @@ class WindowService {
     if (!isDesktopPlatform || _onSave == null || mini.value) return;
     try {
       final bounds = await _captureBounds();
-      if (bounds.width < 320 || bounds.height < 96) return;
-      _lastBounds = bounds;
+      if (bounds == null) return;
       await _onSave?.call(bounds);
     } catch (_) {
       // 忽略窗口已销毁等异常。
@@ -220,27 +240,48 @@ class WindowService {
     if (!isDesktopPlatform) return;
     if (value == mini.value) return;
     if (value) {
-      _savedSize = await windowManager.getSize();
-      _savedPos = await windowManager.getPosition();
+      _pinnedBeforeMini = pinned.value;
       if (fullScreen.value) {
-        await windowManager.setFullScreen(false);
-        fullScreen.value = false;
+        await setFullScreen(false);
+        await Future<void>.delayed(const Duration(milliseconds: 100));
       }
-      _normalMin = const Size(960, 620);
+      _wasMaximizedBeforeMini = await windowManager.isMaximized();
+      if (_wasMaximizedBeforeMini) {
+        await windowManager.unmaximize();
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+      }
+      final size = await windowManager.getSize();
+      final pos = await windowManager.getPosition();
+      if (size.width >= 320 && size.height >= 96) {
+        _savedSize = size;
+        _savedPos = pos;
+        _lastNormalBounds = WindowBounds(
+          x: pos.dx,
+          y: pos.dy,
+          width: size.width,
+          height: size.height,
+          maximized: false,
+        );
+      }
       await windowManager.setMinimumSize(const Size(320, 96));
       await windowManager.setSize(const Size(420, 140));
       await windowManager.setAlwaysOnTop(true);
       pinned.value = true;
       mini.value = true;
     } else {
-      await windowManager.setAlwaysOnTop(false);
-      pinned.value = false;
       await windowManager.setMinimumSize(_normalMin);
       await windowManager.setSize(_savedSize ?? defaultSize);
       if (_savedPos != null) {
         await windowManager.setPosition(_savedPos!);
       }
+      // 恢复进入迷你模式前的置顶与最大化状态。
+      await setAlwaysOnTop(_pinnedBeforeMini);
+      pinned.value = _pinnedBeforeMini;
       mini.value = false;
+      if (_wasMaximizedBeforeMini) {
+        _wasMaximizedBeforeMini = false;
+        await windowManager.maximize();
+      }
       _scheduleSave();
     }
   }
@@ -263,6 +304,6 @@ class _WindowBridge with WindowListener {
 
   @override
   void onWindowClose() {
-    WindowService.saveBounds();
+    unawaited(WindowService.saveBounds());
   }
 }

@@ -30,7 +30,7 @@ class TrackSheet extends StatelessWidget {
         final current = player.state.track;
         final children = <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 20, 8),
             child: Row(
               children: [
                 Icon(

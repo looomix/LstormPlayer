@@ -17,6 +17,7 @@ class PlaybackService {
   static bool _sessionConfigured = false;
   static bool _interrupted = false;
   static Future<void> Function(bool resume)? _onInterruption;
+  static Future<void> Function()? _onBecomingNoisy;
   static bool _screenOn = false;
 
   /// 配置音频会话并监听焦点变化。
@@ -25,8 +26,10 @@ class PlaybackService {
   /// `true` = 焦点归还（若被抢占前正在播放则可恢复，由控制器判断）。
   static Future<void> init({
     required Future<void> Function(bool resume) onInterruption,
+    Future<void> Function()? onBecomingNoisy,
   }) async {
     _onInterruption = onInterruption;
+    _onBecomingNoisy = onBecomingNoisy;
     if (kIsWeb) return;
     if (!Platform.isAndroid && !Platform.isIOS && !Platform.isMacOS) return;
     if (_sessionConfigured) return;
@@ -51,7 +54,12 @@ class PlaybackService {
       session.becomingNoisyEventStream.listen((_) {
         // 拔出耳机 / 蓝牙断开：立即暂停，且不设置焦点归还恢复标记。
         _interrupted = false;
-        _onInterruption?.call(false);
+        final noisy = _onBecomingNoisy;
+        if (noisy != null) {
+          noisy();
+        } else {
+          _onInterruption?.call(false);
+        }
       });
       _sessionConfigured = true;
     } catch (_) {

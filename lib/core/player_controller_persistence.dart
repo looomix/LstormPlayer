@@ -10,25 +10,50 @@ extension PersistenceOps on PlayerController {
   /// 启动时调用：恢复播放列表（暂停状态）与持久化的 mpv 参数，并启动定时保存。
   Future<void> restoreSession() async {
     if (_disposed) return;
+    final seq = _openGate.begin();
     await _applyAllMpvSettings();
     if (_disposed) return;
-    final saved = _storage
-        .readPlaylist()
-        .where((p) => p.isNotEmpty)
-        .where((p) => p.contains('://') || File(p).existsSync())
-        .toList();
+    // 若启动期间用户已主动打开其他媒体（请求序号已变化），不再恢复旧队列，
+    // 但仍需启动定时保存任务。
+    final saved = _openGate.isCurrent(seq)
+        ? _storage
+            .readPlaylist()
+            .where((p) => p.isNotEmpty)
+            .where((p) => p.contains('://') || File(p).existsSync())
+            .toList()
+        : const <String>[];
     if (saved.isNotEmpty) {
       try {
-        await _player.open(
-          Playlist(saved.map(_mediaOf).toList(), index: 0),
-          play: false,
-        );
+        await _enqueueOpen(() async {
+          if (_disposed || !_openGate.isCurrent(seq)) return;
+          _skipNextPlayCount = true;
+          try {
+            await _player.open(
+              Playlist(saved.map(_mediaOf).toList(), index: 0),
+              play: false,
+            );
+          } catch (_) {
+            _skipNextPlayCount = false;
+            // 某些文件可能已被移除，忽略恢复失败。
+          }
+        });
       } catch (_) {
-        // 某些文件可能已被移除，忽略恢复失败。
+        _skipNextPlayCount = false;
       }
     }
     _ticker?.cancel();
     _ticker = Timer.periodic(const Duration(seconds: 5), (_) => _tick());
+  }
+
+  /// 耳机拔出 / 蓝牙断开：只暂停当前播放，不设置焦点归还后的自动恢复标记。
+  Future<void> handleBecomingNoisy() async {
+    if (_disposed) return;
+    _lifecycle.clearInterruption();
+    if (!_player.state.playing) return;
+    _saveCurrentResume();
+    try {
+      await _player.pause();
+    } catch (_) {}
   }
 
   /// 应用前后台切换：切后台立即保存并释放常亮；回前台不重复恢复播放队列。
@@ -52,7 +77,11 @@ extension PersistenceOps on PlayerController {
     final liveVolume = _player.state.volume;
     final volume =
         liveVolume > 0 ? liveVolume.clamp(0, 100).toDouble() : _settings.volume;
-    final rate = _player.state.rate;
+    final liveRate = _player.state.rate;
+    final temporary = _temporaryRate;
+    final rate = temporary != null && (liveRate - temporary).abs() < 0.01
+        ? _settings.rate
+        : liveRate;
     final mode =
         PlayerController._playlistModeToString(_player.state.playlistMode);
     final shuffle = _player.state.shuffle;

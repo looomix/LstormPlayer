@@ -67,9 +67,14 @@ String? pickLrcName(String mediaFileName, List<String> candidateNames) {
   final dot = lower.lastIndexOf('.');
   final base = dot <= 0 ? mediaFileName : mediaFileName.substring(0, dot);
   final exact = '$base.lrc'.toLowerCase();
-  final sorted = candidateNames.where((n) => n.toLowerCase().endsWith('.lrc')).toList();
-  for (final n in sorted) {
+  final full = '$lower.lrc';
+  final candidates =
+      candidateNames.where((n) => n.toLowerCase().endsWith('.lrc')).toList();
+  for (final n in candidates) {
     if (n.toLowerCase() == exact) return n;
+  }
+  for (final n in candidates) {
+    if (n.toLowerCase() == full) return n;
   }
   return null;
 }

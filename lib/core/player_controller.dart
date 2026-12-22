@@ -131,13 +131,15 @@ class PlayerController extends ChangeNotifier {
   final RequestGate _openGate = RequestGate();
   final RequestGate _trackGate = RequestGate();
   bool _softwareRetryInFlight = false;
+  bool _skipNextPlayCount = false;
   String _lastMediaPath = '';
   int _mediaToken = 0;
 
   Future<void> _openChain = Future<void>.value();
   Timer? _ticker;
   Timer? _skipTimer;
-  Timer? _fallbackResetTimer;
+  /// 非持久化临时倍速（长按 2× 加速）；定时同步设置时跳过它，避免被误写入磁盘。
+  double? _temporaryRate;
   Duration? _abStart;
   Duration? _abEnd;
 
@@ -169,6 +171,7 @@ class PlayerController extends ChangeNotifier {
   String? get error => _error;
   Stream<String> get notices => _notices.stream;
   bool get softwareFallback => _softwareFallback;
+  bool get isDisposed => _disposed;
   String get engineDescription =>
       'media_kit / libmpv（hwdec=$_hwDecodeMode${_softwareFallback ? '，${tr('已回退软解')}' : ''}）';
 
@@ -238,6 +241,7 @@ class PlayerController extends ChangeNotifier {
     if (prev.skinId != next.skinId ||
         prev.customSkinJson != next.customSkinJson ||
         prev.language != next.language) {
+      if (prev.language != next.language) setL10nLang(next.language);
       appearanceRevision.value++;
     }
     notifyListeners();
@@ -418,6 +422,13 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 串行执行会替换/修改 mpv 播放列表的异步操作，避免两次打开操作交叉执行。
+  Future<void> _enqueueOpen(Future<void> Function() action) {
+    final task = _openChain.then((_) => action());
+    _openChain = task.catchError((_) {});
+    return task;
+  }
+
   Future<void> _setMpv(String name, String value) async {
     final mpv = _mpv;
     if (mpv == null) return;
@@ -534,8 +545,6 @@ class PlayerController extends ChangeNotifier {
     _ticker = null;
     _skipTimer?.cancel();
     _skipTimer = null;
-    _fallbackResetTimer?.cancel();
-    _fallbackResetTimer = null;
     _saveCurrentResume();
     _storage.writeResume(_resume);
     _storage.writeSettings(_settings);

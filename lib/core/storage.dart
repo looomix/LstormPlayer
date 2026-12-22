@@ -33,6 +33,8 @@ class AppStorage {
   /// 去抖队列：合并高频写入（进度 / 统计 / 设置），退出或切后台时用 [flush] 强制落盘。
   final Map<String, String> _pending = <String, String>{};
   final Map<String, Timer> _timers = <String, Timer>{};
+  /// [SharedPreferences] 不可用时的纯内存回退，保证本次会话内读写仍然一致。
+  final Map<String, String> _memory = <String, String>{};
   final Set<String> _backedUpCorrupt = <String>{};
   static const Duration writeDebounce = Duration(milliseconds: 350);
 
@@ -58,11 +60,16 @@ class AppStorage {
     await _prefs?.setInt(_kSchema, schemaVersion);
   }
 
-  String? _getString(String key) => _pending[key] ?? _prefs?.getString(key);
+  String? _getString(String key) =>
+      _pending[key] ?? _prefs?.getString(key) ?? _memory[key];
 
   /// 去抖写入：同一键的连续写只保留最后一次，[_flushKey] 或 [flush] 时真正落盘。
-  Future<void> _setString(String key, String value, {bool immediate = false}) async {
-    if (_prefs == null) return;
+  Future<void> _setString(String key, String value,
+      {bool immediate = false}) async {
+    if (_prefs == null) {
+      _memory[key] = value;
+      return;
+    }
     _pending[key] = value;
     _timers.remove(key)?.cancel();
     if (immediate) return _flushKey(key);
@@ -93,13 +100,18 @@ class AppStorage {
       t.cancel();
     }
     _timers.clear();
+    // 把尚未落盘的写入交给事件循环完成，避免销毁时静默丢失最后一次状态。
+    for (final key in _pending.keys.toList()) {
+      unawaited(_flushKey(key));
+    }
   }
 
   /// 损坏的 JSON 原文另存到 `sp.corrupt.<key>`，便于事后排查，同时不阻塞读取回退默认值。
   void _backupCorrupt(String key, String raw) {
     if (!_backedUpCorrupt.add(key)) return;
     try {
-      unawaited(_prefs?.setString('sp.corrupt.$key', raw));
+      final future = _prefs?.setString('sp.corrupt.$key', raw);
+      if (future != null) unawaited(future.catchError((_) => false));
     } catch (_) {}
   }
 

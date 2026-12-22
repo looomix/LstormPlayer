@@ -12,7 +12,7 @@ void main() {
   group('品牌与合规', () {
     test('应用名、联系方式与发布链接', () {
       expect(kAppName, 'LstormPlayer');
-      expect(kAppVersion, '2.2.0');
+      expect(kAppVersion, '2.2.1');
       expect(kAppEmail, 'wu011111@gmail.com');
       expect(kAppReleasesUrl, 'https://github.com/looomix/LstormPlayer/releases');
       expect(kAppRepoUrl, 'https://github.com/looomix/LstormPlayer');
@@ -65,6 +65,12 @@ void main() {
       setL10nLang('ar');
       expect(tr('设置'), isNot('设置'));
       expect(isCurrentLtr, isFalse);
+      expect(
+        trArgs('已添加 {0} 个文件到播放列表', ['{1}']),
+        isNot(contains('{0}')),
+      );
+      setL10nLang('zh');
+      expect(trArgs('已添加 {0} 个文件到播放列表', ['{1}']), '已添加 {1} 个文件到播放列表');
       setL10nLang('unknown');
       expect(tr('设置'), '设置');
     });

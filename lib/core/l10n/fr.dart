@@ -173,6 +173,7 @@ const Map<String, String> kFr = {
   '书签（{0}）': 'Signets ({0})',
   '亮度 {0}%': 'Luminosité {0} %',
   '加载外挂字幕…': 'Charger un sous-titre…',
+  '外挂字幕加载失败': 'Échec du chargement des sous-titres externes',
   '双语双字幕叠加': 'Doubles sous-titres',
   '变速时保持音调': 'Conserver la hauteur en accélérant',
   '媒体库还是空的': 'Bibliothèque vide',

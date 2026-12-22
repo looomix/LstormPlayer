@@ -173,6 +173,7 @@ const Map<String, String> kEn = {
   '书签（{0}）': 'Bookmarks ({0})',
   '亮度 {0}%': 'Brightness {0}%',
   '加载外挂字幕…': 'Load subtitle…',
+  '外挂字幕加载失败': 'External subtitle failed to load',
   '双语双字幕叠加': 'Dual subtitles',
   '变速时保持音调': 'Keep pitch when speeding',
   '媒体库还是空的': 'Your library is empty',

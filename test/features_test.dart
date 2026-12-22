@@ -108,10 +108,14 @@ void main() {
       expect(lrcIndexAt(const [], 100), -1);
     });
 
-    test('pickLrcName 只匹配同名 .lrc', () {
+    test('pickLrcName 匹配同名与 <媒体名>.lrc，不误匹配其它文件', () {
       expect(
         pickLrcName('movie.mkv', ['movie.srt', 'movie.lrc', 'other.lrc']),
         'movie.lrc',
+      );
+      expect(
+        pickLrcName('movie.mkv', ['movie.mkv.lrc', 'movie2.lrc']),
+        'movie.mkv.lrc',
       );
       expect(pickLrcName('movie.mkv', ['movie2.lrc']), isNull);
     });
@@ -134,10 +138,20 @@ void main() {
       expect(encodingToSetting(d.encoding), 'gb18030');
     });
 
+    test('超长字幕采样不会在多字节字符中间截断', () {
+      final bytes = <int>[0x61, 0xE4, 0xBD, 0xA0, 0xE5, 0xA5, 0xBD];
+      final sample = subtitleEncodingSample(bytes, maxBytes: 2);
+      expect(sample, [0x61]);
+      expect(utf8.decode(sample), 'a');
+      expect(subtitleEncodingSample(bytes, maxBytes: 4), bytes.sublist(0, 4));
+    });
+
     test('UTF-16 BOM 与 encodingToSetting', () {
       expect(detectSubtitleEncoding([0xFF, 0xFE, 0x41, 0x00]).encoding, 'utf-16le');
       expect(encodingToSetting('gbk'), 'gb18030');
       expect(encodingToSetting('utf-8'), 'utf-8');
+      expect(encodingToSetting('utf-16le'), 'utf-16le');
+      expect(encodingToSetting('utf-16be'), 'utf-16be');
       expect(encodingToSetting('unknown'), 'auto');
     });
   });

@@ -346,6 +346,8 @@ const String kSkinEmerald = 'emerald';
 const String kSkinSunset = 'sunset';
 const String kSkinSakura = 'sakura';
 const String kSkinOcean = 'ocean';
+/// 自定义主题的皮肤 id 前缀（与 theme.dart 的 StormPalette.customPrefix 保持一致）。
+const String kCustomSkinPrefix = 'custom:';
 const List<String> kSkinIds = [
   kSkinClassicBlue,
   kSkinMidnight,
@@ -637,6 +639,19 @@ class AppSettings {
   static String _enum(Object? v, Set<String> allowed, String fallback) =>
       v is String && allowed.contains(v) ? v : fallback;
 
+  /// 皮肤 id：内置皮肤、旧版 `anniversary` 兼容值，以及导入的自定义皮肤 id。
+  static String _skinId(Object? v) {
+    if (v is! String) return kSkinClassicBlue;
+    if (kSkinIds.contains(v)) return v;
+    if (v == 'anniversary') return kSkinPorcelain;
+    if (v.startsWith(kCustomSkinPrefix) &&
+        v.length > kCustomSkinPrefix.length &&
+        v.length <= 64) {
+      return v;
+    }
+    return kSkinClassicBlue;
+  }
+
   static String _color(Object? v, String fallback) {
     if (v is! String || v.length != 6) return fallback;
     return RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(v) ? v.toUpperCase() : fallback;
@@ -653,11 +668,7 @@ class AppSettings {
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
         resumePlayback: _b(json['resumePlayback'], true),
         autoSubtitle: _b(json['autoSubtitle'], true),
-        skinId: kSkinIds.contains(json['skinId'])
-            ? json['skinId'] as String
-            : (json['skinId'] == 'anniversary'
-                ? kSkinPorcelain
-                : kSkinClassicBlue),
+        skinId: _skinId(json['skinId']),
         customSkinJson: _s(json['customSkinJson'], ''),
         language: _enum(json['language'], kLanguages, 'zh'),
         subtitleFontSize:

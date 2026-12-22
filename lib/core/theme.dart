@@ -205,7 +205,7 @@ class StormPalette extends ThemeExtension<StormPalette> {
   ];
 
   /// 自定义主题的 id 前缀，导入的 JSON 主题使用 `custom:<名称>` 形式。
-  static const String customPrefix = 'custom:';
+  static const String customPrefix = kCustomSkinPrefix;
 
   static bool isCustomId(String id) => id.startsWith(customPrefix);
 
@@ -269,9 +269,10 @@ class StormPalette extends ThemeExtension<StormPalette> {
       final label = rawLabel is String ? rawLabel.trim() : '';
       if (label.isEmpty || label.length > 40) return null;
       final rawDesc = m['description'];
-      final description = rawDesc is String && rawDesc.trim().isNotEmpty
-          ? rawDesc.trim()
-          : '用户导入的主题';
+      final desc = rawDesc is String ? rawDesc.trim() : '';
+      final description = desc.isEmpty
+          ? '用户导入的主题'
+          : (desc.length > 120 ? desc.substring(0, 120) : desc);
       return StormPalette(
         id: '$customPrefix$label',
         label: label,

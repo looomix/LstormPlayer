@@ -67,29 +67,39 @@ class _AppShellState extends State<AppShell> {
   Future<void> _openDroppedPaths(List<String> paths) async {
     if (paths.isEmpty) return;
     final media = <String>[];
+    String? subtitlePath;
     for (final path in paths) {
       try {
         if (Directory(path).existsSync()) {
           media.addAll(await scanMediaFolder(path));
         } else if (isMediaFile(path)) {
           media.add(path);
-        } else if (isSubtitleFile(path) && c.hasMedia) {
-          await c.loadExternalSubtitle(path);
-          _toast(trArgs('已加载字幕：{0}', [displayNameOf(path)]));
+        } else if (isSubtitleFile(path)) {
+          // 字幕延后到媒体打开之后再加载，避免拖入顺序导致遗漏。
+          subtitlePath = path;
         }
       } catch (_) {
         // 忽略无法访问的拖拽项。
       }
     }
-    if (!mounted || media.isEmpty) return;
-    if (!c.hasMedia) {
-      await c.openPaths(media);
-      if (!mounted) return;
-      _openPlayer();
-    } else {
-      await c.addPaths(media);
-      if (!mounted) return;
-      _toast(trArgs('已添加 {0} 个文件到播放列表', [media.length]));
+    if (!mounted) return;
+    if (media.isNotEmpty) {
+      if (!c.hasMedia) {
+        await c.openPaths(media);
+        if (!mounted) return;
+        _openPlayer();
+      } else {
+        await c.addPaths(media);
+        if (!mounted) return;
+        _toast(trArgs('已添加 {0} 个文件到播放列表', [media.length]));
+      }
+    }
+    if (subtitlePath != null && c.hasMedia) {
+      final loaded =
+          await c.loadExternalSubtitle(subtitlePath, secondary: false);
+      if (loaded && mounted) {
+        _toast(trArgs('已加载字幕：{0}', [displayNameOf(subtitlePath)]));
+      }
     }
   }
 

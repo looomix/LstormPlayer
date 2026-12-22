@@ -66,6 +66,8 @@ extension PlaylistOps on PlayerController {
           ..addAll(kept);
       }
       if (changed && !_disposed) notifyListeners();
+    } catch (_) {
+      // 平台查询失败（权限撤销 / provider 异常）时保持回退名称，不产生未捕获异步异常。
     } finally {
       _namePending.removeAll(need);
     }
@@ -100,20 +102,19 @@ extension PlaylistOps on PlayerController {
         ? resolved
         : (index < 0 ? 0 : (index >= valid.length ? valid.length - 1 : index));
     final seq = _openGate.begin();
+    _skipNextPlayCount = false;
     _error = null;
     _failedPaths.clear();
     _lastMediaPath = '';
     final list = valid.map(_mediaOf).toList();
-    final task = _openChain.then((_) async {
-      if (_disposed || !_openGate.isCurrent(seq)) return;
-      await _player.open(Playlist(list, index: start), play: true);
-      if (_disposed || !_openGate.isCurrent(seq)) return;
-      _persistPaths(valid);
-      notifyListeners();
-    });
-    _openChain = task.catchError((_) {});
     try {
-      await task;
+      await _enqueueOpen(() async {
+        if (_disposed || !_openGate.isCurrent(seq)) return;
+        await _player.open(Playlist(list, index: start), play: true);
+        if (_disposed || !_openGate.isCurrent(seq)) return;
+        _persistPaths(valid);
+        notifyListeners();
+      });
     } catch (e) {
       if (!_disposed && _openGate.isCurrent(seq)) {
         _error = trArgs('打开失败：{0}', [e.toString()]);
@@ -126,124 +127,184 @@ extension PlaylistOps on PlayerController {
   Future<void> addPaths(List<String> paths) async {
     final valid = dedupePaths(paths);
     if (valid.isEmpty) return;
-    for (final path in valid) {
-      await _player.add(_mediaOf(path));
-    }
-    if (!_player.state.playing && medias.length == valid.length) {
-      await _player.play();
-    }
-    _persistPlaylist();
-    notifyListeners();
+    await _enqueueOpen(() async {
+      if (_disposed) return;
+      // open() 刚完成时 mpv 事件可能尚未把新列表回写到 state，此时读取刚持久化的
+      // 播放列表作为逻辑基线，避免追加操作覆盖掉刚打开的队列。
+      var before = medias.map(uriOf).toList();
+      if (before.isEmpty) before = _storage.readPlaylist();
+      for (final path in valid) {
+        await _player.add(_mediaOf(path));
+      }
+      if (before.isEmpty && !_player.state.playing) {
+        await _player.play();
+      }
+      _persistPaths([...before, ...valid]);
+      notifyListeners();
+    });
   }
 
   Future<void> jumpTo(int index) async {
     if (index < 0 || index >= medias.length) return;
     final seq = _openGate.begin();
     _error = null;
-    await _player.jump(index);
-    if (_disposed || !_openGate.isCurrent(seq)) return;
+    await _enqueueOpen(() async {
+      if (_disposed || !_openGate.isCurrent(seq)) return;
+      if (index < 0 || index >= medias.length) return;
+      await _player.jump(index);
+    });
   }
 
   Future<void> removeAt(int index) async {
-    if (index < 0 || index >= medias.length) return;
-    if (index == currentIndex) {
-      _resume.remove(pathAt(index));
-    }
-    await _player.remove(index);
-    _persistPlaylist();
-    notifyListeners();
+    await _enqueueOpen(() async {
+      if (_disposed) return;
+      final before = medias.map(uriOf).toList();
+      if (index < 0 || index >= before.length) return;
+      final path = before[index];
+      if (index == currentIndex) _resume.remove(path);
+      await _player.remove(index);
+      final remaining = List<String>.of(before)..removeAt(index);
+      if (remaining.isEmpty) {
+        _resetCurrentMediaState();
+      }
+      _persistPaths(remaining);
+      notifyListeners();
+    });
   }
 
-  Future<void> clearPlaylist() async {
-    await _player.stop();
-    for (var i = medias.length - 1; i >= 0; i--) {
-      await _player.remove(i);
-    }
+  void _resetCurrentMediaState() {
+    _skipTimer?.cancel();
+    _skipTimer = null;
     _lastMediaPath = '';
     _mediaToken++;
     _error = null;
     _chapters = const [];
     _currentBookmarks = const [];
     _lyrics = const [];
+    _lyricIndex = -1;
+    _abStart = null;
+    _abEnd = null;
+    _rotation = 0;
+    _failedPaths.clear();
+  }
+
+  Future<void> _clearPlaylistInternal() async {
+    _skipTimer?.cancel();
+    _skipTimer = null;
+    await _player.stop();
+    final len = medias.length;
+    for (var i = len - 1; i >= 0; i--) {
+      await _player.remove(i);
+    }
+    _resetCurrentMediaState();
     _persistPaths(const <String>[]);
     notifyListeners();
   }
 
+  Future<void> clearPlaylist() async {
+    _openGate.invalidate();
+    await _enqueueOpen(() async {
+      if (_disposed) return;
+      await _clearPlaylistInternal();
+    });
+  }
+
   /// 调整播放列表顺序（拖拽排序）。
   Future<void> moveInPlaylist(int from, int to) async {
-    final len = medias.length;
-    if (from < 0 || from >= len || to < 0 || to >= len || from == to) return;
-    // media_kit 的 move(from, to) 语义：把 from 移到 to 的位置。
-    await _player.move(from, to);
-    _persistPlaylist();
-    notifyListeners();
+    await _enqueueOpen(() async {
+      if (_disposed) return;
+      final len = medias.length;
+      if (from < 0 || from >= len || to < 0 || to >= len || from == to) return;
+      // media_kit 的 move(from, to) 语义：把 from 移到 to 的位置。
+      await _player.move(from, to);
+      _persistPlaylist();
+      notifyListeners();
+    });
   }
 
   /// 按文件名 / 路径排序整个播放列表（保留当前播放项）。
   Future<void> sortPlaylist(PlaylistSort mode) async {
     if (mode == PlaylistSort.none || medias.length < 2) return;
-    final current = currentPath;
-    final sorted = sortPaths(medias.map(uriOf).toList(), mode);
-    final start = sorted.indexOf(current).clamp(0, sorted.length - 1);
-    final wasPlaying = _player.state.playing;
-    final pos = _player.state.position;
-    final seq = _openGate.begin();
-    await _player.open(
-      Playlist(sorted.map(_mediaOf).toList(), index: start),
-      play: wasPlaying,
-    );
-    if (pos > const Duration(seconds: 1)) {
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-      if (!_disposed && _openGate.isCurrent(seq)) await _player.seek(pos);
-    }
-    _persistPaths(sorted);
-    notifyListeners();
+    await _enqueueOpen(() async {
+      if (_disposed || mode == PlaylistSort.none || medias.length < 2) return;
+      final seq = _openGate.begin();
+      final before = medias.map(uriOf).toList();
+      final sorted = sortPaths(before, mode);
+      final current = currentPath;
+      final start = sorted.indexOf(current).clamp(0, sorted.length - 1);
+      final wasPlaying = _player.state.playing;
+      final pos = _player.state.position;
+      await _player.open(
+        Playlist(sorted.map(_mediaOf).toList(), index: start),
+        play: wasPlaying,
+      );
+      if (_disposed || !_openGate.isCurrent(seq)) return;
+      if (pos > const Duration(seconds: 1)) {
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        if (_disposed || !_openGate.isCurrent(seq)) return;
+        await _player.seek(pos);
+      }
+      if (_disposed || !_openGate.isCurrent(seq)) return;
+      _persistPaths(sorted);
+      notifyListeners();
+    });
   }
 
   /// 去重播放列表（保留首次出现项）。
   Future<void> dedupePlaylist() async {
-    final current = currentPath;
-    final before = medias.map(uriOf).toList();
-    final unique = dedupePaths(before);
-    if (unique.length == before.length) {
-      _notice(tr('播放列表没有重复项'));
-      return;
-    }
-    final removed = before.length - unique.length;
-    final start = unique.indexOf(current).clamp(0, unique.length - 1);
-    final wasPlaying = _player.state.playing;
-    await _player.open(
-      Playlist(unique.map(_mediaOf).toList(), index: start),
-      play: wasPlaying,
-    );
-    _persistPaths(unique);
-    notifyListeners();
-    _notice(trArgs('已移除 {0} 个重复项', [removed]));
+    await _enqueueOpen(() async {
+      if (_disposed) return;
+      final before = medias.map(uriOf).toList();
+      final unique = dedupePaths(before);
+      if (unique.length == before.length) {
+        _notice(tr('播放列表没有重复项'));
+        return;
+      }
+      final seq = _openGate.begin();
+      final removed = before.length - unique.length;
+      final current = currentPath;
+      final start = unique.indexOf(current).clamp(0, unique.length - 1);
+      final wasPlaying = _player.state.playing;
+      await _player.open(
+        Playlist(unique.map(_mediaOf).toList(), index: start),
+        play: wasPlaying,
+      );
+      if (_disposed || !_openGate.isCurrent(seq)) return;
+      _persistPaths(unique);
+      notifyListeners();
+      _notice(trArgs('已移除 {0} 个重复项', [removed]));
+    });
   }
 
-  /// 移除失效的本地文件。
+  /// 移除失效的本地文件（`content://` 等虚拟 URI 不在此处判定失效）。
   Future<void> removeMissingFromPlaylist() async {
-    final before = medias.map(uriOf).toList();
-    final current = currentPath;
-    final kept = removeMissingFiles(before, (p) => File(p).existsSync());
-    if (kept.length == before.length) {
-      _notice(tr('播放列表中没有失效文件'));
-      return;
-    }
-    final removed = before.length - kept.length;
-    if (kept.isEmpty) {
-      await clearPlaylist();
-      _notice(trArgs('已移除 {0} 个失效文件，播放列表已清空', [removed]));
-      return;
-    }
-    final start = kept.contains(current) ? kept.indexOf(current) : 0;
-    await _player.open(
-      Playlist(kept.map(_mediaOf).toList(), index: start),
-      play: _player.state.playing,
-    );
-    _persistPaths(kept);
-    notifyListeners();
-    _notice(trArgs('已移除 {0} 个失效文件', [removed]));
+    await _enqueueOpen(() async {
+      if (_disposed) return;
+      final before = medias.map(uriOf).toList();
+      final kept = removeMissingFiles(before, (p) => File(p).existsSync());
+      if (kept.length == before.length) {
+        _notice(tr('播放列表中没有失效文件'));
+        return;
+      }
+      final seq = _openGate.begin();
+      final removed = before.length - kept.length;
+      final current = currentPath;
+      if (kept.isEmpty) {
+        await _clearPlaylistInternal();
+        _notice(trArgs('已移除 {0} 个失效文件，播放列表已清空', [removed]));
+        return;
+      }
+      final start = kept.contains(current) ? kept.indexOf(current) : 0;
+      final wasPlaying = _player.state.playing;
+      await _player.open(
+        Playlist(kept.map(_mediaOf).toList(), index: start),
+        play: wasPlaying,
+      );
+      if (_disposed || !_openGate.isCurrent(seq)) return;
+      _persistPaths(kept);
+      notifyListeners();
+      _notice(trArgs('已移除 {0} 个失效文件', [removed]));
+    });
   }
 
   Future<void> toggleShuffle() async {

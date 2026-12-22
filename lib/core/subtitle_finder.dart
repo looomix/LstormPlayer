@@ -61,9 +61,11 @@ class SubtitleFinder {
       if (!nameLower.startsWith(baseLower)) continue;
 
       final rest = nameLower.substring(baseLower.length);
-      // 必须以分隔符结尾或直接是扩展名，避免 movie 匹配到 movie2.srt。
-      final isExact = rest.startsWith('.') && rest.indexOf('.', 1) == -1;
-      final tag = _extractTag(rest);
+      if (rest.isEmpty) continue;
+      // 必须以分隔符开头或直接是扩展名，避免 movie 匹配到 movie2.srt。
+      final isExact =
+          rest.startsWith('.') && rest.indexOf('.', 1) == -1;
+      final tag = isExact ? null : _extractTag(rest);
       if (!isExact && tag == null) continue;
 
       var score = 0;
@@ -71,7 +73,6 @@ class SubtitleFinder {
         score += 1000;
       } else {
         score += 600;
-        // isExact 为 false 时，上面已保证 tag != null。
         final tagText = tag!;
         if (preferredTags.contains(tagText)) score += 200;
         // 双语标记（同时包含中英）额外加分。
@@ -94,16 +95,21 @@ class SubtitleFinder {
     return bestName;
   }
 
-  /// 从 `rest`（base 之后的部分）提取语言/版本标记，例如 `.zh-CN.srt` → `zh-cn`。
+  /// 从 `rest`（base 之后的部分）提取语言/版本标记。
+  ///
+  /// 支持 `.zh-CN.srt`、`_chs.ass`、`-zh.srt`、`[zh].srt`、`(zh).srt` 等写法，
+  /// 返回规范化后的标记（例如 `.zh-CN.srt` → `zh-cn`、`[zh].srt` → `zh`）。
   static String? _extractTag(String rest) {
-    final firstDot = rest.indexOf('.');
     final lastDot = rest.lastIndexOf('.');
-    if (firstDot != 0 || lastDot <= firstDot) return null;
-    final middle = rest.substring(firstDot + 1, lastDot);
+    if (lastDot <= 0) return null;
+    var middle = rest.substring(0, lastDot);
     if (middle.isEmpty) return null;
-    // 去掉方括号、圆括号等装饰：`[chs]` → `chs`
-    final cleaned = middle.replaceAll(RegExp(r'[\[\]\(\)\s]'), '');
-    return cleaned.isEmpty ? null : cleaned;
+    // 仅接受分隔符 / 方括号 / 圆括号 / 空白开头的后缀，拒绝 movie2.srt。
+    if (!'._-[(（【 \t'.contains(middle[0])) return null;
+    // 去掉括号与空白，但保留 `_`、`&`、`+` 等双语连接符。
+    middle = middle.replaceAll(RegExp(r'[\[\]\(\)（）【】\s]'), '');
+    middle = middle.replaceAll(RegExp(r'^[._-]+|[._-]+$'), '');
+    return middle.isEmpty ? null : middle;
   }
 
   static int _formatBonus(String lowerName) {

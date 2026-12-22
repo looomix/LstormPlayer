@@ -76,9 +76,10 @@ String tr(String zh) {
 
 /// 翻译带 `{0}`、`{1}` 占位符的文案并填充参数。
 String trArgs(String zh, List<Object?> args) {
-  var out = tr(zh);
-  for (var i = 0; i < args.length; i++) {
-    out = out.replaceAll('{$i}', '${args[i]}');
-  }
-  return out;
+  // 单次正则替换，避免参数内容本身包含 `{1}` 等占位符时被二次替换。
+  return tr(zh).replaceAllMapped(RegExp(r'\{(\d+)\}'), (m) {
+    final idx = int.tryParse(m.group(1) ?? '');
+    if (idx == null || idx < 0 || idx >= args.length) return m.group(0)!;
+    return '${args[idx]}';
+  });
 }

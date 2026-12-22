@@ -79,17 +79,24 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val uri = extractViewUri(intent)
-        if (uri != null) {
-            pendingUri = uri
-            intentChannel?.invokeMethod("opened", uri)
+        val uri = extractViewUri(intent) ?: return
+        acceptViewUri(uri)
+        val channel = intentChannel
+        if (channel != null) {
+            // Dart 侧已就绪：直接推送，避免旧 URI 残留在 pendingUri 中。
+            pendingUri = null
+            channel.invokeMethod("opened", uri)
         }
     }
 
     private fun handleViewIntent(intent: Intent?) {
         val raw = extractViewUri(intent) ?: return
+        acceptViewUri(raw)
+    }
+
+    /// 记录外部打开 URI，并尽量申请持久化读权限（系统文件选择器授予的 content:// URI）。
+    private fun acceptViewUri(raw: String) {
         val uri = Uri.parse(raw)
-        // 尽量申请持久化读权限（系统文件选择器授予的 content:// URI）。
         if (uri.scheme == "content") {
             try {
                 contentResolver.takePersistableUriPermission(

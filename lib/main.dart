@@ -54,6 +54,7 @@ class _LstormBootstrapState extends State<_LstormBootstrap> {
       setL10nLang(controller.settings.language);
       if (!mounted) {
         controller.dispose();
+        storage.dispose();
         return;
       }
       _storage = storage;
@@ -63,6 +64,7 @@ class _LstormBootstrapState extends State<_LstormBootstrap> {
       unawaited(
         PlaybackService.init(
           onInterruption: controller.handleAudioInterruption,
+          onBecomingNoisy: controller.handleBecomingNoisy,
         ),
       );
       // 注意：必须先让首帧渲染，再恢复会话与桌面窗口。
@@ -75,7 +77,11 @@ class _LstormBootstrapState extends State<_LstormBootstrap> {
           unawaited(
             WindowService.init(
               saved: storage.readWindowBounds(),
-              onSave: storage.writeWindowBounds,
+              onSave: (bounds) async {
+                // 保存后立即落盘，避免关闭窗口时 350ms 去抖队列来不及写出。
+                await storage.writeWindowBounds(bounds);
+                await storage.flush();
+              },
             ),
           );
         }
@@ -153,16 +159,22 @@ Future<void> _bootstrapPlayback(
   await _bindExternalOpen(controller, args);
 }
 
+StreamSubscription<String>? _intentOpenSub;
+
 Future<void> _bindExternalOpen(
     PlayerController controller, List<String> args) async {
   try {
     final initialUri = await IntentService.takeInitialUri();
+    if (controller.isDisposed) return;
     if (initialUri != null && initialUri.isNotEmpty) {
       await controller.openPaths([initialUri]);
     }
-    IntentService.opened.listen((uri) {
-      if (uri.isEmpty) return;
-      if (isMediaFile(uri) || uri.contains('://')) {
+    await _intentOpenSub?.cancel();
+    _intentOpenSub = IntentService.opened.listen((uri) {
+      if (controller.isDisposed || uri.isEmpty) return;
+      if (isMediaFile(uri) ||
+          uri.startsWith('content://') ||
+          uri.startsWith('file://')) {
         controller.openPaths([uri]);
       }
     });
@@ -198,8 +210,8 @@ class _LstormPlayerAppState extends State<LstormPlayerApp> {
       onHide: _flush,
       onDetach: _flush,
       onExitRequested: () async {
-        await widget.controller.flush();
         if (isDesktopPlatform) await WindowService.saveBounds();
+        await widget.controller.flush();
         return AppExitResponse.exit;
       },
     );
@@ -207,13 +219,18 @@ class _LstormPlayerAppState extends State<LstormPlayerApp> {
 
   Future<void> _flush() => widget.controller.flush();
 
-  Future<void> _onPause() => widget.controller.handleAppLifecycle(true);
+  Future<void> _onPause() async {
+    await widget.controller.handleAppLifecycle(true);
+    await widget.controller.flush();
+  }
 
   Future<void> _onResume() => widget.controller.handleAppLifecycle(false);
 
   @override
   void dispose() {
     _lifecycle?.dispose();
+    unawaited(_intentOpenSub?.cancel());
+    _intentOpenSub = null;
     widget.controller.dispose();
     super.dispose();
   }
@@ -243,7 +260,7 @@ class _LstormPlayerAppState extends State<LstormPlayerApp> {
             debugShowCheckedModeBanner: false,
             locale: locale,
             supportedLocales: [
-              for (final code in kLanguageList) Locale(code),
+              for (final code in kLanguageList) localeForLanguage(code),
             ],
             localizationsDelegates: const [
               GlobalMaterialLocalizations.delegate,

@@ -113,11 +113,31 @@ EncodingDetection detectSubtitleEncoding(List<int> bytes) {
   );
 }
 
+/// 截取用于编码探测的文件头部样本，避免在 UTF-8 多字节字符中间截断造成误判。
+List<int> subtitleEncodingSample(List<int> bytes, {int maxBytes = 262144}) {
+  if (bytes.length <= maxBytes) return bytes;
+  var end = maxBytes;
+  // 回退到当前 UTF-8 字符的起始字节；若该字符被截断则一并舍弃。
+  var start = end - 1;
+  while (start >= 0 && end - start < 4 && (bytes[start] & 0xC0) == 0x80) {
+    start--;
+  }
+  if (start >= 0) {
+    final lead = bytes[start];
+    final need = lead >= 0xF0
+        ? 4
+        : (lead >= 0xE0 ? 3 : (lead >= 0xC0 ? 2 : 1));
+    if (end - start < need) end = start;
+  }
+  return bytes.sublist(0, end);
+}
+
 /// 把 `sub-codepage` 属性值转换为可选编码列表中的 id。
 String encodingToSetting(String detected) => switch (detected) {
       'utf-8' => 'utf-8',
       'gb18030' || 'gbk' || 'gb2312' => 'gb18030',
       'big5' => 'big5',
       'shift_jis' => 'shift_jis',
+      'utf-16le' || 'utf-16be' => detected,
       _ => 'auto',
     };

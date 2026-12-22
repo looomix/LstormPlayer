@@ -237,10 +237,8 @@ class _SettingsTabState extends State<SettingsTab> with BusyGuard {
                                 ),
                               );
                               final subtitleField = _SelectField<String>(
-                                value: kLanguages.contains(
-                                            s.preferredSubtitleLang) ||
-                                        const {'ja', 'ko', ''}
-                                            .contains(s.preferredSubtitleLang)
+                                value: const {'zh', 'en', 'ja', ''}
+                                        .contains(s.preferredSubtitleLang)
                                     ? s.preferredSubtitleLang
                                     : 'zh',
                                 icon: Icons.subtitles_rounded,
@@ -326,10 +324,10 @@ class _SettingsTabState extends State<SettingsTab> with BusyGuard {
                       label: tr('音频延迟'),
                       valueText: trArgs('{0} 秒',
                           [(s.audioDelayMs / 1000).toStringAsFixed(2)]),
-                      min: -5,
-                      max: 5,
+                      min: -10,
+                      max: 10,
                       divisions: 200,
-                      value: (s.audioDelayMs / 1000).clamp(-5, 5).toDouble(),
+                      value: (s.audioDelayMs / 1000).clamp(-10, 10).toDouble(),
                       onChanged: (v) => controller.setAudioDelayMs(v * 1000),
                     ),
                   ],
@@ -414,30 +412,30 @@ class _SettingsTabState extends State<SettingsTab> with BusyGuard {
                     _SliderRow(
                       label: tr('字幕字号'),
                       valueText: '${s.subtitleFontSize.round()}',
-                      min: 14,
-                      max: 44,
-                      divisions: 30,
-                      value: s.subtitleFontSize.clamp(14, 44).toDouble(),
+                      min: 12,
+                      max: 48,
+                      divisions: 36,
+                      value: s.subtitleFontSize.clamp(12, 48).toDouble(),
                       onChanged: controller.setSubtitleFontSize,
                     ),
                     _SliderRow(
                       label: tr('字幕位置（距底部）'),
                       valueText: '${s.subtitleBottom.round()}',
-                      min: 24,
-                      max: 260,
-                      divisions: 59,
-                      value: s.subtitleBottom.clamp(24, 260).toDouble(),
+                      min: 0,
+                      max: 300,
+                      divisions: 60,
+                      value: s.subtitleBottom.clamp(0, 300).toDouble(),
                       onChanged: controller.setSubtitleBottom,
                     ),
                     _SliderRow(
                       label: tr('字幕延迟'),
                       valueText: trArgs('{0} 秒',
                           [(s.subtitleDelayMs / 1000).toStringAsFixed(1)]),
-                      min: -10,
-                      max: 10,
-                      divisions: 200,
+                      min: -30,
+                      max: 30,
+                      divisions: 300,
                       value:
-                          (s.subtitleDelayMs / 1000).clamp(-10, 10).toDouble(),
+                          (s.subtitleDelayMs / 1000).clamp(-30, 30).toDouble(),
                       onChanged: (v) => controller.setSubtitleDelayMs(v * 1000),
                     ),
                     _SliderRow(
@@ -1367,7 +1365,7 @@ class _SkinOptionRow extends StatelessWidget {
             palette.accentAlt,
           ])
             Padding(
-              padding: const EdgeInsets.only(left: 4),
+              padding: const EdgeInsetsDirectional.only(start: 4),
               child: Container(
                 width: 10,
                 height: 10,
@@ -1401,7 +1399,7 @@ class _SelectField<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = StormPalette.of(context);
     return Container(
-      height: 44,
+      height: 48,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: p.background,

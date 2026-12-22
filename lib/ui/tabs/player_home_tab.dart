@@ -138,7 +138,7 @@ class _PlayerHomeTabState extends State<PlayerHomeTab> with BusyGuard {
           if (!context.mounted) return;
           if (count > 0) {
             _toast(context, trArgs('已从 M3U 导入 {0} 个条目', [count]));
-            if (!c.hasMedia) return;
+            widget.onOpenPlayer();
           }
         } catch (e) {
           if (context.mounted) _toast(context, trArgs('M3U 导入失败：{0}', [e]));
@@ -296,19 +296,29 @@ class _PlayerHomeTabState extends State<PlayerHomeTab> with BusyGuard {
         ),
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 12, 4),
-          child: Row(
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 2,
             children: [
-              Icon(Icons.queue_music_rounded, size: 18, color: p.accent),
-              const SizedBox(width: 6),
-              Text(
-                trArgs('播放列表（{0}）', [medias.length]),
-                style: TextStyle(
-                  color: p.textPrimary,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.queue_music_rounded, size: 18, color: p.accent),
+                  const SizedBox(width: 6),
+                  Text(
+                    trArgs('播放列表（{0}）', [medias.length]),
+                    style: TextStyle(
+                      color: p.textPrimary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
-              const Spacer(),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
               IconButton(
                 tooltip: tr('添加文件'),
                 icon: const Icon(Icons.add_rounded, size: 20),
@@ -374,6 +384,8 @@ class _PlayerHomeTabState extends State<PlayerHomeTab> with BusyGuard {
                   PopupMenuItem(value: 'clear', child: Text(tr('清空列表'))),
                 ],
               ),
+                ],
+              ),
             ],
           ),
         ),
@@ -384,9 +396,11 @@ class _PlayerHomeTabState extends State<PlayerHomeTab> with BusyGuard {
               Icon(Icons.drag_indicator_rounded,
                   size: 14, color: p.textSecondary),
               const SizedBox(width: 4),
-              Text(
-                tr('拖动右侧手柄可调整播放顺序'),
-                style: TextStyle(color: p.textSecondary, fontSize: 11),
+              Expanded(
+                child: Text(
+                  tr('拖动右侧手柄可调整播放顺序'),
+                  style: TextStyle(color: p.textSecondary, fontSize: 11),
+                ),
               ),
             ],
           ),
@@ -668,14 +682,15 @@ class _FeatureGrid extends StatelessWidget {
 
   final StormPalette palette;
 
-  static final List<(IconData, String, String)> _features = [
-    (Icons.speed_rounded, tr('全格式硬解'), 'MP4/MKV/RMVB/FLV/TS…'),
-    (Icons.subtitles_rounded, tr('同名字幕'), tr('自动匹配 SRT/ASS/双语')),
-    (Icons.history_rounded, tr('续播记忆'), tr('下次打开接着看')),
-    (Icons.auto_awesome_rounded, tr('画质增强'), tr('色彩/锐化/反交错')),
-    (Icons.picture_in_picture_alt_rounded, tr('画中画'), tr('手机端小窗播放')),
-    (Icons.touch_app_rounded, tr('手势控制'), tr('亮度/音量/进度')),
-  ];
+  // 每次构建时取当前语言文案；不能缓存为 static final，否则切换语言后不会刷新。
+  static List<(IconData, String, String)> get _features => [
+        (Icons.speed_rounded, tr('全格式硬解'), 'MP4/MKV/RMVB/FLV/TS…'),
+        (Icons.subtitles_rounded, tr('同名字幕'), tr('自动匹配 SRT/ASS/双语')),
+        (Icons.history_rounded, tr('续播记忆'), tr('下次打开接着看')),
+        (Icons.auto_awesome_rounded, tr('画质增强'), tr('色彩/锐化/反交错')),
+        (Icons.picture_in_picture_alt_rounded, tr('画中画'), tr('手机端小窗播放')),
+        (Icons.touch_app_rounded, tr('手势控制'), tr('亮度/音量/进度')),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -754,9 +769,11 @@ class _NowPlayingCard extends StatelessWidget {
         ),
         border: Border.all(color: p.accent.withValues(alpha: 0.35)),
       ),
-      child: Row(
-        children: [
-          Container(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+          final compact = constraints.maxWidth < 420 || textScale > 1.25;
+          final playButton = Container(
             width: 52,
             height: 52,
             decoration: BoxDecoration(
@@ -786,80 +803,103 @@ class _NowPlayingCard extends StatelessWidget {
                 );
               },
             ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  controller.hasMedia
-                      ? controller.displayNameFor(controller.currentPath)
-                      : tr('未在播放'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: p.textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
+          );
+          final info = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                controller.hasMedia
+                    ? controller.displayNameFor(controller.currentPath)
+                    : tr('未在播放'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: p.textPrimary,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
                 ),
-                const SizedBox(height: 4),
-                StreamBuilder<Duration>(
-                  stream: player.stream.position,
-                  initialData: player.state.position,
-                  builder: (context, posSnap) {
-                    return StreamBuilder<Duration>(
-                      stream: player.stream.duration,
-                      initialData: player.state.duration,
-                      builder: (context, durSnap) {
-                        final pos = posSnap.data ?? Duration.zero;
-                        final dur = durSnap.data ?? Duration.zero;
-                        final progress = dur.inMilliseconds > 0
-                            ? (pos.inMilliseconds / dur.inMilliseconds)
-                                .clamp(0.0, 1.0)
-                            : 0.0;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: LinearProgressIndicator(
-                                value: progress,
-                                minHeight: 4,
-                                backgroundColor: p.surfaceAlt,
-                                color: p.accent,
-                              ),
+              ),
+              const SizedBox(height: 4),
+              StreamBuilder<Duration>(
+                stream: player.stream.position,
+                initialData: player.state.position,
+                builder: (context, posSnap) {
+                  return StreamBuilder<Duration>(
+                    stream: player.stream.duration,
+                    initialData: player.state.duration,
+                    builder: (context, durSnap) {
+                      final pos = posSnap.data ?? Duration.zero;
+                      final dur = durSnap.data ?? Duration.zero;
+                      final progress = dur.inMilliseconds > 0
+                          ? (pos.inMilliseconds / dur.inMilliseconds)
+                              .clamp(0.0, 1.0)
+                          : 0.0;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              value: progress,
+                              minHeight: 4,
+                              backgroundColor: p.surfaceAlt,
+                              color: p.accent,
                             ),
-                            const SizedBox(height: 5),
-                            Text(
-                              '${formatDuration(pos)} / ${formatDuration(dur)}',
-                              style: TextStyle(
-                                color: p.textSecondary,
-                                fontSize: 11,
-                              ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            '${formatDuration(pos)} / ${formatDuration(dur)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: p.textSecondary,
+                              fontSize: 11,
                             ),
-                          ],
-                        );
-                      },
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          FilledButton.icon(
+                          ),
+                        ],
+                      );
+                    },
+                  );
+                },
+              ),
+            ],
+          );
+          final openButton = FilledButton.icon(
             onPressed: onOpenPlayer,
             icon: const Icon(Icons.open_in_full_rounded, size: 16),
-            label: Text(tr('进入播放页')),
+            label: Text(tr('进入播放页'), maxLines: 1, overflow: TextOverflow.ellipsis),
             style: FilledButton.styleFrom(
               backgroundColor: p.accent,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             ),
-          ),
-        ],
+          );
+          if (compact) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    playButton,
+                    const SizedBox(width: 14),
+                    Expanded(child: info),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                openButton,
+              ],
+            );
+          }
+          return Row(
+            children: [
+              playButton,
+              const SizedBox(width: 14),
+              Expanded(child: info),
+              const SizedBox(width: 10),
+              openButton,
+            ],
+          );
+        },
       ),
     );
   }

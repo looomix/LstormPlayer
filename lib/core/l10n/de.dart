@@ -173,6 +173,7 @@ const Map<String, String> kDe = {
   '书签（{0}）': 'Lesezeichen ({0})',
   '亮度 {0}%': 'Helligkeit {0}%',
   '加载外挂字幕…': 'Untertitel laden…',
+  '外挂字幕加载失败': 'Externe Untertitel konnten nicht geladen werden',
   '双语双字幕叠加': 'Doppelte Untertitel',
   '变速时保持音调': 'Tonhöhe beim Beschleunigen halten',
   '媒体库还是空的': 'Mediathek ist leer',

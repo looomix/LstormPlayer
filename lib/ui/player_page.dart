@@ -72,6 +72,7 @@ class _PlayerPageState extends State<PlayerPage> {
 
   // 长按倍速
   bool _longPressing = false;
+  bool _autoPip = false;
   double _rateBeforeLongPress = 1.0;
 
   PlayerController get c => widget.controller;
@@ -83,12 +84,8 @@ class _PlayerPageState extends State<PlayerPage> {
     _noticeSub = c.notices.listen((msg) {
       if (mounted) _toast(msg);
     });
-    _playingSub = player.stream.playing.listen((playing) {
-      if (PipService.isSupported) PipService.setAutoPip(playing);
-    });
-    if (PipService.isSupported) {
-      PipService.setAutoPip(player.state.playing);
-    }
+    _playingSub = player.stream.playing.listen(_syncAutoPip);
+    _syncAutoPip(player.state.playing);
     _showControls();
   }
 
@@ -98,6 +95,11 @@ class _PlayerPageState extends State<PlayerPage> {
     _hudTimer?.cancel();
     _noticeSub?.cancel();
     _playingSub?.cancel();
+    // 离开播放页后关闭自动画中画，避免返回首页/后台时进入空白的画中画窗口。
+    if (PipService.isSupported && _autoPip) {
+      _autoPip = false;
+      unawaited(PipService.setAutoPip(false));
+    }
     _focusNode.dispose();
     if (!isDesktopPlatform && _immersive) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -111,9 +113,15 @@ class _PlayerPageState extends State<PlayerPage> {
     // 若在长按倍速期间离开播放页，恢复原始倍速。
     if (_longPressing) {
       _longPressing = false;
-      c.setRate(_rateBeforeLongPress);
+      unawaited(c.setRate(_rateBeforeLongPress, persist: false));
     }
     super.dispose();
+  }
+
+  void _syncAutoPip(bool playing) {
+    if (!PipService.isSupported || _autoPip == playing) return;
+    _autoPip = playing;
+    unawaited(PipService.setAutoPip(playing));
   }
 
   // ---------------------------------------------------------------------------
@@ -442,16 +450,24 @@ class _PlayerPageState extends State<PlayerPage> {
     if (_longPressing) return;
     _longPressing = true;
     _rateBeforeLongPress = player.state.rate;
-    c.setRate(2.0);
+    // 临时 2× 加速不写入持久设置，退出应用后仍保持用户原本的倍速。
+    c.setRate(2.0, persist: false);
     _showHud(Icons.fast_forward_rounded, tr('2.0x 倍速中（松手恢复）'), sticky: true);
   }
 
   void _onLongPressEnd(LongPressEndDetails details) {
     if (!_longPressing) return;
     _longPressing = false;
-    c.setRate(_rateBeforeLongPress);
+    c.setRate(_rateBeforeLongPress, persist: false);
     _hideHudSoon();
     _showControls();
+  }
+
+  void _onLongPressCancel() {
+    if (!_longPressing) return;
+    _longPressing = false;
+    c.setRate(_rateBeforeLongPress, persist: false);
+    _hideHudSoon();
   }
 
   // ---------------------------------------------------------------------------
@@ -459,7 +475,13 @@ class _PlayerPageState extends State<PlayerPage> {
   // ---------------------------------------------------------------------------
 
   Future<void> _takeScreenshot() async {
-    final bytes = await c.screenshot();
+    final List<int>? bytes;
+    try {
+      bytes = await c.screenshot();
+    } catch (_) {
+      if (mounted) _toast(tr('当前画面无法截图（需要正在播放视频）'));
+      return;
+    }
     if (!mounted) return;
     if (bytes == null || bytes.isEmpty) {
       _toast(tr('当前画面无法截图（需要正在播放视频）'));
@@ -525,7 +547,7 @@ class _PlayerPageState extends State<PlayerPage> {
       case TrackSheetResult.pickSubtitle:
         await _pickSubtitle();
       case TrackSheetResult.openDisplaySettings:
-        await _showDisplaySettings(initialTab: 1);
+        await _showDisplaySettings(initialTab: 2);
     }
   }
 
@@ -552,15 +574,22 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   Future<void> _pickSubtitle({bool secondary = false}) async {
-    final result = await FilePicker.platform.pickFiles(
-      allowMultiple: false,
-      type: FileType.custom,
-      allowedExtensions: kSubtitleExtensions.toList(),
-    );
-    final path = result?.files.single.path;
+    String? path;
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        allowMultiple: false,
+        type: FileType.custom,
+        allowedExtensions: kSubtitleExtensions.toList(),
+      );
+      final files = result?.files ?? const [];
+      if (files.isNotEmpty) path = files.first.path;
+    } catch (_) {
+      if (mounted) _toast(tr('外挂字幕加载失败'));
+      return;
+    }
     if (path == null) return;
-    await c.loadExternalSubtitle(path, secondary: secondary);
-    if (!mounted) return;
+    final loaded = await c.loadExternalSubtitle(path, secondary: secondary);
+    if (!mounted || !loaded) return;
     _toast(
       secondary
           ? trArgs('已加载第二字幕：{0}', [displayNameOf(path)])
@@ -577,13 +606,13 @@ class _PlayerPageState extends State<PlayerPage> {
         final palette = StormPalette.of(ctx);
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: const EdgeInsets.only(left: 6, bottom: 10),
+                  padding: const EdgeInsetsDirectional.only(start: 6, bottom: 10),
                   child: Text(
                     tr('播放速度'),
                     style: TextStyle(
@@ -630,9 +659,9 @@ class _PlayerPageState extends State<PlayerPage> {
               final bookmarks = c.bookmarksForCurrent;
               final posMs = player.state.position.inMilliseconds;
               final currentChapter =
-                  chapters.isEmpty ? -1 : _chapterIndex(chapters, posMs);
+                  chapterIndexAt(chapters, posMs);
               return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 20),
                 children: [
                   Row(
                     children: [
@@ -774,18 +803,6 @@ class _PlayerPageState extends State<PlayerPage> {
     );
   }
 
-  int _chapterIndex(List<Chapter> chapters, int posMs) {
-    var idx = -1;
-    for (var i = 0; i < chapters.length; i++) {
-      if (chapters[i].startMs <= posMs) {
-        idx = i;
-      } else {
-        break;
-      }
-    }
-    return idx;
-  }
-
   Future<void> _addFiles() async {
     final List<String> paths;
     if (DevicePicker.isSupported) {
@@ -821,7 +838,7 @@ class _PlayerPageState extends State<PlayerPage> {
               return Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 8, 8),
+                    padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 8, 8),
                     child: Row(
                       children: [
                         Icon(Icons.queue_music_rounded,
@@ -977,6 +994,7 @@ class _PlayerPageState extends State<PlayerPage> {
                     onDoubleTap: _onDoubleTap,
                     onLongPressStart: _onLongPressStart,
                     onLongPressEnd: _onLongPressEnd,
+                    onLongPressCancel: _onLongPressCancel,
                     onPanStart: _onPanStart,
                     onPanUpdate: _onPanUpdate,
                     onPanEnd: _onPanEnd,
@@ -1107,8 +1125,8 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   Widget _buildLyricsOverlay(StormPalette palette) {
-    return Positioned(
-      right: 16,
+    return PositionedDirectional(
+      end: 16,
       bottom: 132,
       child: IgnorePointer(
         child: StreamBuilder<Duration>(
@@ -1175,22 +1193,21 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   Widget _buildStatsOsd(StormPalette palette) {
-    return Positioned(
-      left: 12,
+    return PositionedDirectional(
+      start: 12,
       top: 64,
       child: IgnorePointer(
-        child: StreamBuilder<bool>(
-          stream: player.stream.buffering,
-          builder: (context, _) {
+        child: StreamBuilder<Duration>(
+          stream: player.stream.position,
+          initialData: player.state.position,
+          builder: (context, posSnap) {
             final s = c.settings;
             final w = player.state.width ?? 0;
             final h = player.state.height ?? 0;
-            final pos = player.state.position;
+            final pos = posSnap.data ?? player.state.position;
             final dur = player.state.duration;
             final stat = c.statFor(c.currentPath);
-            final chapterIdx = c.chapters.isEmpty
-                ? -1
-                : _chapterIndex(c.chapters, pos.inMilliseconds);
+            final chapterIdx = chapterIndexAt(c.chapters, pos.inMilliseconds);
             final lines = <String>[
               trArgs('分辨率: {0}', [w > 0 && h > 0 ? '${w}x$h' : '—']),
               trArgs(
@@ -1260,7 +1277,7 @@ class _PlayerPageState extends State<PlayerPage> {
             color: const Color(0xE6B3261E),
             borderRadius: BorderRadius.circular(12),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 4, 8),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1374,25 +1391,6 @@ class _PlayerPageState extends State<PlayerPage> {
               tooltip: tr('迷你模式'),
               onTap: _enterMini,
             ),
-          ] else ...[
-            _OverlayIconButton(
-              icon: Icons.tune_rounded,
-              tooltip: tr('画面与字幕'),
-              onTap: () => _showDisplaySettings(),
-            ),
-            if (PipService.isSupported)
-              _OverlayIconButton(
-                icon: Icons.picture_in_picture_alt_rounded,
-                tooltip: tr('画中画'),
-                onTap: _enterPip,
-              ),
-            _OverlayIconButton(
-              icon: c.isFavorite(c.currentPath)
-                  ? Icons.favorite_rounded
-                  : Icons.favorite_border_rounded,
-              tooltip: c.isFavorite(c.currentPath) ? tr('取消收藏') : tr('收藏'),
-              onTap: () => c.toggleFavorite(c.currentPath),
-            ),
           ],
           _OverlayIconButton(
             icon: Icons.subtitles_outlined,
@@ -1427,6 +1425,12 @@ class _PlayerPageState extends State<PlayerPage> {
               icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
               onSelected: (value) {
                 switch (value) {
+                  case 'display':
+                    _showDisplaySettings();
+                  case 'pip':
+                    _enterPip();
+                  case 'favorite':
+                    c.toggleFavorite(c.currentPath);
                   case 'rotate':
                     _rotateWithHud();
                   case 'chapters':
@@ -1442,6 +1446,17 @@ class _PlayerPageState extends State<PlayerPage> {
                 }
               },
               itemBuilder: (ctx) => [
+                PopupMenuItem(
+                    value: 'display', child: Text(tr('画面与字幕'))),
+                if (PipService.isSupported)
+                  PopupMenuItem(value: 'pip', child: Text(tr('画中画'))),
+                PopupMenuItem(
+                  value: 'favorite',
+                  child: Text(
+                    c.isFavorite(c.currentPath) ? tr('取消收藏') : tr('收藏'),
+                  ),
+                ),
+                const PopupMenuDivider(),
                 PopupMenuItem(value: 'rotate', child: Text(tr('旋转画面 90°'))),
                 PopupMenuItem(value: 'chapters', child: Text(tr('章节与书签'))),
                 PopupMenuItem(value: 'stats', child: Text(tr('播放统计信息'))),
@@ -1476,7 +1491,7 @@ class _PlayerPageState extends State<PlayerPage> {
 
   Widget _buildBottomBar(StormPalette palette) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(10, 0, 10, 8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

@@ -173,6 +173,7 @@ const Map<String, String> kEs = {
   '书签（{0}）': 'Marcadores ({0})',
   '亮度 {0}%': 'Brillo {0}%',
   '加载外挂字幕…': 'Cargar subtítulo…',
+  '外挂字幕加载失败': 'No se pudo cargar el subtítulo externo',
   '双语双字幕叠加': 'Subtítulos dobles',
   '变速时保持音调': 'Mantener tono al acelerar',
   '媒体库还是空的': 'La biblioteca está vacía',

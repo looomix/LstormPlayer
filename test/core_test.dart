@@ -77,6 +77,18 @@ void main() {
       expect(s.playlistMode, 'none');
     });
 
+    test('自定义皮肤 id 在 JSON 往返后保留，非法值回退默认', () {
+      const id = '$kCustomSkinPrefix${'我的主题'}';
+      final tooLong = '$kCustomSkinPrefix${'a' * 64}';
+      final custom = AppSettings.fromJson({'skinId': id});
+      expect(custom.skinId, id);
+      expect(AppSettings.fromJson({'skinId': kCustomSkinPrefix}).skinId,
+          kSkinClassicBlue);
+      expect(AppSettings.fromJson({'skinId': tooLong}).skinId, kSkinClassicBlue);
+      expect(AppSettings.fromJson({'skinId': 'anniversary'}).skinId,
+          kSkinPorcelain);
+    });
+
     test('presetId 与 applyPreset', () {
       const s = AppSettings();
       expect(s.presetId, 'standard');
@@ -114,6 +126,19 @@ void main() {
         SubtitleFinder.pickBest('movie.mkv', ['movie.zh-CN.srt']),
         'movie.zh-CN.srt',
       );
+    });
+
+    test('支持下划线、方括号、圆括号与连字符等语言标签形式', () {
+      expect(SubtitleFinder.pickBest('movie.mkv', ['movie_zh.srt']),
+          'movie_zh.srt');
+      expect(SubtitleFinder.pickBest('movie.mkv', ['movie[zh].srt']),
+          'movie[zh].srt');
+      expect(SubtitleFinder.pickBest('movie.mkv', ['movie(chs).srt']),
+          'movie(chs).srt');
+      expect(SubtitleFinder.pickBest('movie.mkv', ['movie-jpn.ass']),
+          'movie-jpn.ass');
+      expect(SubtitleFinder.pickBest('movie.mkv', ['movie2019.zh.srt']),
+          isNull);
     });
 
     test('不会误匹配同前缀的其它影片', () {
@@ -164,6 +189,15 @@ void main() {
 
       await storage.writeRecent(['/a.mp4']);
       expect(storage.readRecent(), ['/a.mp4']);
+    });
+
+    test('SharedPreferences 不可用时使用内存回退且读写一致', () async {
+      final storage = AppStorage(null);
+      await storage.writeSettings(const AppSettings(language: 'ja'));
+      await storage.writePlaylist(const ['/tmp/a.mkv', '/tmp/b.mp4']);
+      expect(storage.readSettings().language, 'ja');
+      expect(storage.readPlaylist(), ['/tmp/a.mkv', '/tmp/b.mp4']);
+      expect(storage.hasPendingWrites, isFalse);
     });
 
     test('损坏的数据不会抛异常，退回默认值', () async {

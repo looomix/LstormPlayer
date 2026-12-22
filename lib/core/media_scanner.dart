@@ -89,8 +89,12 @@ MediaScanTask startMediaFolderScan(String root) {
     }
   });
 
-  Isolate.spawn<List<Object?>>(_scanIsolateEntry, <Object?>[receivePort.sendPort, root])
-      .then((iso) {
+  Isolate.spawn<List<Object?>>(
+    _scanIsolateEntry,
+    <Object?>[receivePort.sendPort, root],
+    // isolate 异常退出（未发送结果）时也会收到 null，避免扫描任务永远挂起。
+    onExit: receivePort.sendPort,
+  ).then((iso) {
     if (finished || done.isCompleted) {
       iso.kill(priority: Isolate.immediate);
     } else {

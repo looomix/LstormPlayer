@@ -34,7 +34,7 @@ class VideoSettingsSheet extends StatelessWidget {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 8, 0),
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 8, 0),
             child: Row(
               children: [
                 Icon(Icons.tune_rounded, size: 20, color: p.accent),
@@ -95,7 +95,7 @@ class VideoSettingsSheet extends StatelessWidget {
     final abStart = controller.abStart;
     final abEnd = controller.abEnd;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 24),
       children: [
         _GroupTitle(tr('画质预设')),
         Wrap(
@@ -329,13 +329,13 @@ class VideoSettingsSheet extends StatelessWidget {
     final p = StormPalette.of(context);
     final s = controller.settings;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 24),
       children: [
         _SheetSlider(
           label: tr('音频延迟'),
-          value: (s.audioDelayMs / 1000).clamp(-5, 5).toDouble(),
-          min: -5,
-          max: 5,
+          value: (s.audioDelayMs / 1000).clamp(-10, 10).toDouble(),
+          min: -10,
+          max: 10,
           valueText: '${(s.audioDelayMs / 1000).toStringAsFixed(2)}s',
           onChanged: (v) => controller.setAudioDelayMs(v * 1000),
         ),
@@ -412,29 +412,29 @@ class VideoSettingsSheet extends StatelessWidget {
     final p = StormPalette.of(context);
     final s = controller.settings;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 24),
       children: [
         _SheetSlider(
           label: tr('字号'),
-          value: s.subtitleFontSize.clamp(14, 44).toDouble(),
-          min: 14,
-          max: 44,
+          value: s.subtitleFontSize.clamp(12, 48).toDouble(),
+          min: 12,
+          max: 48,
           valueText: '${s.subtitleFontSize.round()}',
           onChanged: controller.setSubtitleFontSize,
         ),
         _SheetSlider(
           label: tr('距底部'),
-          value: s.subtitleBottom.clamp(24, 260).toDouble(),
-          min: 24,
-          max: 260,
+          value: s.subtitleBottom.clamp(0, 300).toDouble(),
+          min: 0,
+          max: 300,
           valueText: '${s.subtitleBottom.round()}',
           onChanged: controller.setSubtitleBottom,
         ),
         _SheetSlider(
           label: tr('延迟'),
-          value: (s.subtitleDelayMs / 1000).clamp(-10, 10).toDouble(),
-          min: -10,
-          max: 10,
+          value: (s.subtitleDelayMs / 1000).clamp(-30, 30).toDouble(),
+          min: -30,
+          max: 30,
           valueText: '${(s.subtitleDelayMs / 1000).toStringAsFixed(1)}s',
           onChanged: (v) => controller.setSubtitleDelayMs(v * 1000),
         ),
@@ -452,30 +452,41 @@ class VideoSettingsSheet extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
             children: [
               Text(
                 tr('字幕颜色'),
                 style: TextStyle(color: p.textPrimary, fontSize: 13),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 6),
               for (final hex in _subtitleColors)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(20),
+                Semantics(
+                  button: true,
+                  selected: s.subtitleColor == hex,
+                  label: '#$hex',
+                  child: InkResponse(
+                    radius: 20,
                     onTap: () => controller.setSubtitleColor(hex),
-                    child: Container(
-                      width: 24,
-                      height: 24,
-                      decoration: BoxDecoration(
-                        color: Color(int.parse('FF$hex', radix: 16)),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: s.subtitleColor == hex
-                              ? p.accent
-                              : p.divider,
-                          width: s.subtitleColor == hex ? 2.5 : 1,
+                    child: SizedBox(
+                      width: 36,
+                      height: 36,
+                      child: Center(
+                        child: Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: Color(int.parse('FF$hex', radix: 16)),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: s.subtitleColor == hex
+                                  ? p.accent
+                                  : p.divider,
+                              width: s.subtitleColor == hex ? 2.5 : 1,
+                            ),
+                          ),
                         ),
                       ),
                     ),
