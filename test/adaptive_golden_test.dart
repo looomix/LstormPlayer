@@ -188,13 +188,41 @@ void main() {
               reason: '${page.runtimeType} lang=$lang top');
           // 分页滚动，确保下方卡片同样参与布局且无溢出。
           for (var i = 0; i < 3; i++) {
-            await tester.drag(find.byType(Scrollable).first, const Offset(0, -420));
+            await tester.drag(
+                find.byType(Scrollable).first, const Offset(0, -420));
             await tester.pump();
             expect(tester.takeException(), isNull,
                 reason: '${page.runtimeType} lang=$lang scroll $i');
           }
         }
       }
+    });
+
+    testWidgets('设置页选择项改用下拉且可切换硬件解码', (tester) async {
+      final c = _FakeController(const AppSettings());
+      await tester.pumpWidget(
+        _app(
+          palette: StormPalette.classicBlue,
+          child: SettingsTab(controller: c),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(ChoiceChip), findsNothing);
+      final list = find.byType(Scrollable).first;
+      await tester.ensureVisible(find.text('自动（推荐）'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('自动（推荐）'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('仅软解').last);
+      await tester.pumpAndSettle();
+      expect(c.settings.hardwareDecode, 'no');
+      await tester.scrollUntilVisible(
+        find.text('自动探测'),
+        300,
+        scrollable: list,
+      );
+      expect(find.text('自动探测'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('RTL（阿拉伯语）下应用方向为从右到左', (tester) async {

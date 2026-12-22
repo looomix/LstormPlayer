@@ -330,12 +330,24 @@ const Map<String, String> kZhHant = {
   '本软件为独立开发的开源项目，界面、LOGO 与代码均为原创。': '本軟體為獨立開發的開源專案，介面、LOGO 與程式碼均為原創。',
   '比例: {0} · 旋转: {1}° · 色调映射: {2}': '比例: {0} · 旋轉: {1}° · 色調映射: {2}',
   '播放时自动匹配同目录下的同名 SRT / ASS / 双语字幕': '播放時自動匹配同目錄下的同名 SRT / ASS / 雙語字幕',
-  '还没有书签。播放到想记住的位置时，点击「添加书签」（桌面端快捷键 B）。': '還沒有書籤。播放到想記住的位置時，點擊「新增書籤」（桌面端快速鍵 B）。',
-  '仅导入字幕 / 画质 / 音频等安全项；vo、hwdec、网络相关项会被忽略': '僅匯入字幕 / 畫質 / 音訊等安全項；vo、hwdec、網路相關項會被忽略',
-  '已记录 {0} 个媒体的播放统计 · 累计播放 {1} 次 · 累计观看 {2}': '已記錄 {0} 個媒體的播放統計 · 累計播放 {1} 次 · 累計觀看 {2}',
-  'display-resample + interpolation，减少运动画面抖动': 'display-resample + interpolation，減少動態畫面抖動',
-  '提示：均衡器与响度归一化通过 libmpv 的 af 滤镜链实现；音频延迟为正数表示声音延后。': '提示：等化器與音量正規化透過 libmpv 的 af 濾鏡鏈實現；音訊延遲為正數表示聲音延後。',
-  '一套 Dart 代码覆盖 Android 与桌面端（Windows / macOS / Linux）。': '一套 Dart 程式碼涵蓋 Android 與桌面端（Windows / macOS / Linux）。',
-  'video-sync=display-resample + interpolation，改善高速运动画面抖动': 'video-sync=display-resample + interpolation，改善高速動態畫面抖動',
-  '提示：字幕延迟为正数表示字幕延后出现；支持 SRT / ASS / SSA / VTT / SMI 等格式。': '提示：字幕延遲為正數表示字幕延後出現；支援 SRT / ASS / SSA / VTT / SMI 等格式。',
+  '还没有书签。播放到想记住的位置时，点击「添加书签」（桌面端快捷键 B）。':
+      '還沒有書籤。播放到想記住的位置時，點擊「新增書籤」（桌面端快速鍵 B）。',
+  '仅导入字幕 / 画质 / 音频等安全项；vo、hwdec、网络相关项会被忽略':
+      '僅匯入字幕 / 畫質 / 音訊等安全項；vo、hwdec、網路相關項會被忽略',
+  '已记录 {0} 个媒体的播放统计 · 累计播放 {1} 次 · 累计观看 {2}':
+      '已記錄 {0} 個媒體的播放統計 · 累計播放 {1} 次 · 累計觀看 {2}',
+  'display-resample + interpolation，减少运动画面抖动':
+      'display-resample + interpolation，減少動態畫面抖動',
+  '提示：均衡器与响度归一化通过 libmpv 的 af 滤镜链实现；音频延迟为正数表示声音延后。':
+      '提示：等化器與音量正規化透過 libmpv 的 af 濾鏡鏈實現；音訊延遲為正數表示聲音延後。',
+  '一套 Dart 代码覆盖 Android 与桌面端（Windows / macOS / Linux）。':
+      '一套 Dart 程式碼涵蓋 Android 與桌面端（Windows / macOS / Linux）。',
+  'video-sync=display-resample + interpolation，改善高速运动画面抖动':
+      'video-sync=display-resample + interpolation，改善高速動態畫面抖動',
+  '提示：字幕延迟为正数表示字幕延后出现；支持 SRT / ASS / SSA / VTT / SMI 等格式。':
+      '提示：字幕延遲為正數表示字幕延後出現；支援 SRT / ASS / SSA / VTT / SMI 等格式。',
+  '画面比例': '畫面比例',
+  '色调映射': '色調映射',
+  '首选音轨': '首選音軌',
+  '首选字幕': '首選字幕',
 };

@@ -6,6 +6,7 @@ import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../../core/theme.dart';
 import '../../core/l10n/l10n.dart';
+import 'storm_select.dart';
 
 /// 画面 / 音频 / 字幕快捷设置面板的返回值。
 enum DisplaySheetResult { pickSubtitle, pickSecondarySubtitle }
@@ -22,7 +23,12 @@ class VideoSettingsSheet extends StatelessWidget {
   final int initialTab;
 
   static const List<String> _subtitleColors = [
-    'FFFFFF', 'FFE082', '80D8FF', 'A5D6A7', 'FFAB91', 'F48FB1',
+    'FFFFFF',
+    'FFE082',
+    '80D8FF',
+    'A5D6A7',
+    'FFAB91',
+    'F48FB1',
   ];
 
   @override
@@ -98,23 +104,41 @@ class VideoSettingsSheet extends StatelessWidget {
       padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 24),
       children: [
         _GroupTitle(tr('画质预设')),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
+        StormSelectField<String>(
+          value: kVideoPresets.any((e) => e.id == s.presetId) ||
+                  s.presetId == 'custom'
+              ? s.presetId
+              : kVideoPresets.first.id,
+          items: [
             for (final preset in kVideoPresets)
-              ChoiceChip(
-                label: Text(tr(preset.label)),
-                selected: s.presetId == preset.id,
-                onSelected: (_) => controller.applyVideoPreset(preset),
+              DropdownMenuItem(
+                value: preset.id,
+                child: Text(
+                  tr(preset.label),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             if (s.presetId == 'custom')
-              ChoiceChip(
-                label: Text(tr('自定义')),
-                selected: true,
-                onSelected: null,
+              DropdownMenuItem(
+                value: 'custom',
+                enabled: false,
+                child: Text(
+                  tr('自定义'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
           ],
+          onChanged: (v) {
+            if (v == null || v == s.presetId) return;
+            for (final preset in kVideoPresets) {
+              if (preset.id == v) {
+                controller.applyVideoPreset(preset);
+                break;
+              }
+            }
+          },
         ),
         const SizedBox(height: 8),
         _SheetSlider(
@@ -123,8 +147,8 @@ class VideoSettingsSheet extends StatelessWidget {
           min: -50,
           max: 50,
           valueText: s.brightness.round().toString(),
-          onChanged: (v) =>
-              controller.updateSettings(s.copyWith(brightness: v.roundToDouble())),
+          onChanged: (v) => controller
+              .updateSettings(s.copyWith(brightness: v.roundToDouble())),
         ),
         _SheetSlider(
           label: tr('对比度'),
@@ -132,8 +156,8 @@ class VideoSettingsSheet extends StatelessWidget {
           min: -50,
           max: 50,
           valueText: s.contrast.round().toString(),
-          onChanged: (v) =>
-              controller.updateSettings(s.copyWith(contrast: v.roundToDouble())),
+          onChanged: (v) => controller
+              .updateSettings(s.copyWith(contrast: v.roundToDouble())),
         ),
         _SheetSlider(
           label: tr('饱和度'),
@@ -141,8 +165,8 @@ class VideoSettingsSheet extends StatelessWidget {
           min: -50,
           max: 50,
           valueText: s.saturation.round().toString(),
-          onChanged: (v) =>
-              controller.updateSettings(s.copyWith(saturation: v.roundToDouble())),
+          onChanged: (v) => controller
+              .updateSettings(s.copyWith(saturation: v.roundToDouble())),
         ),
         _SheetSlider(
           label: tr('伽马'),
@@ -184,62 +208,85 @@ class VideoSettingsSheet extends StatelessWidget {
             style: TextStyle(color: p.textSecondary, fontSize: 11),
           ),
           value: s.deinterlace,
-          onChanged: (v) => controller.updateSettings(s.copyWith(deinterlace: v)),
+          onChanged: (v) =>
+              controller.updateSettings(s.copyWith(deinterlace: v)),
         ),
         const SizedBox(height: 6),
         _GroupTitle(tr('画面比例与旋转')),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
+        StormSelectField<String>(
+          value: kAspectModes.any((e) => e.id == s.aspectMode)
+              ? s.aspectMode
+              : 'auto',
+          items: [
             for (final mode in kAspectModes)
-              ChoiceChip(
-                label: Text(mode.label),
-                selected: s.aspectMode == mode.id,
-                onSelected: (_) => controller.setAspectMode(mode.id),
+              DropdownMenuItem(
+                value: mode.id,
+                child: Text(
+                  tr(mode.label),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ActionChip(
-              avatar: const Icon(Icons.rotate_right_rounded, size: 16),
-              label: Text(trArgs('旋转 90°（当前 {0}°）', [controller.rotation])),
-              onPressed: controller.rotateVideo,
-            ),
           ],
+          onChanged: (v) {
+            if (v != null && v != s.aspectMode) {
+              controller.setAspectMode(v);
+            }
+          },
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: ActionChip(
+            avatar: const Icon(Icons.rotate_right_rounded, size: 16),
+            label: Text(trArgs('旋转 90°（当前 {0}°）', [controller.rotation])),
+            onPressed: controller.rotateVideo,
+          ),
         ),
         const SizedBox(height: 10),
         _GroupTitle(tr('HDR / 色调映射')),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final mode in [
-              ('off', tr('关闭')),
-              ('auto', tr('自动')),
-              ('spline', 'Spline'),
-              ('bt.2390', 'BT.2390'),
-              ('reinhard', 'Reinhard'),
-              ('mobius', 'Mobius'),
-              ('clip', 'Clip'),
-            ])
-              ChoiceChip(
-                label: Text(mode.$2),
-                selected: s.toneMapping == mode.$1,
-                onSelected: (_) => controller.setToneMapping(mode.$1),
+        StormSelectField<String>(
+          value:
+              kToneMappingModes.contains(s.toneMapping) ? s.toneMapping : 'off',
+          items: [
+            for (final mode in kToneMappingOptions)
+              DropdownMenuItem(
+                value: mode.$1,
+                child: Text(
+                  tr(mode.$2),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
           ],
+          onChanged: (v) {
+            if (v != null && v != s.toneMapping) {
+              controller.setToneMapping(v);
+            }
+          },
         ),
         const SizedBox(height: 10),
         _GroupTitle(tr('着色器预设（GLSL）')),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
+        StormSelectField<String>(
+          value: kShaderPresets.any((e) => e.id == s.shaderPreset)
+              ? s.shaderPreset
+              : 'off',
+          items: [
             for (final preset in kShaderPresets)
-              ChoiceChip(
-                label: Text(tr(preset.label)),
-                selected: s.shaderPreset == preset.id,
-                onSelected: (_) => controller.setShaderPreset(preset.id),
+              DropdownMenuItem(
+                value: preset.id,
+                child: Text(
+                  tr(preset.label),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
           ],
+          onChanged: (v) {
+            if (v != null && v != s.shaderPreset) {
+              controller.setShaderPreset(v);
+            }
+          },
         ),
         SwitchListTile(
           dense: true,
@@ -355,17 +402,22 @@ class VideoSettingsSheet extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         _GroupTitle(tr('均衡器（EQ 预设）')),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
+        StormSelectField<String>(
+          value: kEqPresets.any((e) => e.id == s.eqPreset) ? s.eqPreset : 'off',
+          items: [
             for (final preset in kEqPresets)
-              ChoiceChip(
-                label: Text(tr(preset.label)),
-                selected: s.eqPreset == preset.id,
-                onSelected: (_) => controller.setEqPreset(preset.id),
+              DropdownMenuItem(
+                value: preset.id,
+                child: Text(
+                  tr(preset.label),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
           ],
+          onChanged: (v) {
+            if (v != null && v != s.eqPreset) controller.setEqPreset(v);
+          },
         ),
         SwitchListTile(
           dense: true,
@@ -481,9 +533,8 @@ class VideoSettingsSheet extends StatelessWidget {
                             color: Color(int.parse('FF$hex', radix: 16)),
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: s.subtitleColor == hex
-                                  ? p.accent
-                                  : p.divider,
+                              color:
+                                  s.subtitleColor == hex ? p.accent : p.divider,
                               width: s.subtitleColor == hex ? 2.5 : 1,
                             ),
                           ),
@@ -496,24 +547,28 @@ class VideoSettingsSheet extends StatelessWidget {
           ),
         ),
         _GroupTitle(tr('字幕编码')),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final enc in [
-              ('auto', tr('自动探测')),
-              ('utf-8', 'UTF-8'),
-              ('gb18030', 'GBK / GB18030'),
-              ('big5', 'Big5'),
-              ('shift_jis', 'Shift_JIS'),
-            ])
-              ChoiceChip(
-                label: Text(enc.$2),
-                selected: s.subtitleEncoding == enc.$1,
-                onSelected: (_) => controller.setSubtitleEncoding(enc.$1),
+        StormSelectField<String>(
+          value: kSubtitleEncodings.contains(s.subtitleEncoding)
+              ? s.subtitleEncoding
+              : 'auto',
+          items: [
+            for (final enc in kSubtitleEncodingOptions)
+              DropdownMenuItem(
+                value: enc.$1,
+                child: Text(
+                  tr(enc.$2),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
           ],
+          onChanged: (v) {
+            if (v != null && v != s.subtitleEncoding) {
+              controller.setSubtitleEncoding(v);
+            }
+          },
         ),
+        const SizedBox(height: 8),
         SwitchListTile(
           dense: true,
           contentPadding: EdgeInsets.zero,

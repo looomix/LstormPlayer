@@ -308,34 +308,61 @@ const Map<String, String> kDe = {
   '倍速: {0}x · 音量: {1}%': 'Geschwindigkeit: {0}x · Lautstärke: {1}%',
   '共 {0} 个文件，仅展示前 40 个': '{0} Dateien insgesamt, erste 40 angezeigt',
   '关闭时用上面的字幕设置覆盖片源内嵌样式': 'Bei Aus eingebettete Untertitelstile überschreiben',
-  '变速时保持原始音调（关闭则变速同时变调）': 'Originale Tonhöhe bei Geschwindigkeitsänderung halten',
+  '变速时保持原始音调（关闭则变速同时变调）':
+      'Originale Tonhöhe bei Geschwindigkeitsänderung halten',
   '字幕: {0}{1} · EQ: {2}': 'Untertitel: {0}{1} · EQ: {2}',
   '添加一个文件夹，自动收录其中的视频与音乐': 'Ordner hinzufügen, um Videos und Musik zu sammeln',
-  '再次打开同一媒体时，自动回到上次看到的位置': 'Beim erneuten Öffnen zur letzten Position zurückkehren',
-  '已移除 {0} 个失效文件，播放列表已清空': '{0} fehlende Datei(en) entfernt; Wiedergabeliste geleert',
+  '再次打开同一媒体时，自动回到上次看到的位置':
+      'Beim erneuten Öffnen zur letzten Position zurückkehren',
+  '已移除 {0} 个失效文件，播放列表已清空':
+      '{0} fehlende Datei(en) entfernt; Wiedergabeliste geleert',
   '改善隔行扫描片源（DVD / 老电视录制）': 'Interlaced-Quellen verbessern (DVD/TV-Aufnahmen)',
   '改善隔行扫描的老旧 DVD / TS 片源': 'Interlaced-DVD/TS-Quellen verbessern',
   '统计: 播放 {0} 次 · 累计 {1}': 'Statistik: {0} Wiedergabe(n) · {1} gesamt',
-  '关闭后倍速播放时音调会随速度升高（磁带效果）': 'Bei Aus steigt die Tonhöhe mit der Geschwindigkeit (Kassettenton)',
+  '关闭后倍速播放时音调会随速度升高（磁带效果）':
+      'Bei Aus steigt die Tonhöhe mit der Geschwindigkeit (Kassettenton)',
   '仅在播放中保持亮屏，暂停后自动恢复系统息屏策略': 'Bildschirm nur beim Abspielen anlassen',
-  '遇到损坏或无法解码的文件时提示并自动跳到下一项': 'Bei Dekodierfehler benachrichtigen und überspringen',
-  '主字幕 + 第二字幕同时显示（可在播放页加载第二字幕）': 'Haupt- und zweiten Untertitel gleichzeitig anzeigen',
-  '参数实时作用于 libmpv 渲染管线，播放中立即生效': 'Wird sofort auf die libmpv-Renderpipeline angewendet',
-  '当前媒体没有可用的第二字幕轨，可通过「加载第二字幕」添加': 'Keine zweite Untertitelspur; „Zweiten Untertitel laden“ nutzen',
+  '遇到损坏或无法解码的文件时提示并自动跳到下一项':
+      'Bei Dekodierfehler benachrichtigen und überspringen',
+  '主字幕 + 第二字幕同时显示（可在播放页加载第二字幕）':
+      'Haupt- und zweiten Untertitel gleichzeitig anzeigen',
+  '参数实时作用于 libmpv 渲染管线，播放中立即生效':
+      'Wird sofort auf die libmpv-Renderpipeline angewendet',
+  '当前媒体没有可用的第二字幕轨，可通过「加载第二字幕」添加':
+      'Keine zweite Untertitelspur; „Zweiten Untertitel laden“ nutzen',
   '支持格式（由 libmpv / FFmpeg 提供解码）': 'Unterstützte Formate (libmpv / FFmpeg)',
-  '5.1 / 7.1 片源在没有多声道设备时下混为 2 声道': '5.1/7.1 auf Stereo mischen ohne Surround-Geräte',
-  '主字幕 + 第二字幕同时显示（secondary-sid）': 'Haupt- und zweiten Untertitel anzeigen (secondary-sid)',
-  '统一不同片源音量（loudnorm，I=-16 LUFS）': 'Lautstärke verschiedener Quellen angleichen (loudnorm, I=-16 LUFS)',
-  '共 {0} 个结果，仅展示前 80 个，请输入更精确的关键词': '{0} Ergebnisse, erste 80 angezeigt — Suche eingrenzen',
-  '本软件为独立开发的开源项目，界面、LOGO 与代码均为原创。': 'Unabhängiges Open-Source-Projekt mit eigenem UI, Logo und Code.',
-  '比例: {0} · 旋转: {1}° · 色调映射: {2}': 'Seitenverhältnis: {0} · Drehung: {1}° · Tonemapping: {2}',
-  '播放时自动匹配同目录下的同名 SRT / ASS / 双语字幕': 'Gleichnamige SRT/ASS/zweisprachige Untertitel im selben Ordner automatisch zuordnen',
-  '还没有书签。播放到想记住的位置时，点击「添加书签」（桌面端快捷键 B）。': 'Noch keine Lesezeichen. An der gewünschten Stelle „Lesezeichen hinzufügen“ (Desktop: B).',
-  '仅导入字幕 / 画质 / 音频等安全项；vo、hwdec、网络相关项会被忽略': 'Nur sichere Untertitel-/Bild-/Audio-Optionen importiert; vo, hwdec und Netzwerkoptionen ignoriert',
-  '已记录 {0} 个媒体的播放统计 · 累计播放 {1} 次 · 累计观看 {2}': 'Statistik für {0} Medien · {1} Wiedergabe(n) · {2} angesehen',
-  'display-resample + interpolation，减少运动画面抖动': 'display-resample + interpolation reduziert Ruckeln',
-  '提示：均衡器与响度归一化通过 libmpv 的 af 滤镜链实现；音频延迟为正数表示声音延后。': 'Hinweis: EQ und Lautheitsnormalisierung nutzen die af-Filterkette von libmpv; positive Audio-Verzögerung verzögert den Ton.',
-  '一套 Dart 代码覆盖 Android 与桌面端（Windows / macOS / Linux）。': 'Eine Dart-Codebasis für Android und Desktop (Windows / macOS / Linux).',
-  'video-sync=display-resample + interpolation，改善高速运动画面抖动': 'video-sync=display-resample + interpolation für flüssige schnelle Bewegungen',
-  '提示：字幕延迟为正数表示字幕延后出现；支持 SRT / ASS / SSA / VTT / SMI 等格式。': 'Hinweis: positive Untertitel-Verzögerung zeigt Untertitel später; unterstützt SRT / ASS / SSA / VTT / SMI.',
+  '5.1 / 7.1 片源在没有多声道设备时下混为 2 声道':
+      '5.1/7.1 auf Stereo mischen ohne Surround-Geräte',
+  '主字幕 + 第二字幕同时显示（secondary-sid）':
+      'Haupt- und zweiten Untertitel anzeigen (secondary-sid)',
+  '统一不同片源音量（loudnorm，I=-16 LUFS）':
+      'Lautstärke verschiedener Quellen angleichen (loudnorm, I=-16 LUFS)',
+  '共 {0} 个结果，仅展示前 80 个，请输入更精确的关键词':
+      '{0} Ergebnisse, erste 80 angezeigt — Suche eingrenzen',
+  '本软件为独立开发的开源项目，界面、LOGO 与代码均为原创。':
+      'Unabhängiges Open-Source-Projekt mit eigenem UI, Logo und Code.',
+  '比例: {0} · 旋转: {1}° · 色调映射: {2}':
+      'Seitenverhältnis: {0} · Drehung: {1}° · Tonemapping: {2}',
+  '播放时自动匹配同目录下的同名 SRT / ASS / 双语字幕':
+      'Gleichnamige SRT/ASS/zweisprachige Untertitel im selben Ordner automatisch zuordnen',
+  '还没有书签。播放到想记住的位置时，点击「添加书签」（桌面端快捷键 B）。':
+      'Noch keine Lesezeichen. An der gewünschten Stelle „Lesezeichen hinzufügen“ (Desktop: B).',
+  '仅导入字幕 / 画质 / 音频等安全项；vo、hwdec、网络相关项会被忽略':
+      'Nur sichere Untertitel-/Bild-/Audio-Optionen importiert; vo, hwdec und Netzwerkoptionen ignoriert',
+  '已记录 {0} 个媒体的播放统计 · 累计播放 {1} 次 · 累计观看 {2}':
+      'Statistik für {0} Medien · {1} Wiedergabe(n) · {2} angesehen',
+  'display-resample + interpolation，减少运动画面抖动':
+      'display-resample + interpolation reduziert Ruckeln',
+  '提示：均衡器与响度归一化通过 libmpv 的 af 滤镜链实现；音频延迟为正数表示声音延后。':
+      'Hinweis: EQ und Lautheitsnormalisierung nutzen die af-Filterkette von libmpv; positive Audio-Verzögerung verzögert den Ton.',
+  '一套 Dart 代码覆盖 Android 与桌面端（Windows / macOS / Linux）。':
+      'Eine Dart-Codebasis für Android und Desktop (Windows / macOS / Linux).',
+  'video-sync=display-resample + interpolation，改善高速运动画面抖动':
+      'video-sync=display-resample + interpolation für flüssige schnelle Bewegungen',
+  '提示：字幕延迟为正数表示字幕延后出现；支持 SRT / ASS / SSA / VTT / SMI 等格式。':
+      'Hinweis: positive Untertitel-Verzögerung zeigt Untertitel später; unterstützt SRT / ASS / SSA / VTT / SMI.',
+  '画面比例': 'Seitenverhältnis',
+  '色调映射': 'Tonemapping',
+  '首选音轨': 'Bevorzugte Audiospur',
+  '首选字幕': 'Bevorzugte Untertitel',
 };

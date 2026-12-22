@@ -14,6 +14,7 @@ import '../../core/theme.dart';
 import '../design.dart';
 import '../widgets/busy_guard.dart';
 import '../widgets/lstorm_logo.dart';
+import '../widgets/storm_select.dart';
 import '../../core/l10n/l10n.dart';
 
 /// 设置页（P3 皮肤 / P1 字幕与续播 / P4 画质增强）。
@@ -128,161 +129,120 @@ class _SettingsTabState extends State<SettingsTab> with BusyGuard {
                           : () => runGuarded(
                               'importMpv', () => _importMpvConf(context)),
                     ),
-                    Padding(
-                      padding:
-                          const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 6),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tr('硬件解码策略'),
-                            style:
-                                TextStyle(color: p.textPrimary, fontSize: 13),
+                    _SelectRow<String>(
+                      label: tr('硬件解码策略'),
+                      icon: Icons.memory_rounded,
+                      value: kHardwareDecodeModes.contains(s.hardwareDecode)
+                          ? s.hardwareDecode
+                          : 'auto-safe',
+                      items: [
+                        for (final mode in [
+                          ('auto-safe', tr('自动（推荐）')),
+                          ('auto', tr('强制硬解')),
+                          ('no', tr('仅软解')),
+                        ])
+                          DropdownMenuItem(
+                            value: mode.$1,
+                            child: Text(
+                              mode.$2,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final mode in [
-                                ('auto-safe', tr('自动（推荐）')),
-                                ('auto', tr('强制硬解')),
-                                ('no', tr('仅软解')),
-                              ])
-                                ChoiceChip(
-                                  label: Text(mode.$2),
-                                  selected: s.hardwareDecode == mode.$1,
-                                  onSelected: (_) => controller.updateSettings(
-                                    s.copyWith(hardwareDecode: mode.$1),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null && v != s.hardwareDecode) {
+                          controller
+                              .updateSettings(s.copyWith(hardwareDecode: v));
+                        }
+                      },
                     ),
-                    Padding(
-                      padding:
-                          const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tr('语言 / Language'),
-                            style:
-                                TextStyle(color: p.textPrimary, fontSize: 13),
+                    _SelectRow<String>(
+                      label: tr('语言 / Language'),
+                      icon: Icons.translate_rounded,
+                      value: kLanguageNativeNames.containsKey(s.language)
+                          ? s.language
+                          : 'zh',
+                      items: [
+                        for (final entry in kLanguageNativeNames.entries)
+                          DropdownMenuItem(
+                            value: entry.key,
+                            child: Text(
+                              entry.value,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          const SizedBox(height: 8),
-                          _SelectField<String>(
-                            value: kLanguageNativeNames.containsKey(s.language)
-                                ? s.language
-                                : 'zh',
-                            icon: Icons.translate_rounded,
-                            items: [
-                              for (final entry in kLanguageNativeNames.entries)
-                                DropdownMenuItem(
-                                  value: entry.key,
-                                  child: Text(
-                                    entry.value,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                            ],
-                            onChanged: (v) {
-                              if (v != null) controller.setLanguage(v);
-                            },
-                          ),
-                        ],
-                      ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null && v != s.language) {
+                          controller.setLanguage(v);
+                        }
+                      },
                     ),
-                    Padding(
-                      padding:
-                          const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tr('首选音轨 / 字幕语言'),
-                            style:
-                                TextStyle(color: p.textPrimary, fontSize: 13),
+                    _SelectRow<String>(
+                      label: tr('首选音轨'),
+                      icon: Icons.audiotrack_rounded,
+                      value: const {'zh', 'en', 'ja', ''}
+                              .contains(s.preferredAudioLang)
+                          ? s.preferredAudioLang
+                          : 'zh',
+                      items: [
+                        for (final opt in const [
+                          ('zh', '中文音轨'),
+                          ('en', '英语音轨'),
+                          ('ja', '日语音轨'),
+                          ('', '不指定'),
+                        ])
+                          DropdownMenuItem(
+                            value: opt.$1,
+                            child: Text(
+                              tr(opt.$2),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          const SizedBox(height: 8),
-                          LayoutBuilder(
-                            builder: (context, c) {
-                              final audioField = _SelectField<String>(
-                                value: const {'zh', 'en', 'ja', ''}
-                                        .contains(s.preferredAudioLang)
-                                    ? s.preferredAudioLang
-                                    : 'zh',
-                                icon: Icons.audiotrack_rounded,
-                                items: [
-                                  for (final opt in const [
-                                    ('zh', '中文音轨'),
-                                    ('en', '英语音轨'),
-                                    ('ja', '日语音轨'),
-                                    ('', '不指定'),
-                                  ])
-                                    DropdownMenuItem(
-                                      value: opt.$1,
-                                      child: Text(
-                                        tr(opt.$2),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                ],
-                                onChanged: (v) => controller.updateSettings(
-                                  s.copyWith(preferredAudioLang: v ?? 'zh'),
-                                ),
-                              );
-                              final subtitleField = _SelectField<String>(
-                                value: const {'zh', 'en', 'ja', ''}
-                                        .contains(s.preferredSubtitleLang)
-                                    ? s.preferredSubtitleLang
-                                    : 'zh',
-                                icon: Icons.subtitles_rounded,
-                                items: [
-                                  for (final opt in const [
-                                    ('zh', '中文字幕'),
-                                    ('en', '英文字幕'),
-                                    ('ja', '日文字幕'),
-                                    ('', '不指定'),
-                                  ])
-                                    DropdownMenuItem(
-                                      value: opt.$1,
-                                      child: Text(
-                                        tr(opt.$2),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                ],
-                                onChanged: (v) => controller.updateSettings(
-                                  s.copyWith(preferredSubtitleLang: v ?? 'zh'),
-                                ),
-                              );
-                              if (c.maxWidth >= 460) {
-                                return Row(
-                                  children: [
-                                    Expanded(child: audioField),
-                                    const SizedBox(width: 12),
-                                    Expanded(child: subtitleField),
-                                  ],
-                                );
-                              }
-                              return Column(
-                                children: [
-                                  audioField,
-                                  const SizedBox(height: 10),
-                                  subtitleField,
-                                ],
-                              );
-                            },
-                          ),
-                        ],
-                      ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null && v != s.preferredAudioLang) {
+                          controller.updateSettings(
+                            s.copyWith(preferredAudioLang: v),
+                          );
+                        }
+                      },
                     ),
+                    _SelectRow<String>(
+                      label: tr('首选字幕'),
+                      icon: Icons.subtitles_rounded,
+                      value: const {'zh', 'en', 'ja', ''}
+                              .contains(s.preferredSubtitleLang)
+                          ? s.preferredSubtitleLang
+                          : 'zh',
+                      items: [
+                        for (final opt in const [
+                          ('zh', '中文字幕'),
+                          ('en', '英文字幕'),
+                          ('ja', '日文字幕'),
+                          ('', '不指定'),
+                        ])
+                          DropdownMenuItem(
+                            value: opt.$1,
+                            child: Text(
+                              tr(opt.$2),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null && v != s.preferredSubtitleLang) {
+                          controller.updateSettings(
+                            s.copyWith(preferredSubtitleLang: v),
+                          );
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 6),
                   ],
                 ),
                 const SizedBox(height: 18),
@@ -291,22 +251,28 @@ class _SettingsTabState extends State<SettingsTab> with BusyGuard {
                   title: tr('音频处理'),
                   icon: Icons.graphic_eq_rounded,
                   children: [
-                    Padding(
-                      padding:
-                          const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 4),
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final preset in kEqPresets)
-                            ChoiceChip(
-                              label: Text(tr(preset.label)),
-                              selected: s.eqPreset == preset.id,
-                              onSelected: (_) =>
-                                  controller.setEqPreset(preset.id),
+                    _SelectRow<String>(
+                      label: tr('均衡器（EQ 预设）'),
+                      icon: Icons.graphic_eq_rounded,
+                      value: kEqPresets.any((e) => e.id == s.eqPreset)
+                          ? s.eqPreset
+                          : 'off',
+                      items: [
+                        for (final preset in kEqPresets)
+                          DropdownMenuItem(
+                            value: preset.id,
+                            child: Text(
+                              tr(preset.label),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                        ],
-                      ),
+                          ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null && v != s.eqPreset) {
+                          controller.setEqPreset(v);
+                        }
+                      },
                     ),
                     _SwitchRow(
                       title: tr('响度归一化'),
@@ -337,47 +303,51 @@ class _SettingsTabState extends State<SettingsTab> with BusyGuard {
                   title: tr('画质与 HDR'),
                   icon: Icons.hdr_on_rounded,
                   children: [
-                    Padding(
-                      padding:
-                          const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 8),
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final mode in [
-                            ('off', tr('色调映射：关')),
-                            ('auto', tr('自动')),
-                            ('spline', 'Spline'),
-                            ('bt.2390', 'BT.2390'),
-                            ('reinhard', 'Reinhard'),
-                            ('clip', 'Clip'),
-                          ])
-                            ChoiceChip(
-                              label: Text(mode.$2),
-                              selected: s.toneMapping == mode.$1,
-                              onSelected: (_) =>
-                                  controller.setToneMapping(mode.$1),
+                    _SelectRow<String>(
+                      label: tr('色调映射'),
+                      icon: Icons.hdr_on_rounded,
+                      value: kToneMappingModes.contains(s.toneMapping)
+                          ? s.toneMapping
+                          : 'off',
+                      items: [
+                        for (final mode in kToneMappingOptions)
+                          DropdownMenuItem(
+                            value: mode.$1,
+                            child: Text(
+                              tr(mode.$2),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                        ],
-                      ),
+                          ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null && v != s.toneMapping) {
+                          controller.setToneMapping(v);
+                        }
+                      },
                     ),
-                    Padding(
-                      padding:
-                          const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final preset in kShaderPresets)
-                            ChoiceChip(
-                              label:
-                                  Text(trArgs('着色器：{0}', [tr(preset.label)])),
-                              selected: s.shaderPreset == preset.id,
-                              onSelected: (_) =>
-                                  controller.setShaderPreset(preset.id),
+                    _SelectRow<String>(
+                      label: tr('着色器预设（GLSL）'),
+                      icon: Icons.auto_fix_high_rounded,
+                      value: kShaderPresets.any((e) => e.id == s.shaderPreset)
+                          ? s.shaderPreset
+                          : 'off',
+                      items: [
+                        for (final preset in kShaderPresets)
+                          DropdownMenuItem(
+                            value: preset.id,
+                            child: Text(
+                              tr(preset.label),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                        ],
-                      ),
+                          ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null && v != s.shaderPreset) {
+                          controller.setShaderPreset(v);
+                        }
+                      },
                     ),
                     _SwitchRow(
                       title: tr('帧同步 / 运动补帧'),
@@ -385,22 +355,30 @@ class _SettingsTabState extends State<SettingsTab> with BusyGuard {
                       value: s.frameSync,
                       onChanged: controller.setFrameSync,
                     ),
-                    Padding(
-                      padding:
-                          const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 10),
-                      child: Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final mode in kAspectModes)
-                            ChoiceChip(
-                              label: Text(trArgs('比例：{0}', [tr(mode.label)])),
-                              selected: s.aspectMode == mode.id,
-                              onSelected: (_) =>
-                                  controller.setAspectMode(mode.id),
+                    _SelectRow<String>(
+                      label: tr('画面比例'),
+                      icon: Icons.aspect_ratio_rounded,
+                      value: kAspectModes.any((e) => e.id == s.aspectMode)
+                          ? s.aspectMode
+                          : 'auto',
+                      items: [
+                        for (final mode in kAspectModes)
+                          DropdownMenuItem(
+                            value: mode.id,
+                            child: Text(
+                              tr(mode.label),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                        ],
-                      ),
+                          ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null && v != s.aspectMode) {
+                          controller.setAspectMode(v);
+                        }
+                      },
                     ),
+                    const SizedBox(height: 6),
                   ],
                 ),
                 const SizedBox(height: 18),
@@ -438,29 +416,27 @@ class _SettingsTabState extends State<SettingsTab> with BusyGuard {
                           (s.subtitleDelayMs / 1000).clamp(-30, 30).toDouble(),
                       onChanged: (v) => controller.setSubtitleDelayMs(v * 1000),
                     ),
-                    _SliderRow(
+                    _SelectRow<String>(
                       label: tr('字幕编码'),
-                      valueText: s.subtitleEncoding,
-                      min: 0,
-                      max: 4,
-                      divisions: 4,
-                      value: const [
-                        'auto',
-                        'utf-8',
-                        'gb18030',
-                        'big5',
-                        'shift_jis'
-                      ].indexOf(s.subtitleEncoding).clamp(0, 4).toDouble(),
+                      icon: Icons.translate_rounded,
+                      value: kSubtitleEncodings.contains(s.subtitleEncoding)
+                          ? s.subtitleEncoding
+                          : 'auto',
+                      items: [
+                        for (final enc in kSubtitleEncodingOptions)
+                          DropdownMenuItem(
+                            value: enc.$1,
+                            child: Text(
+                              tr(enc.$2),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
                       onChanged: (v) {
-                        const list = [
-                          'auto',
-                          'utf-8',
-                          'gb18030',
-                          'big5',
-                          'shift_jis',
-                        ];
-                        controller
-                            .setSubtitleEncoding(list[v.round().clamp(0, 4)]);
+                        if (v != null && v != s.subtitleEncoding) {
+                          controller.setSubtitleEncoding(v);
+                        }
                       },
                     ),
                     _SwitchRow(
@@ -515,29 +491,45 @@ class _SettingsTabState extends State<SettingsTab> with BusyGuard {
                   title: tr('画质增强'),
                   icon: Icons.auto_awesome_rounded,
                   children: [
-                    Padding(
-                      padding:
-                          const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 8),
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final preset in kVideoPresets)
-                            ChoiceChip(
-                              label: Text(tr(preset.label)),
-                              selected: s.presetId == preset.id,
-                              onSelected: (_) =>
-                                  controller.applyVideoPreset(preset),
+                    _SelectRow<String>(
+                      label: tr('画质预设'),
+                      icon: Icons.auto_awesome_rounded,
+                      value: kVideoPresets.any((e) => e.id == s.presetId) ||
+                              s.presetId == 'custom'
+                          ? s.presetId
+                          : kVideoPresets.first.id,
+                      items: [
+                        for (final preset in kVideoPresets)
+                          DropdownMenuItem(
+                            value: preset.id,
+                            child: Text(
+                              tr(preset.label),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                          if (s.presetId == 'custom')
-                            ChoiceChip(
-                              label: Text(tr('自定义')),
-                              selected: true,
-                              onSelected: (_) {},
+                          ),
+                        if (s.presetId == 'custom')
+                          DropdownMenuItem(
+                            value: 'custom',
+                            enabled: false,
+                            child: Text(
+                              tr('自定义'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                        ],
-                      ),
+                          ),
+                      ],
+                      onChanged: (v) {
+                        if (v == null || v == s.presetId) return;
+                        for (final preset in kVideoPresets) {
+                          if (preset.id == v) {
+                            controller.applyVideoPreset(preset);
+                            break;
+                          }
+                        }
+                      },
                     ),
+                    const SizedBox(height: 2),
                     _SliderRow(
                       label: tr('亮度'),
                       valueText: s.brightness.round().toString(),
@@ -1381,15 +1373,17 @@ class _SkinOptionRow extends StatelessWidget {
   }
 }
 
-/// 带边框的统一下拉选择框（标题在上、当前值在下拉框内）。
-class _SelectField<T> extends StatelessWidget {
-  const _SelectField({
+/// 设置页统一选择行：宽屏左标签右下拉，窄屏上下排列，节省纵向空间。
+class _SelectRow<T> extends StatelessWidget {
+  const _SelectRow({
+    required this.label,
     required this.value,
     required this.items,
     required this.onChanged,
     this.icon,
   });
 
+  final String label;
   final T value;
   final List<DropdownMenuItem<T>> items;
   final ValueChanged<T?> onChanged;
@@ -1398,37 +1392,35 @@ class _SelectField<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = StormPalette.of(context);
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: p.background,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: p.divider),
-      ),
-      child: Row(
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 18, color: p.accent),
-            const SizedBox(width: 8),
-          ],
-          Expanded(
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<T>(
-                value: value,
-                isExpanded: true,
-                isDense: true,
-                itemHeight: 48,
-                borderRadius: BorderRadius.circular(12),
-                dropdownColor: p.surface,
-                icon: Icon(Icons.expand_more_rounded, color: p.textSecondary),
-                style: TextStyle(color: p.textPrimary, fontSize: 13.5),
-                items: items,
-                onChanged: onChanged,
-              ),
-            ),
-          ),
-        ],
+    final labelWidget = Text(
+      label,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(color: p.textPrimary, fontSize: 13),
+    );
+    final field = StormSelectField<T>(
+      value: value,
+      items: items,
+      onChanged: onChanged,
+      icon: icon,
+    );
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 4),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          if (c.maxWidth < 280) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [labelWidget, const SizedBox(height: 6), field],
+            );
+          }
+          return Row(
+            children: [
+              SizedBox(width: 128, child: labelWidget),
+              Expanded(child: field),
+            ],
+          );
+        },
       ),
     );
   }

@@ -307,35 +307,65 @@ const Map<String, String> kFr = {
   '统一不同片源音量，避免切换时忽大忽小': 'Uniformiser le volume entre sources',
   '倍速: {0}x · 音量: {1}%': 'Vitesse : {0}x · Volume : {1} %',
   '共 {0} 个文件，仅展示前 40 个': '{0} fichiers au total, 40 premiers affichés',
-  '关闭时用上面的字幕设置覆盖片源内嵌样式': 'Désactivé, remplace les styles intégrés par les réglages ci-dessus',
-  '变速时保持原始音调（关闭则变速同时变调）': 'Conserver la hauteur d\'origine en changeant la vitesse',
+  '关闭时用上面的字幕设置覆盖片源内嵌样式':
+      'Désactivé, remplace les styles intégrés par les réglages ci-dessus',
+  '变速时保持原始音调（关闭则变速同时变调）':
+      'Conserver la hauteur d\'origine en changeant la vitesse',
   '字幕: {0}{1} · EQ: {2}': 'Sous-titres : {0}{1} · EQ : {2}',
-  '添加一个文件夹，自动收录其中的视频与音乐': 'Ajoutez un dossier pour collecter ses vidéos et sa musique',
-  '再次打开同一媒体时，自动回到上次看到的位置': 'Rouvrir le même média revient à la dernière position',
+  '添加一个文件夹，自动收录其中的视频与音乐':
+      'Ajoutez un dossier pour collecter ses vidéos et sa musique',
+  '再次打开同一媒体时，自动回到上次看到的位置':
+      'Rouvrir le même média revient à la dernière position',
   '已移除 {0} 个失效文件，播放列表已清空': '{0} fichier(s) manquant(s) retiré(s), liste vidée',
-  '改善隔行扫描片源（DVD / 老电视录制）': 'Améliorer les sources entrelacées (DVD / enregistrements TV)',
+  '改善隔行扫描片源（DVD / 老电视录制）':
+      'Améliorer les sources entrelacées (DVD / enregistrements TV)',
   '改善隔行扫描的老旧 DVD / TS 片源': 'Améliorer les sources DVD / TS entrelacées',
   '统计: 播放 {0} 次 · 累计 {1}': 'Stats : {0} lecture(s) · {1} au total',
-  '关闭后倍速播放时音调会随速度升高（磁带效果）': 'Désactivé, la hauteur monte avec la vitesse (effet cassette)',
+  '关闭后倍速播放时音调会随速度升高（磁带效果）':
+      'Désactivé, la hauteur monte avec la vitesse (effet cassette)',
   '仅在播放中保持亮屏，暂停后自动恢复系统息屏策略': 'Garder l\'écran allumé uniquement en lecture',
-  '遇到损坏或无法解码的文件时提示并自动跳到下一项': 'En cas d\'erreur de décodage, avertir et passer au suivant',
-  '主字幕 + 第二字幕同时显示（可在播放页加载第二字幕）': 'Afficher le sous-titre principal et le second ensemble',
-  '参数实时作用于 libmpv 渲染管线，播放中立即生效': 'Appliqué en direct au pipeline de rendu libmpv',
-  '当前媒体没有可用的第二字幕轨，可通过「加载第二字幕」添加': 'Aucune seconde piste de sous-titres ; utilisez « Charger le second sous-titre »',
-  '支持格式（由 libmpv / FFmpeg 提供解码）': 'Formats pris en charge (décodage libmpv / FFmpeg)',
-  '5.1 / 7.1 片源在没有多声道设备时下混为 2 声道': 'Mixer 5.1 / 7.1 en stéréo sans appareil surround',
-  '主字幕 + 第二字幕同时显示（secondary-sid）': 'Afficher principal et second sous-titres (secondary-sid)',
-  '统一不同片源音量（loudnorm，I=-16 LUFS）': 'Uniformiser le volume entre sources (loudnorm, I=-16 LUFS)',
-  '共 {0} 个结果，仅展示前 80 个，请输入更精确的关键词': '{0} résultats, 80 premiers affichés — affinez votre recherche',
-  '本软件为独立开发的开源项目，界面、LOGO 与代码均为原创。': 'Projet open source indépendant, UI, logo et code originaux.',
-  '比例: {0} · 旋转: {1}° · 色调映射: {2}': 'Format : {0} · Rotation : {1}° · Mappage tonal : {2}',
-  '播放时自动匹配同目录下的同名 SRT / ASS / 双语字幕': 'Attribuer auto les sous-titres SRT / ASS / bilingues du même dossier',
-  '还没有书签。播放到想记住的位置时，点击「添加书签」（桌面端快捷键 B）。': 'Aucun signet. À la position voulue, touchez « Ajouter un signet » (PC : B).',
-  '仅导入字幕 / 画质 / 音频等安全项；vo、hwdec、网络相关项会被忽略': 'Seules les options sûres sous-titres / image / audio sont importées ; vo, hwdec et réseau ignorés',
-  '已记录 {0} 个媒体的播放统计 · 累计播放 {1} 次 · 累计观看 {2}': 'Statistiques de {0} médias · {1} lecture(s) · {2} visionnées',
-  'display-resample + interpolation，减少运动画面抖动': 'display-resample + interpolation pour réduire les saccades',
-  '提示：均衡器与响度归一化通过 libmpv 的 af 滤镜链实现；音频延迟为正数表示声音延后。': 'Astuce : l\'égaliseur et la normalisation du volume passent par la chaîne de filtres af de libmpv ; un délai audio positif retarde le son.',
-  '一套 Dart 代码覆盖 Android 与桌面端（Windows / macOS / Linux）。': 'Un seul code Dart pour Android et bureau (Windows / macOS / Linux).',
-  'video-sync=display-resample + interpolation，改善高速运动画面抖动': 'video-sync=display-resample + interpolation pour lisser les mouvements rapides',
-  '提示：字幕延迟为正数表示字幕延后出现；支持 SRT / ASS / SSA / VTT / SMI 等格式。': 'Astuce : un délai de sous-titres positif les affiche plus tard ; formats SRT / ASS / SSA / VTT / SMI pris en charge.',
+  '遇到损坏或无法解码的文件时提示并自动跳到下一项':
+      'En cas d\'erreur de décodage, avertir et passer au suivant',
+  '主字幕 + 第二字幕同时显示（可在播放页加载第二字幕）':
+      'Afficher le sous-titre principal et le second ensemble',
+  '参数实时作用于 libmpv 渲染管线，播放中立即生效':
+      'Appliqué en direct au pipeline de rendu libmpv',
+  '当前媒体没有可用的第二字幕轨，可通过「加载第二字幕」添加':
+      'Aucune seconde piste de sous-titres ; utilisez « Charger le second sous-titre »',
+  '支持格式（由 libmpv / FFmpeg 提供解码）':
+      'Formats pris en charge (décodage libmpv / FFmpeg)',
+  '5.1 / 7.1 片源在没有多声道设备时下混为 2 声道':
+      'Mixer 5.1 / 7.1 en stéréo sans appareil surround',
+  '主字幕 + 第二字幕同时显示（secondary-sid）':
+      'Afficher principal et second sous-titres (secondary-sid)',
+  '统一不同片源音量（loudnorm，I=-16 LUFS）':
+      'Uniformiser le volume entre sources (loudnorm, I=-16 LUFS)',
+  '共 {0} 个结果，仅展示前 80 个，请输入更精确的关键词':
+      '{0} résultats, 80 premiers affichés — affinez votre recherche',
+  '本软件为独立开发的开源项目，界面、LOGO 与代码均为原创。':
+      'Projet open source indépendant, UI, logo et code originaux.',
+  '比例: {0} · 旋转: {1}° · 色调映射: {2}':
+      'Format : {0} · Rotation : {1}° · Mappage tonal : {2}',
+  '播放时自动匹配同目录下的同名 SRT / ASS / 双语字幕':
+      'Attribuer auto les sous-titres SRT / ASS / bilingues du même dossier',
+  '还没有书签。播放到想记住的位置时，点击「添加书签」（桌面端快捷键 B）。':
+      'Aucun signet. À la position voulue, touchez « Ajouter un signet » (PC : B).',
+  '仅导入字幕 / 画质 / 音频等安全项；vo、hwdec、网络相关项会被忽略':
+      'Seules les options sûres sous-titres / image / audio sont importées ; vo, hwdec et réseau ignorés',
+  '已记录 {0} 个媒体的播放统计 · 累计播放 {1} 次 · 累计观看 {2}':
+      'Statistiques de {0} médias · {1} lecture(s) · {2} visionnées',
+  'display-resample + interpolation，减少运动画面抖动':
+      'display-resample + interpolation pour réduire les saccades',
+  '提示：均衡器与响度归一化通过 libmpv 的 af 滤镜链实现；音频延迟为正数表示声音延后。':
+      'Astuce : l\'égaliseur et la normalisation du volume passent par la chaîne de filtres af de libmpv ; un délai audio positif retarde le son.',
+  '一套 Dart 代码覆盖 Android 与桌面端（Windows / macOS / Linux）。':
+      'Un seul code Dart pour Android et bureau (Windows / macOS / Linux).',
+  'video-sync=display-resample + interpolation，改善高速运动画面抖动':
+      'video-sync=display-resample + interpolation pour lisser les mouvements rapides',
+  '提示：字幕延迟为正数表示字幕延后出现；支持 SRT / ASS / SSA / VTT / SMI 等格式。':
+      'Astuce : un délai de sous-titres positif les affiche plus tard ; formats SRT / ASS / SSA / VTT / SMI pris en charge.',
+  '画面比例': 'Format d\'image',
+  '色调映射': 'Mappage tonal',
+  '首选音轨': 'Piste audio préférée',
+  '首选字幕': 'Sous-titres préférés',
 };

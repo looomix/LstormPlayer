@@ -212,7 +212,8 @@ const List<VideoPreset> kVideoPresets = [
 
 /// 均衡器预设（10 段，单位 dB，频率依次为 31/62/125/250/500/1k/2k/4k/8k/16k Hz）。
 class AudioEqPreset {
-  const AudioEqPreset({required this.id, required this.label, required this.gains});
+  const AudioEqPreset(
+      {required this.id, required this.label, required this.gains});
 
   final String id;
   final String label;
@@ -346,6 +347,7 @@ const String kSkinEmerald = 'emerald';
 const String kSkinSunset = 'sunset';
 const String kSkinSakura = 'sakura';
 const String kSkinOcean = 'ocean';
+
 /// 自定义主题的皮肤 id 前缀（与 theme.dart 的 StormPalette.customPrefix 保持一致）。
 const String kCustomSkinPrefix = 'custom:';
 const List<String> kSkinIds = [
@@ -360,6 +362,17 @@ const List<String> kSkinIds = [
 ];
 
 const Set<String> kHardwareDecodeModes = {'auto-safe', 'auto', 'no'};
+
+/// 色调映射下拉选项（id, 中文标签），设置页与播放设置面板共用。
+const List<(String, String)> kToneMappingOptions = [
+  ('off', '关闭'),
+  ('auto', '自动'),
+  ('spline', 'Spline'),
+  ('bt.2390', 'BT.2390'),
+  ('reinhard', 'Reinhard'),
+  ('mobius', 'Mobius'),
+  ('clip', 'Clip'),
+];
 const Set<String> kToneMappingModes = {
   'off',
   'auto',
@@ -376,6 +389,16 @@ const Set<String> kSubtitleEncodings = {
   'big5',
   'shift_jis',
 };
+
+/// 字幕编码下拉选项（id, 中文标签），设置页与播放设置面板共用。
+const List<(String, String)> kSubtitleEncodingOptions = [
+  ('auto', '自动探测'),
+  ('utf-8', 'UTF-8'),
+  ('gb18030', 'GBK / GB18030'),
+  ('big5', 'Big5'),
+  ('shift_jis', 'Shift_JIS'),
+];
+
 /// 界面支持的显示语言：简体中文、繁體中文、英语、韩语、日语、俄语、德语、法语、西班牙语、阿拉伯语。
 const List<String> kLanguageList = [
   'zh',
@@ -625,8 +648,7 @@ class AppSettings {
 
   static bool _b(Object? v, bool fallback) => v is bool ? v : fallback;
 
-  static String _s(Object? v, String fallback) =>
-      v is String ? v : fallback;
+  static String _s(Object? v, String fallback) => v is String ? v : fallback;
 
   /// 首选语言代码：缺失或非法时回退 `zh`，限制长度并小写。
   static String _lang(Object? v) {
@@ -680,8 +702,7 @@ class AppSettings {
             _enum(json['subtitleEncoding'], kSubtitleEncodings, 'auto'),
         subtitleBold: _b(json['subtitleBold'], true),
         subtitleColor: _color(json['subtitleColor'], 'FFFFFF'),
-        subtitleBorder:
-            _d(json['subtitleBorder'], 3).clamp(0, 8).toDouble(),
+        subtitleBorder: _d(json['subtitleBorder'], 3).clamp(0, 8).toDouble(),
         subtitleFontFamily: _fontFamily(json['subtitleFontFamily']),
         keepAssStyle: _b(json['keepAssStyle'], false),
         secondarySubtitle: _b(json['secondarySubtitle'], false),
@@ -703,10 +724,10 @@ class AppSettings {
         volume: _d(json['volume'], 100).clamp(0, 100).toDouble(),
         rate: _d(json['rate'], 1.0).clamp(0.25, 4.0).toDouble(),
         pitchCorrection: _b(json['pitchCorrection'], true),
-        playlistMode: const {'none', 'loop', 'single'}
-                .contains(json['playlistMode'])
-            ? json['playlistMode'] as String
-            : 'none',
+        playlistMode:
+            const {'none', 'loop', 'single'}.contains(json['playlistMode'])
+                ? json['playlistMode'] as String
+                : 'none',
         shuffle: _b(json['shuffle'], false),
         audioDelayMs:
             _d(json['audioDelayMs'], 0).clamp(-10000, 10000).toDouble(),
