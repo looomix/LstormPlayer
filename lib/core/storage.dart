@@ -20,6 +20,7 @@ class AppStorage {
   static const _kSettings = 'sp.settings.v1';
   static const _kResume = 'sp.resume.v1';
   static const _kPlaylist = 'sp.playlist.v1';
+  static const _kCurrentPath = 'sp.playlist.current.v1';
   static const _kFolders = 'sp.library.folders.v1';
   static const _kFavorites = 'sp.library.favorites.v1';
   static const _kRecent = 'sp.library.recent.v1';
@@ -204,6 +205,12 @@ class AppStorage {
 
   Future<void> writePlaylist(List<String> paths) =>
       _writeJson(_kPlaylist, paths);
+
+  /// 上次正在播放的媒体路径（用于启动时定位回上次播放项）。
+  String readCurrentPath() => (_getString(_kCurrentPath) ?? '').trim();
+
+  Future<void> writeCurrentPath(String path) =>
+      _setString(_kCurrentPath, path);
 
   List<String> readFolders() => _readStringList(_kFolders);
 

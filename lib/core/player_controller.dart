@@ -64,6 +64,10 @@ class PlayerController extends ChangeNotifier {
   final Set<String> _namePending = <String>{};
   PlayerController({required AppStorage storage}) : _storage = storage {
     _settings = _storage.readSettings();
+    // 字幕延迟 / 音频延迟只对当前播放的媒体生效（换片归零），不跨会话沿用。
+    if (_settings.subtitleDelayMs != 0 || _settings.audioDelayMs != 0) {
+      _settings = _settings.copyWith(subtitleDelayMs: 0, audioDelayMs: 0);
+    }
     _resume = _storage.readResume();
     _recent = _storage.readRecent();
     _folders = _storage.readFolders();
@@ -114,6 +118,9 @@ class PlayerController extends ChangeNotifier {
   /// 仅在外观（皮肤 / 语言）变化时递增，避免播放状态变化带动整个 MaterialApp 重建。
   final ValueNotifier<int> appearanceRevision = ValueNotifier<int>(0);
 
+  /// 歌词高亮行变化时递增；单独通知歌词层，避免整页重建。
+  final ValueNotifier<int> lyricRevision = ValueNotifier<int>(0);
+
   late AppSettings _settings;
   late Map<String, ResumeEntry> _resume;
   late List<String> _recent;
@@ -134,6 +141,11 @@ class PlayerController extends ChangeNotifier {
   bool _skipNextPlayCount = false;
   String _lastMediaPath = '';
   int _mediaToken = 0;
+
+  /// 用户主动操作序号：拖动进度、切换音轨/字幕时递增。
+  /// 续播、轨道记忆等延迟恢复逻辑在执行前会检查该序号，避免覆盖用户刚做的操作。
+  int _userActionEpoch = 0;
+  void _markUserAction() => _userActionEpoch++;
 
   Future<void> _openChain = Future<void>.value();
   Timer? _ticker;
@@ -320,9 +332,10 @@ class PlayerController extends ChangeNotifier {
   Future<void> applyVideoPreset(VideoPreset preset) =>
       updateSettings(_settings.applyPreset(preset));
 
+  /// 恢复默认画质增强：只重置色彩/锐化/反交错参数。
+  ///
+  /// 旋转、画面比例、HDR 色调映射、着色器预设、帧同步属于独立设置，不在此处重置。
   Future<void> resetVideoEnhancement() async {
-    _rotation = 0;
-    await _setMpv('video-rotate', '0');
     await updateSettings(
       _settings.copyWith(
         brightness: 0,
@@ -332,10 +345,6 @@ class PlayerController extends ChangeNotifier {
         hue: 0,
         sharpen: 0,
         deinterlace: false,
-        toneMapping: 'off',
-        shaderPreset: 'off',
-        frameSync: false,
-        aspectMode: 'auto',
       ),
     );
   }
@@ -352,7 +361,9 @@ class PlayerController extends ChangeNotifier {
       await _setMpv(entry.key, entry.value);
       applied++;
     }
-    final sb = StringBuffer(trArgs('已应用 {0} 项 mpv 配置', [applied]));
+    final sb = StringBuffer(
+      trArgs('已应用 {0} 项 mpv 配置（仅本次会话生效，重启后恢复设置）', [applied]),
+    );
     if (result.rejectedKeys.isNotEmpty) {
       sb.write('；${trArgs('忽略不支持项：{0}', [result.rejectedKeys.join(', ')])}');
     }
@@ -558,6 +569,7 @@ class PlayerController extends ChangeNotifier {
     if (!_notices.isClosed) unawaited(_notices.close());
     unawaited(PlaybackService.setScreenOn(false));
     appearanceRevision.dispose();
+    lyricRevision.dispose();
     super.dispose();
   }
 

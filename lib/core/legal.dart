@@ -2,7 +2,7 @@
 library;
 
 const String kAppName = 'LstormPlayer';
-const String kAppVersion = '2.2.2';
+const String kAppVersion = '2.3.0';
 const String kAppTagline = '纯粹 · 本地 · 全格式';
 const String kAppEmail = 'wu011111@gmail.com';
 const String kAppReleasesUrl = 'https://github.com/looomix/LstormPlayer/releases';

@@ -6,6 +6,10 @@ import 'package:flutter/foundation.dart';
 
 import 'media_formats.dart';
 
+/// 单个目录扫描上限：最多向下 [kMediaScanMaxDepth] 层、收集 [kMediaScanMaxFiles] 个文件。
+const int kMediaScanMaxDepth = 6;
+const int kMediaScanMaxFiles = 2000;
+
 /// 递归扫描文件夹中的媒体文件。
 ///
 /// - 最多向下 [maxDepth] 层，最多收集 [maxFiles] 个文件，避免超大目录卡死；
@@ -14,8 +18,8 @@ import 'media_formats.dart';
 /// - 结果按路径排序，保证每次打开顺序一致。
 Future<List<String>> scanMediaFolder(
   String root, {
-  int maxDepth = 6,
-  int maxFiles = 2000,
+  int maxDepth = kMediaScanMaxDepth,
+  int maxFiles = kMediaScanMaxFiles,
 }) async {
   final found = <String>[];
 
@@ -126,8 +130,8 @@ void _scanIsolateEntry(List<Object?> args) {
 
 List<String> _scanTask(String root) {
   final found = <String>[];
-  const maxDepth = 6;
-  const maxFiles = 2000;
+  const maxDepth = kMediaScanMaxDepth;
+  const maxFiles = kMediaScanMaxFiles;
 
   void walk(Directory dir, int depth) {
     if (depth > maxDepth || found.length >= maxFiles) return;
@@ -154,7 +158,10 @@ List<String> _scanTask(String root) {
   return found;
 }
 
-/// 搜索并按排序模式整理媒体列表（纯函数，供媒体库与单元测试使用）。
+/// 播放列表 / 媒体库排序与过滤（纯函数，供媒体库与单元测试使用）。
+///
+/// 按修改时间 / 文件大小排序时，每个文件只读取一次 stat 作为排序键，
+/// 避免在比较器里反复做同步磁盘 IO（O(n log n) 次 stat → O(n) 次）。
 List<String> filterAndSortMedia(
   List<String> files, {
   String query = '',
@@ -167,35 +174,44 @@ List<String> filterAndSortMedia(
           return displayNameOf(f).toLowerCase().contains(q) ||
               f.toLowerCase().contains(q);
         }).toList();
+  final nameKeys = <String, String>{};
+  String nameOf(String p) =>
+      nameKeys[p] ??= displayNameOf(p).toLowerCase();
   switch (sortBy) {
     case 'time':
+      final keys = <String, int>{};
+      int keyOf(String p) => keys[p] ??= _modifiedKey(p);
       list.sort((a, b) {
-        try {
-          final ta = File(a).statSync().modified;
-          final tb = File(b).statSync().modified;
-          return tb.compareTo(ta);
-        } catch (_) {
-          return displayNameOf(a).toLowerCase().compareTo(
-                displayNameOf(b).toLowerCase(),
-              );
-        }
+        final byTime = keyOf(b).compareTo(keyOf(a));
+        return byTime != 0 ? byTime : nameOf(a).compareTo(nameOf(b));
       });
     case 'size':
+      final keys = <String, int>{};
+      int keyOf(String p) => keys[p] ??= _sizeKey(p);
       list.sort((a, b) {
-        try {
-          final sa = File(a).lengthSync();
-          final sb = File(b).lengthSync();
-          return sb.compareTo(sa);
-        } catch (_) {
-          return 0;
-        }
+        final bySize = keyOf(b).compareTo(keyOf(a));
+        return bySize != 0 ? bySize : nameOf(a).compareTo(nameOf(b));
       });
     case 'path':
       list.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     default:
-      list.sort((a, b) => displayNameOf(a).toLowerCase().compareTo(
-            displayNameOf(b).toLowerCase(),
-          ));
+      list.sort((a, b) => nameOf(a).compareTo(nameOf(b)));
   }
   return list;
+}
+
+int _modifiedKey(String path) {
+  try {
+    return File(path).statSync().modified.millisecondsSinceEpoch;
+  } catch (_) {
+    return 0;
+  }
+}
+
+int _sizeKey(String path) {
+  try {
+    return File(path).lengthSync();
+  } catch (_) {
+    return 0;
+  }
 }

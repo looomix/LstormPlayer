@@ -37,6 +37,7 @@ class WindowService {
   static final ValueNotifier<bool> mini = ValueNotifier<bool>(false);
   static final ValueNotifier<bool> pinned = ValueNotifier<bool>(false);
   static final ValueNotifier<bool> fullScreen = ValueNotifier<bool>(false);
+  static final ValueNotifier<bool> maximized = ValueNotifier<bool>(false);
 
   static Size? _savedSize;
   static Offset? _savedPos;
@@ -71,6 +72,7 @@ class WindowService {
       }
       await windowManager.show();
       await windowManager.focus();
+      maximized.value = restored?.maximized ?? false;
     });
     _bridge = _WindowBridge();
     windowManager.addListener(_bridge!);
@@ -206,6 +208,7 @@ class WindowService {
     } else {
       await windowManager.maximize();
     }
+    maximized.value = await windowManager.isMaximized();
   }
 
   static Future<void> close() async {
@@ -297,10 +300,16 @@ class _WindowBridge with WindowListener {
   void onWindowResize() => WindowService._scheduleSave();
 
   @override
-  void onWindowMaximize() => WindowService._scheduleSave();
+  void onWindowMaximize() {
+    WindowService.maximized.value = true;
+    WindowService._scheduleSave();
+  }
 
   @override
-  void onWindowUnmaximize() => WindowService._scheduleSave();
+  void onWindowUnmaximize() {
+    WindowService.maximized.value = false;
+    WindowService._scheduleSave();
+  }
 
   @override
   void onWindowClose() {

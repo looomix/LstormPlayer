@@ -31,6 +31,28 @@ class VideoSettingsSheet extends StatelessWidget {
     'F48FB1',
   ];
 
+  /// 重置类操作：执行后给出带「撤销」的提示，撤销即恢复操作前的设置。
+  void _resetWithUndo(
+    BuildContext context, {
+    required VoidCallback reset,
+    required String message,
+  }) {
+    final before = controller.settings;
+    reset();
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          action: SnackBarAction(
+            label: tr('撤销'),
+            onPressed: () => controller.updateSettings(before),
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = StormPalette.of(context);
@@ -359,7 +381,11 @@ class VideoSettingsSheet extends StatelessWidget {
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
-            onPressed: controller.resetVideoEnhancement,
+            onPressed: () => _resetWithUndo(
+              context,
+              reset: controller.resetVideoEnhancement,
+              message: tr('已复位画质增强参数'),
+            ),
             icon: const Icon(Icons.restart_alt_rounded, size: 18),
             label: Text(tr('恢复默认画质')),
           ),
@@ -623,7 +649,11 @@ class VideoSettingsSheet extends StatelessWidget {
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
-            onPressed: controller.resetSubtitleStyle,
+            onPressed: () => _resetWithUndo(
+              context,
+              reset: controller.resetSubtitleStyle,
+              message: tr('已恢复默认字幕样式'),
+            ),
             icon: const Icon(Icons.restart_alt_rounded, size: 18),
             label: Text(tr('恢复默认字幕样式')),
           ),

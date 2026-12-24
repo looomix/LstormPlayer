@@ -171,7 +171,9 @@ extension PlaybackOps on PlayerController {
     final path = currentPath;
     if (path.isEmpty || path == _lastMediaPath) return;
     _lastMediaPath = path;
+    _storage.writeCurrentPath(path);
     final token = ++_mediaToken;
+    final userEpoch = _userActionEpoch;
     _error = null;
     _skipTimer?.cancel();
     _chapters = const [];
@@ -186,11 +188,21 @@ extension PlaybackOps on PlayerController {
     unawaited(_setMpv('ab-loop-a', 'no'));
     unawaited(_setMpv('ab-loop-b', 'no'));
     unawaited(_setMpv('secondary-sid', 'no'));
+    // 上一部外挂字幕探测出的编码不能留给下一部媒体，否则内封 UTF-8 字幕会乱码。
+    unawaited(_setMpv('sub-codepage', _codepageValue(_settings.subtitleEncoding)));
     // 更换媒体后 mpv 的 secondary-sid 已被清除，同步关闭「双字幕叠加」状态，
     // 避免设置页显示为开启但实际并未叠加。
     if (_settings.secondarySubtitle) {
       _settings = _settings.copyWith(secondarySubtitle: false);
       _storage.writeSettings(_settings);
+    }
+    // 字幕延迟 / 音频延迟只对当前媒体生效：换片自动归零，避免把上一部调好的
+    // 偏移量带到下一部造成音画/字幕错位。
+    if (_settings.subtitleDelayMs != 0 || _settings.audioDelayMs != 0) {
+      _settings = _settings.copyWith(subtitleDelayMs: 0, audioDelayMs: 0);
+      _storage.writeSettings(_settings);
+      unawaited(_setMpv('sub-delay', '0.00'));
+      unawaited(_setMpv('audio-delay', formatAudioDelay(0)));
     }
 
     final skipStats = _skipNextPlayCount;
@@ -214,15 +226,18 @@ extension PlaybackOps on PlayerController {
     final tm = _trackMemory.remove(path);
     if (tm != null) _trackMemory[path] = tm;
 
-    unawaited(_maybeResume(path, token));
-    unawaited(_applyInitialTracks(path, token));
+    unawaited(_maybeResume(path, token, userEpoch));
+    unawaited(_applyInitialTracks(path, token, userEpoch));
     unawaited(_loadChapters(token));
     unawaited(_loadLyrics(path, token));
     notifyListeners();
   }
 
   /// 若该媒体有有效续播记录，等时长就绪后跳转到上次位置。
-  Future<void> _maybeResume(String path, int token) async {
+  ///
+  /// [userEpoch] 是媒体切换时的用户操作序号；等待期间用户若已手动拖动进度，
+  /// 则放弃续播，避免把用户刚拖到的位置拉回去。
+  Future<void> _maybeResume(String path, int token, int userEpoch) async {
     if (!_settings.resumePlayback) return;
     final entry = _resume[path];
     if (entry == null || entry.positionMs < 5000) return;
@@ -232,10 +247,14 @@ extension PlaybackOps on PlayerController {
     // 等待 mpv 加载出时长（最多 3 秒）。
     for (var i = 0; i < 30; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
-      if (_disposed || token != _mediaToken) return;
+      if (_disposed || token != _mediaToken || _userActionEpoch != userEpoch) {
+        return;
+      }
       if (_player.state.duration > Duration.zero) break;
     }
-    if (_disposed || token != _mediaToken) return;
+    if (_disposed || token != _mediaToken || _userActionEpoch != userEpoch) {
+      return;
+    }
     final duration = _player.state.duration;
     final target = Duration(milliseconds: entry.positionMs);
     if (duration > Duration.zero &&
@@ -243,6 +262,9 @@ extension PlaybackOps on PlayerController {
       return;
     }
     await _player.seek(target);
+    if (_disposed || token != _mediaToken || _userActionEpoch != userEpoch) {
+      return;
+    }
     _notice(trArgs('已从 {0} 继续播放', [formatDuration(target)]));
   }
 
@@ -272,30 +294,42 @@ extension PlaybackOps on PlayerController {
   ///
   /// 顺序执行可避免自动字幕与轨道记忆同时到达 mpv 时互相覆盖；若自动字幕已
   /// 成功加载，则字幕部分尊重自动匹配结果，不再被旧记忆覆盖（音轨记忆仍生效）。
-  Future<void> _applyInitialTracks(String path, int token) async {
+  Future<void> _applyInitialTracks(String path, int token, int userEpoch) async {
     final autoLoaded = await _autoLoadSubtitle(path, token);
     if (_disposed || token != _mediaToken) return;
-    await _applyRememberedTracks(path, token, keepAutoSubtitle: autoLoaded);
+    await _applyRememberedTracks(
+      path,
+      token,
+      userEpoch: userEpoch,
+      keepAutoSubtitle: autoLoaded,
+    );
   }
 
   /// 轨道记忆 / 语言偏好：等待轨道列表就绪后应用。
+  ///
+  /// 等待期间用户若已手动切换音轨/字幕（[_userActionEpoch] 变化），则不再覆盖。
   Future<void> _applyRememberedTracks(
     String path,
     int token, {
+    required int userEpoch,
     required bool keepAutoSubtitle,
   }) async {
     Tracks tracks = _player.state.tracks;
     for (var i = 0; i < 25; i++) {
       if (tracks.audio.isNotEmpty || tracks.subtitle.isNotEmpty) break;
       await Future<void>.delayed(const Duration(milliseconds: 100));
-      if (_disposed || token != _mediaToken) return;
+      if (_disposed || token != _mediaToken || _userActionEpoch != userEpoch) {
+        return;
+      }
       tracks = _player.state.tracks;
     }
-    if (_disposed || token != _mediaToken) return;
+    if (_disposed || token != _mediaToken || _userActionEpoch != userEpoch) {
+      return;
+    }
     final memory = _trackMemory[path];
 
     // 音轨：记忆优先，其次按语言偏好。
-    if (tracks.audio.isNotEmpty) {
+    if (tracks.audio.isNotEmpty && _userActionEpoch == userEpoch) {
       AudioTrack? target;
       final savedId = memory?.audioId;
       if (savedId != null) {
@@ -315,7 +349,9 @@ extension PlaybackOps on PlayerController {
     }
 
     // 字幕：自动字幕已加载时保持现状；否则应用记忆 / 语言偏好。
-    if (!keepAutoSubtitle && tracks.subtitle.isNotEmpty) {
+    if (!keepAutoSubtitle &&
+        tracks.subtitle.isNotEmpty &&
+        _userActionEpoch == userEpoch) {
       final currentSub = _player.state.track.subtitle.id;
       final hasExternal = tracks.subtitle
           .any((t) => t.id == currentSub && currentSub != 'auto');
@@ -436,7 +472,7 @@ extension PlaybackOps on PlayerController {
     final idx = lrcIndexAt(_lyrics, position.inMilliseconds);
     if (idx != _lyricIndex) {
       _lyricIndex = idx;
-      notifyListeners();
+      if (!_disposed) lyricRevision.value++;
     }
   }
 
@@ -446,10 +482,29 @@ extension PlaybackOps on PlayerController {
 
   Future<void> togglePlay() => _player.playOrPause();
 
-  Future<void> seekTo(Duration position) => _player.seek(position);
+  /// 从当前媒体的续播点继续播放（无有效续播点时直接播放）。
+  Future<void> playFromResume() async {
+    final path = currentPath;
+    final entry = _resume[path];
+    if (entry != null && entry.positionMs >= 5000) {
+      final duration = _player.state.duration;
+      final target = Duration(milliseconds: entry.positionMs);
+      if (duration <= Duration.zero ||
+          target < duration - const Duration(seconds: 2)) {
+        await seekTo(target);
+      }
+    }
+    await _player.play();
+  }
+
+  Future<void> seekTo(Duration position) {
+    _markUserAction();
+    return _player.seek(position);
+  }
 
   /// 相对当前位置跳转 [delta]，结果夹在 [0, duration] 之间。
   Future<void> seekBy(Duration delta) {
+    _markUserAction();
     final duration = _player.state.duration;
     var target = _player.state.position + delta;
     if (target < Duration.zero) target = Duration.zero;
@@ -495,7 +550,7 @@ extension PlaybackOps on PlayerController {
       _settings = _settings.copyWith(volume: v);
       _storage.writeSettings(_settings);
     }
-    notifyListeners();
+    // 音量变化由播放器的 volume 流驱动界面刷新，无需通知全部页面重建。
   }
 
   Future<void> adjustVolume(double delta) =>
@@ -509,7 +564,6 @@ extension PlaybackOps on PlayerController {
     } else {
       await _player.setVolume(_lastVolume <= 0 ? 100 : _lastVolume);
     }
-    notifyListeners();
   }
 
   Future<void> setPlaylistMode(PlaylistMode mode) async {
@@ -537,6 +591,7 @@ extension PlaybackOps on PlayerController {
 
   Future<void> selectAudioTrack(AudioTrack track) async {
     if (_disposed) return;
+    _markUserAction();
     final seq = _trackGate.begin();
     final token = _mediaToken;
     await _player.setAudioTrack(track);
@@ -546,6 +601,7 @@ extension PlaybackOps on PlayerController {
 
   Future<void> selectSubtitleTrack(SubtitleTrack track) async {
     if (_disposed) return;
+    _markUserAction();
     final seq = _trackGate.begin();
     final token = _mediaToken;
     await _player.setSubtitleTrack(track);
@@ -555,6 +611,7 @@ extension PlaybackOps on PlayerController {
 
   Future<void> disableSubtitle() async {
     if (_disposed) return;
+    _markUserAction();
     final seq = _trackGate.begin();
     await _player.setSubtitleTrack(SubtitleTrack.no());
     await _setMpv('secondary-sid', 'no');
@@ -585,6 +642,7 @@ extension PlaybackOps on PlayerController {
   Future<bool> loadExternalSubtitle(String path,
       {bool secondary = false}) async {
     if (_disposed || path.isEmpty) return false;
+    _markUserAction();
     final token = _mediaToken;
     final seq = _trackGate.begin();
     try {
@@ -734,12 +792,11 @@ extension PlaybackOps on PlayerController {
     await _setMpv('sub-codepage', _codepageValue(enc));
   }
 
-  /// 字幕延迟（毫秒），正数表示字幕延后出现。
+  /// 字幕延迟（毫秒），正数表示字幕延后出现。仅对当前媒体生效，换片自动归零。
   Future<void> setSubtitleDelayMs(double ms) async {
     final v = ms.clamp(-30000.0, 30000.0).toDouble();
     _settings = _settings.copyWith(subtitleDelayMs: v);
     await _setMpv('sub-delay', (v / 1000).toStringAsFixed(2));
-    _storage.writeSettings(_settings);
     notifyListeners();
   }
 
@@ -847,11 +904,11 @@ extension PlaybackOps on PlayerController {
   // 音频处理：延迟 / 均衡器 / 响度归一化 / 声道下混
   // ---------------------------------------------------------------------------
 
+  /// 音频延迟（毫秒），仅对当前媒体生效，换片自动归零。
   Future<void> setAudioDelayMs(double ms) async {
     final v = ms.clamp(-10000.0, 10000.0).toDouble();
     _settings = _settings.copyWith(audioDelayMs: v);
     await _setMpv('audio-delay', formatAudioDelay(v));
-    await _storage.writeSettings(_settings);
     notifyListeners();
   }
 

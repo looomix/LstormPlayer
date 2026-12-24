@@ -10,7 +10,16 @@
   <a href="DISCLAIMER.md"><img alt="Disclaimer" src="https://img.shields.io/badge/legal-disclaimer-lightgrey?style=flat-square"></a>
 </p>
 
-Current version: **v2.2.2** (versionCode 10)
+Current version: **v2.3.0** (versionCode 11)
+
+### v2.3.0 Release Notes (Stability and Usability Refinements, No New Features)
+- **Session and resume correctness**: The app now remembers which playlist item was playing and restores it on launch; resume position, track memory, and default audio / subtitle tracks wait for user actions and will never override a seek or track switch the user just made; subtitle and audio delay are per-media and reset automatically when switching files instead of leaking into the next video.
+- **Playlist safety**: Removing an item shows an “Undo” snackbar that inserts it back at its original position; clearing the playlist, clearing history, removing a library folder, clearing playback statistics, and resetting picture / subtitle settings all require confirmation; resetting picture enhancement only resets colour / sharpen / deinterlace parameters and offers one-tap undo.
+- **Clearer feedback**: Missing files are filtered in parallel and reported when restoring a session; unsupported dropped files, sort/dedupe results, and background notices now surface consistently; playback page shows a friendly empty state with “Open file / Back” when nothing is loaded.
+- **Smoother controls**: Tapping blank areas of the control overlay collapses it; hovering pauses auto-hide on desktop; double-click toggles full-screen on desktop; the chapter / bookmark sheet highlights the current chapter live; bottom sheets are width-capped on large screens; drag-and-drop also works directly inside the player page.
+- **Performance**: Hidden tabs no longer rebuild on controller notifications; the library caches sorted results, debounces search input, paginates large results with “Show more” and collapsible sections, and reports when the 2000-file scan limit is reached; lyrics update through a dedicated notifier; playlist sort reads file metadata once per file.
+- **Platform details**: Android screenshots are saved to the system gallery through MediaStore with a “Copy path” action (local-file fallback on older systems or other platforms); picture-in-picture now follows the video’s actual aspect ratio including rotation; media permissions are requested only when a MediaStore URI actually needs them; the mini-mode title bar can drag the window and double-click to return; the maximize button reflects the real window state; error / startup messages are localized.
+- **Maintenance**: Removed duplicated confirmation dialogs in favour of a shared helper; all new strings translated across 10 languages; added unit tests for the new storage, drag-resolution and sorting logic. All 117 tests pass with zero analyzer issues.
 
 ### v2.2.2 Release Notes (Dropdown Selections in Settings)
 - **Settings page**: Hardware decoding policy, equalizer, tone mapping, GLSL shaders, aspect ratio, subtitle encoding, and video presets now use compact single-row dropdowns (label on the left, dropdown on the right), stacking automatically on narrow screens. Language and preferred audio / subtitle tracks use the same dropdown rows, substantially reducing vertical space.
@@ -82,7 +91,7 @@ All packages are published on [GitHub Releases](https://github.com/looomix/Lstor
 | macOS | 11+ | GitHub Actions | Produces a `.app` zip |
 | Linux | x64 (GTK3) | Local / GitHub Actions | Produces tar.gz; requires system `libmpv` |
 
-Every push runs: `flutter analyze`, `flutter test` (110 test cases, including golden snapshots of key pages across 8 skins × 10 languages, 320dp narrow-screen + 2.0× font regression, storage corruption self-healing / race / lifecycle unit tests), a core logic coverage gate (≥75%), license checks, and then builds all four platform targets.
+Every push runs: `flutter analyze`, `flutter test` (117 test cases, including golden snapshots of key pages across 8 skins × 10 languages, 320dp narrow-screen + 2.0× font regression, storage corruption self-healing / race / lifecycle unit tests), a core logic coverage gate (≥75%), license checks, and then builds all four platform targets.
 
 ## Building from Source
 
@@ -116,15 +125,15 @@ lib/
 │   ├── legal.dart               # App name / version / contact / Chinese and English legal notices
 │   ├── l10n/                    # 10 language translation tables and tr()/trArgs() runtime
 │   ├── theme.dart               # 8 built-in skins + custom themes
-│   ├── subtitle_*.dart / lrc.dart / chapters.dart / eq.dart / m3u.dart / mpv_conf.dart
+│   ├── subtitle_*.dart / lrc.dart / chapters.dart / eq.dart / m3u.dart / mpv_conf.dart / drop_resolver.dart
 │   └── window_service.dart / playback_service.dart / pip_service.dart / intent_service.dart / device_picker.dart / media_scanner.dart
 ├── ui/
 │   ├── app_shell.dart           # Shell: title bar / navigation / drag-and-drop / mini mode
 │   ├── player_page.dart         # Player page: rendering + control layer + gestures + shortcuts + lyrics / statistics
 │   ├── design.dart              # Spacing / radius / typography / minimum 48dp hit-target design tokens
 │   ├── tabs/                    # Home playlist / Library / Settings (double-tap guard, grouping, responsive)
-│   └── widgets/                 # LstormLogo / empty states / busy guard / track and picture-audio panels
-test/                            # 11 test files, 110 test cases (including 18 snapshots in test/goldens/)
+│   └── widgets/                 # LstormLogo / empty states / busy guard / confirm dialog / active-tab builder / track and picture-audio panels
+test/                            # 12 test files, 117 test cases (including 18 snapshots in test/goldens/)
 tool/check_coverage.sh           # Core logic coverage gate (excludes presentation layer and libmpv native controller)
 .github/workflows/build.yml      # Quality checks + four-platform builds + Release
 DISCLAIMER.md                    # Legal disclaimer
@@ -145,6 +154,8 @@ THIRD_PARTY_NOTICES.md           # Third-party component notices
 | Touch single tap / double tap center | Toggle controls / Play or pause |
 | Touch double tap left / right | Seek backward / forward 10 seconds |
 | Touch long press | 2.0x speed (restores on release) |
+| Desktop double click on video | Toggle full-screen |
+| Mini-mode title bar | Drag to move window, double click to return to main window |
 | Touch horizontal drag / vertical drag on left or right half | Seek / Brightness and volume |
 
 ## Known Limitations

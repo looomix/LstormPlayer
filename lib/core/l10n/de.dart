@@ -365,4 +365,72 @@ const Map<String, String> kDe = {
   '色调映射': 'Tonemapping',
   '首选音轨': 'Bevorzugte Audiospur',
   '首选字幕': 'Bevorzugte Untertitel',
+  '已应用 {0} 项 mpv 配置（仅本次会话生效，重启后恢复设置）':
+      '{0} mpv-Einstellung(en) angewendet (nur für diese Sitzung; nach Neustart gelten wieder die Einstellungen)',
+  '已从恢复列表移除 {0} 个不存在的文件':
+      '{0} fehlende Datei(en) aus der wiederhergestellten Liste entfernt',
+  '硬件解码与软解均失败：{0}':
+      'Sowohl Hardware- als auch Software-Dekodierung fehlgeschlagen: {0}',
+  '打开失败：{0}':
+      'Öffnen fehlgeschlagen: {0}',
+  '不支持的文件类型':
+      'Nicht unterstützter Dateityp',
+  '截图已保存到相册：{0}':
+      'Screenshot in der Galerie gespeichert: {0}',
+  '复制路径':
+      'Pfad kopieren',
+  '释放以打开媒体或加载字幕':
+      'Loslassen, um Medien zu öffnen oder Untertitel zu laden',
+  '返回':
+      'Zurück',
+  '当前没有正在播放的媒体':
+      'Derzeit werden keine Medien abgespielt',
+  '打开本地视频或音乐文件，或返回首页从播放列表继续':
+      'Öffne eine lokale Video- oder Musikdatei oder kehre zur Startseite zurück, um aus der Wiedergabeliste fortzufahren',
+  '播放进度':
+      'Wiedergabefortschritt',
+  '取消':
+      'Abbrechen',
+  '扫描中…':
+      'Scannen…',
+  '清空最近播放':
+      'Zuletzt gespielt löschen',
+  '确定要清空最近播放记录吗？':
+      'Den gesamten Verlauf „Zuletzt gespielt“ löschen?',
+  '试试更短的关键词，或清除搜索查看全部媒体':
+      'Versuche ein kürzeres Stichwort oder lösche die Suche, um alle Medien zu sehen',
+  '还有 {0} 个结果未显示':
+      '{0} weitere Ergebnis(se) werden nicht angezeigt',
+  '显示更多':
+      'Mehr anzeigen',
+  '确定要从媒体库移除文件夹「{0}」吗？':
+      'Ordner „{0}“ aus der Mediathek entfernen?',
+  '文件过多：已达 {0} 个文件上限，仅收录前 {0} 个':
+      'Zu viele Dateien: Limit von {0} erreicht, nur die ersten {0} werden aufgenommen',
+  '收起':
+      'Weniger anzeigen',
+  '展开全部（共 {0} 个）':
+      'Alle anzeigen (insgesamt {0})',
+  '已移除：{0}':
+      'Entfernt: {0}',
+  '撤销':
+      'Rückgängig',
+  '确定要清空当前播放列表吗？':
+      'Aktuelle Wiedergabeliste leeren?',
+  '继续上次进度（{0}）':
+      'Ab letzter Position fortsetzen ({0})',
+  '确定要清除全部续播记录吗？':
+      'Gesamten Fortsetzungsverlauf löschen?',
+  '音频与画质':
+      'Audio & Bild',
+  '已恢复默认字幕样式':
+      'Untertitelstil auf Standard zurückgesetzt',
+  '已复位画质增强参数':
+      'Bildverbesserungsparameter zurückgesetzt',
+  '外观与语言':
+      'Darstellung & Sprache',
+  '数据与关于':
+      'Daten & Info',
+  '确定要清空全部播放统计吗？':
+      'Alle Wiedergabestatistiken löschen?',
 };

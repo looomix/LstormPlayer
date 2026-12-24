@@ -1,14 +1,14 @@
 // ignore_for_file: deprecated_member_use
-import 'dart:io';
+import 'dart:async';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../core/drop_resolver.dart';
 import '../core/legal.dart';
 import '../core/media_formats.dart';
-import '../core/media_scanner.dart';
 import '../core/player_controller.dart';
 import '../core/theme.dart';
 import '../core/window_service.dart';
@@ -33,8 +33,24 @@ class _AppShellState extends State<AppShell> {
   int _tabIndex = 0;
   bool _dragging = false;
   bool _playerOnTop = false;
+  StreamSubscription<String>? _noticeSub;
 
   PlayerController get c => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    // 播放页未在栈顶时，由外壳负责展示控制器提示（如启动恢复提示、排序/去重结果）。
+    _noticeSub = c.notices.listen((message) {
+      if (!_playerOnTop && mounted) _toast(message);
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_noticeSub?.cancel());
+    super.dispose();
+  }
 
   Future<void> _openPlayer() async {
     if (_playerOnTop) return;
@@ -63,26 +79,14 @@ class _AppShellState extends State<AppShell> {
     await _openDroppedPaths(paths);
   }
 
-  /// 桌面拖拽：文件夹递归扫描，媒体文件直接入列。
+  /// 桌面拖拽：文件夹递归扫描，媒体文件直接入列；不支持的文件类型给出提示。
   Future<void> _openDroppedPaths(List<String> paths) async {
     if (paths.isEmpty) return;
-    final media = <String>[];
-    String? subtitlePath;
-    for (final path in paths) {
-      try {
-        if (Directory(path).existsSync()) {
-          media.addAll(await scanMediaFolder(path));
-        } else if (isMediaFile(path)) {
-          media.add(path);
-        } else if (isSubtitleFile(path)) {
-          // 字幕延后到媒体打开之后再加载，避免拖入顺序导致遗漏。
-          subtitlePath = path;
-        }
-      } catch (_) {
-        // 忽略无法访问的拖拽项。
-      }
-    }
+    final dropped = await resolveDroppedPaths(paths);
     if (!mounted) return;
+    final media = dropped.media;
+    final subtitlePath =
+        dropped.subtitles.isEmpty ? null : dropped.subtitles.first;
     if (media.isNotEmpty) {
       if (!c.hasMedia) {
         await c.openPaths(media);
@@ -100,6 +104,9 @@ class _AppShellState extends State<AppShell> {
       if (loaded && mounted) {
         _toast(trArgs('已加载字幕：{0}', [displayNameOf(subtitlePath)]));
       }
+    }
+    if (dropped.isEmpty && dropped.ignored > 0 && mounted) {
+      _toast(tr('不支持的文件类型'));
     }
   }
 
@@ -145,12 +152,17 @@ class _AppShellState extends State<AppShell> {
                                   PlayerHomeTab(
                                     controller: c,
                                     onOpenPlayer: _openPlayer,
+                                    active: _tabIndex == 0 && !_playerOnTop,
                                   ),
                                   LibraryTab(
                                     controller: c,
                                     onOpenPlayer: _openPlayer,
+                                    active: _tabIndex == 1 && !_playerOnTop,
                                   ),
-                                  SettingsTab(controller: c),
+                                  SettingsTab(
+                                    controller: c,
+                                    active: _tabIndex == 2 && !_playerOnTop,
+                                  ),
                                 ],
                               ),
                             ),
@@ -348,10 +360,15 @@ class _DesktopTitleBar extends StatelessWidget {
             tooltip: tr('最小化'),
             onTap: WindowService.minimize,
           ),
-          _WinButton(
-            icon: Icons.crop_square_rounded,
-            tooltip: tr('最大化 / 还原'),
-            onTap: WindowService.toggleMaximize,
+          ValueListenableBuilder<bool>(
+            valueListenable: WindowService.maximized,
+            builder: (context, maximized, _) => _WinButton(
+              icon: maximized
+                  ? Icons.filter_none_rounded
+                  : Icons.crop_square_rounded,
+              tooltip: tr('最大化 / 还原'),
+              onTap: WindowService.toggleMaximize,
+            ),
           ),
           _WinButton(
             icon: Icons.close_rounded,
@@ -580,54 +597,60 @@ class _MiniModeView extends StatelessWidget {
             left: 0,
             top: 0,
             right: 0,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xAA000000), Color(0x00000000)],
+            // 迷你模式窗口无系统标题栏：顶栏整条区域可拖动窗口，双击返回主界面。
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanStart: (_) => WindowService.startDragging(),
+              onDoubleTap: onOpenPlayer,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xAA000000), Color(0x00000000)],
+                  ),
                 ),
-              ),
-              child: Row(
-                children: [
-                  const LstormLogo(size: 16),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: StreamBuilder<Playlist>(
-                      stream: player.stream.playlist,
-                      initialData: player.state.playlist,
-                      builder: (context, snap) {
-                        final list = snap.data?.medias ?? const <Media>[];
-                        final idx = snap.data?.index ?? -1;
-                        final title = idx >= 0 && idx < list.length
-                            ? controller
-                                .displayNameFor(controller.uriOf(list[idx]))
-                            : 'LstormPlayer';
-                        return Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        );
-                      },
+                child: Row(
+                  children: [
+                    const LstormLogo(size: 16),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: StreamBuilder<Playlist>(
+                        stream: player.stream.playlist,
+                        initialData: player.state.playlist,
+                        builder: (context, snap) {
+                          final list = snap.data?.medias ?? const <Media>[];
+                          final idx = snap.data?.index ?? -1;
+                          final title = idx >= 0 && idx < list.length
+                              ? controller
+                                  .displayNameFor(controller.uriOf(list[idx]))
+                              : 'LstormPlayer';
+                          return Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                  _MiniIcon(
-                    icon: Icons.open_in_full_rounded,
-                    tooltip: tr('返回主界面'),
-                    onTap: onOpenPlayer,
-                  ),
-                  _MiniIcon(
-                    icon: Icons.close_fullscreen_rounded,
-                    tooltip: tr('退出迷你模式'),
-                    onTap: onExit,
-                  ),
-                ],
+                    _MiniIcon(
+                      icon: Icons.open_in_full_rounded,
+                      tooltip: tr('返回主界面'),
+                      onTap: onOpenPlayer,
+                    ),
+                    _MiniIcon(
+                      icon: Icons.close_fullscreen_rounded,
+                      tooltip: tr('退出迷你模式'),
+                      onTap: onExit,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -689,8 +712,9 @@ class _MiniIcon extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(6),
-        child: Padding(
-          padding: const EdgeInsets.all(4),
+        child: SizedBox(
+          width: 32,
+          height: 32,
           child: Icon(icon, size: 16, color: Colors.white),
         ),
       ),

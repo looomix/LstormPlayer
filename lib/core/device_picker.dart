@@ -53,6 +53,31 @@ class DevicePicker {
     }
   }
 
+  /// 把 PNG 截图保存到系统相册（Android 10+ 通过 MediaStore，无需存储权限）。
+  ///
+  /// 成功返回相对路径（如 `Pictures/LstormPlayer/xxx.png`），失败或不支持返回 null。
+  static Future<String?> saveImageToGallery(
+    Uint8List bytes, {
+    required String name,
+  }) async {
+    if (!isSupported || bytes.isEmpty) return null;
+    try {
+      final result = await _channel.invokeMethod<String>(
+        'saveImage',
+        <String, dynamic>{
+          'bytes': bytes,
+          'name': name,
+          'mime': 'image/png',
+        },
+      );
+      return (result == null || result.isEmpty) ? null : result;
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   /// 申请读取媒体文件的运行时权限（Android 13+：READ_MEDIA_VIDEO/AUDIO；
   /// 旧版本：READ_EXTERNAL_STORAGE）。已授权时立即返回 true。
   ///

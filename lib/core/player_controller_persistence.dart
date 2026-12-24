@@ -13,35 +13,53 @@ extension PersistenceOps on PlayerController {
     final seq = _openGate.begin();
     await _applyAllMpvSettings();
     if (_disposed) return;
-    // 若启动期间用户已主动打开其他媒体（请求序号已变化），不再恢复旧队列，
-    // 但仍需启动定时保存任务。
-    final saved = _openGate.isCurrent(seq)
-        ? _storage
-            .readPlaylist()
-            .where((p) => p.isNotEmpty)
-            .where((p) => p.contains('://') || File(p).existsSync())
-            .toList()
+    _ensureTicker();
+    // 若启动期间用户已主动打开其他媒体（请求序号已变化），不再恢复旧队列。
+    final raw = _openGate.isCurrent(seq)
+        ? dedupePaths(_storage.readPlaylist().where((p) => p.isNotEmpty).toList())
         : const <String>[];
-    if (saved.isNotEmpty) {
-      try {
-        await _enqueueOpen(() async {
-          if (_disposed || !_openGate.isCurrent(seq)) return;
-          _skipNextPlayCount = true;
-          try {
-            await _player.open(
-              Playlist(saved.map(_mediaOf).toList(), index: 0),
-              play: false,
-            );
-          } catch (_) {
-            _skipNextPlayCount = false;
-            // 某些文件可能已被移除，忽略恢复失败。
-          }
-        });
-      } catch (_) {
-        _skipNextPlayCount = false;
-      }
+    if (raw.isEmpty) return;
+    // 只有恢复列表里包含 MediaStore URI 时才申请媒体读取权限。
+    await _ensureMediaAccess(raw);
+    if (_disposed || !_openGate.isCurrent(seq)) return;
+    // 异步并发检查文件是否仍存在，避免启动时在主线程逐个同步 stat。
+    final exists = await Future.wait(raw.map(_pathExists));
+    if (_disposed || !_openGate.isCurrent(seq)) return;
+    final saved = <String>[
+      for (var i = 0; i < raw.length; i++)
+        if (exists[i]) raw[i],
+    ];
+    final dropped = raw.length - saved.length;
+    if (dropped > 0) {
+      _notice(trArgs('已从恢复列表移除 {0} 个不存在的文件', [dropped]));
     }
-    _ticker?.cancel();
+    if (saved.isEmpty) return;
+    // 定位到上次正在播放的项；找不到（已被移除）时回到第 1 项。
+    final lastPath = _storage.readCurrentPath();
+    final lastIndex = lastPath.isEmpty ? -1 : saved.indexOf(lastPath);
+    final start = lastIndex >= 0 ? lastIndex : 0;
+    try {
+      await _enqueueOpen(() async {
+        if (_disposed || !_openGate.isCurrent(seq)) return;
+        _skipNextPlayCount = true;
+        try {
+          await _player.open(
+            Playlist(saved.map(_mediaOf).toList(), index: start),
+            play: false,
+          );
+        } catch (_) {
+          _skipNextPlayCount = false;
+          // 某些文件可能已被移除，忽略恢复失败。
+        }
+      });
+    } catch (_) {
+      _skipNextPlayCount = false;
+    }
+  }
+
+  /// 启动 5 秒周期定时保存（幂等）；首次打开媒体或恢复会话时调用。
+  void _ensureTicker() {
+    if (_disposed || _ticker != null) return;
     _ticker = Timer.periodic(const Duration(seconds: 5), (_) => _tick());
   }
 

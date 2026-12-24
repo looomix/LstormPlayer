@@ -12,16 +12,25 @@ import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../../core/theme.dart';
 import '../design.dart';
+import '../widgets/active_listenable_builder.dart';
 import '../widgets/busy_guard.dart';
+import '../widgets/confirm_dialog.dart';
 import '../widgets/lstorm_logo.dart';
 import '../widgets/storm_select.dart';
 import '../../core/l10n/l10n.dart';
 
 /// 设置页（P3 皮肤 / P1 字幕与续播 / P4 画质增强）。
 class SettingsTab extends StatefulWidget {
-  const SettingsTab({super.key, required this.controller});
+  const SettingsTab({
+    super.key,
+    required this.controller,
+    this.active = true,
+  });
 
   final PlayerController controller;
+
+  /// 当前是否为可见页签；隐藏时暂停响应控制器通知，避免无意义重建。
+  final bool active;
 
   @override
   State<SettingsTab> createState() => _SettingsTabState();
@@ -30,12 +39,35 @@ class SettingsTab extends StatefulWidget {
 class _SettingsTabState extends State<SettingsTab> with BusyGuard {
   PlayerController get controller => widget.controller;
 
+  /// 重置类操作：执行后给出带「撤销」的提示，撤销即恢复操作前的设置。
+  void _resetWithUndo(
+    BuildContext context, {
+    required AppSettings before,
+    required VoidCallback reset,
+    required String message,
+  }) {
+    reset();
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          action: SnackBarAction(
+            label: tr('撤销'),
+            onPressed: () => controller.updateSettings(before),
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = StormPalette.of(context);
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (context, _) {
+    return ActiveListenableBuilder(
+      listenable: controller,
+      active: widget.active,
+      builder: (context) {
         final s = controller.settings;
         final narrow = MediaQuery.sizeOf(context).width < 520;
         return Align(
@@ -81,11 +113,16 @@ class _SettingsTabState extends State<SettingsTab> with BusyGuard {
                         onPressed: isBusy('clearResume')
                             ? null
                             : () => runGuarded('clearResume', () async {
+                                  final ok = await showConfirmDialog(
+                                    context,
+                                    title: tr('清除全部续播记录'),
+                                    message: tr('确定要清除全部续播记录吗？'),
+                                    confirmLabel: tr('清除'),
+                                  );
+                                  if (!ok) return;
                                   await controller.clearResumeHistory();
                                   if (!context.mounted) return;
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(tr('续播记录已清除'))),
-                                  );
+                                  _toast(context, tr('续播记录已清除'));
                                 }),
                         child: Text(tr('清除')),
                       ),
@@ -478,7 +515,12 @@ class _SettingsTabState extends State<SettingsTab> with BusyGuard {
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: TextButton.icon(
-                          onPressed: controller.resetSubtitleStyle,
+                          onPressed: () => _resetWithUndo(
+                            context,
+                            before: s,
+                            reset: controller.resetSubtitleStyle,
+                            message: tr('已恢复默认字幕样式'),
+                          ),
                           icon: const Icon(Icons.restart_alt_rounded, size: 18),
                           label: Text(tr('恢复默认字幕样式')),
                         ),
@@ -608,7 +650,12 @@ class _SettingsTabState extends State<SettingsTab> with BusyGuard {
                                 TextStyle(color: p.textSecondary, fontSize: 12),
                           );
                           final reset = TextButton.icon(
-                            onPressed: controller.resetVideoEnhancement,
+                            onPressed: () => _resetWithUndo(
+                              context,
+                              before: s,
+                              reset: controller.resetVideoEnhancement,
+                              message: tr('已复位画质增强参数'),
+                            ),
                             icon:
                                 const Icon(Icons.restart_alt_rounded, size: 18),
                             label: Text(tr('复位')),
@@ -747,6 +794,13 @@ class _SettingsTabState extends State<SettingsTab> with BusyGuard {
                             onPressed: isBusy('clearStats')
                                 ? null
                                 : () => runGuarded('clearStats', () async {
+                                      final ok = await showConfirmDialog(
+                                        context,
+                                        title: tr('清空播放统计'),
+                                        message: tr('确定要清空全部播放统计吗？'),
+                                        confirmLabel: tr('清空'),
+                                      );
+                                      if (!ok) return;
                                       await controller.clearStats();
                                       if (!context.mounted) return;
                                       _toast(context, tr('播放统计已清空'));
@@ -871,9 +925,8 @@ class _SettingsTabState extends State<SettingsTab> with BusyGuard {
       final path = result.files.single.path;
       if (path == null) return;
       final text = await File(path).readAsString();
-      final summary = await controller.applyMpvConf(text);
-      if (!context.mounted) return;
-      _toast(context, summary);
+      // 结果摘要由控制器通过 notices 统一提示（外壳/播放页监听），此处不再重复弹出。
+      await controller.applyMpvConf(text);
     } catch (e) {
       if (context.mounted) _toast(context, trArgs('mpv.conf 导入失败：{0}', [e]));
     }

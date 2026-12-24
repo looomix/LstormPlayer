@@ -126,7 +126,7 @@ void main() {
           subtitleEncoding: 'utf-8',
           rate: 1.5,
         ),
-        appVersion: '2.2.2',
+        appVersion: '2.3.0',
         engine: 'libmpv test',
         mediaCount: 3,
         resumeCount: 2,
@@ -137,7 +137,7 @@ void main() {
         currentError: null,
       );
       expect(text, contains('LstormPlayer 诊断信息'));
-      expect(text, contains('版本: 2.2.2'));
+      expect(text, contains('版本: 2.3.0'));
       expect(text, contains('硬件解码: no'));
       expect(text, contains('播放列表条数: 3'));
       expect(text, contains('不含任何账号、网络或个人信息'));

@@ -12,7 +12,9 @@ import '../../core/media_scanner.dart';
 import '../../core/player_controller.dart';
 import '../../core/theme.dart';
 import '../design.dart';
+import '../widgets/active_listenable_builder.dart';
 import '../widgets/busy_guard.dart';
+import '../widgets/confirm_dialog.dart';
 import '../widgets/lstorm_logo.dart';
 import '../../core/l10n/l10n.dart';
 
@@ -22,10 +24,14 @@ class PlayerHomeTab extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onOpenPlayer,
+    this.active = true,
   });
 
   final PlayerController controller;
   final VoidCallback onOpenPlayer;
+
+  /// 当前是否为可见页签；隐藏时暂停响应控制器通知，避免无意义重建。
+  final bool active;
 
   @override
   State<PlayerHomeTab> createState() => _PlayerHomeTabState();
@@ -171,12 +177,31 @@ class _PlayerHomeTabState extends State<PlayerHomeTab> with BusyGuard {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: c,
-      builder: (context, _) {
+    return ActiveListenableBuilder(
+      listenable: c,
+      active: widget.active,
+      builder: (context) {
         return c.hasMedia ? _buildPlaylist(context) : _buildWelcome(context);
       },
     );
+  }
+
+  /// 移除单个播放项并提示「撤销」；撤销时把该项插回原位置。
+  Future<void> _removeWithUndo(BuildContext context, int index, String path) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await c.removeAt(index);
+    if (!mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(trArgs('已移除：{0}', [c.displayNameFor(path)])),
+          action: SnackBarAction(
+            label: tr('撤销'),
+            onPressed: () => c.insertPathAt(index, path),
+          ),
+        ),
+      );
   }
 
   // ---------------------------------------------------------------------------
@@ -364,7 +389,13 @@ class _PlayerHomeTabState extends State<PlayerHomeTab> with BusyGuard {
                     case 'missing':
                       await c.removeMissingFromPlaylist();
                     case 'clear':
-                      await c.clearPlaylist();
+                      final ok = await showConfirmDialog(
+                        context,
+                        title: tr('清空列表'),
+                        message: tr('确定要清空当前播放列表吗？'),
+                        confirmLabel: tr('清空'),
+                      );
+                      if (ok) await c.clearPlaylist();
                   }
                 },
                 itemBuilder: (ctx) => [
@@ -418,7 +449,7 @@ class _PlayerHomeTabState extends State<PlayerHomeTab> with BusyGuard {
               final path = c.pathAt(index);
               final isCurrent = index == c.currentIndex;
               return Padding(
-                key: ValueKey('playlist-$path-$index'),
+                key: ValueKey('playlist-$path'),
                 padding: const EdgeInsets.only(bottom: 6),
                 child: _PlaylistTile(
                   index: index,
@@ -431,7 +462,7 @@ class _PlayerHomeTabState extends State<PlayerHomeTab> with BusyGuard {
                     onOpenPlayer();
                   },
                   onToggleFavorite: () => c.toggleFavorite(path),
-                  onRemove: () => c.removeAt(index),
+                  onRemove: () => _removeWithUndo(context, index, path),
                   dragHandle: ReorderableDragStartListener(
                     index: index,
                     child: Padding(
@@ -804,6 +835,36 @@ class _NowPlayingCard extends StatelessWidget {
               },
             ),
           );
+          final resume = controller.resumeFor(controller.currentPath);
+          final resumeAction = StreamBuilder<bool>(
+            stream: player.stream.playing,
+            initialData: player.state.playing,
+            builder: (context, snap) {
+              final playing = snap.data ?? false;
+              if (playing || resume == null || resume.positionMs < 5000) {
+                return const SizedBox.shrink();
+              }
+              return Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: TextButton.icon(
+                  onPressed: controller.playFromResume,
+                  icon: const Icon(Icons.play_circle_outline_rounded, size: 18),
+                  label: Text(
+                    trArgs('继续上次进度（{0}）', [
+                      formatDuration(Duration(milliseconds: resume.positionMs)),
+                    ]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    visualDensity: VisualDensity.compact,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+              );
+            },
+          );
           final info = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -862,6 +923,7 @@ class _NowPlayingCard extends StatelessWidget {
                   );
                 },
               ),
+              resumeAction,
             ],
           );
           final openButton = FilledButton.icon(

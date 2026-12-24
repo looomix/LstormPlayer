@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io' show Directory, File, Platform;
 import 'dart:math' as math;
 
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +14,7 @@ import 'package:screen_brightness/screen_brightness.dart';
 
 import '../core/chapters.dart';
 import '../core/device_picker.dart';
+import '../core/drop_resolver.dart';
 import '../core/format.dart';
 import '../core/media_formats.dart';
 import '../core/pip_service.dart';
@@ -49,8 +51,11 @@ class _PlayerPageState extends State<PlayerPage> {
   Timer? _hudTimer;
   StreamSubscription<String>? _noticeSub;
   StreamSubscription<bool>? _playingSub;
+  StreamSubscription<VideoParams>? _videoParamsSub;
 
   bool _controlsVisible = true;
+  bool _controlsHovered = false;
+  bool _dragging = false;
   bool _immersive = false;
   bool _showStats = false;
   bool _showLyrics = true;
@@ -86,6 +91,18 @@ class _PlayerPageState extends State<PlayerPage> {
     });
     _playingSub = player.stream.playing.listen(_syncAutoPip);
     _syncAutoPip(player.state.playing);
+    // 分辨率变化（切换媒体 / 旋转）时同步画中画比例。
+    _videoParamsSub = player.stream.videoParams.listen((p) {
+      if (!PipService.isSupported || !_autoPip) return;
+      final rot = c.rotation % 360;
+      final dw = p.dw ?? 0;
+      final dh = p.dh ?? 0;
+      final w = rot == 90 || rot == 270 ? dh : dw;
+      final h = rot == 90 || rot == 270 ? dw : dh;
+      final aspect =
+          (w > 0 && h > 0) ? (w / h).clamp(1 / 2.39, 2.39).toDouble() : null;
+      unawaited(PipService.setAutoPip(true, aspectRatio: aspect));
+    });
     _showControls();
   }
 
@@ -95,6 +112,7 @@ class _PlayerPageState extends State<PlayerPage> {
     _hudTimer?.cancel();
     _noticeSub?.cancel();
     _playingSub?.cancel();
+    _videoParamsSub?.cancel();
     // 离开播放页后关闭自动画中画，避免返回首页/后台时进入空白的画中画窗口。
     if (PipService.isSupported && _autoPip) {
       _autoPip = false;
@@ -121,7 +139,7 @@ class _PlayerPageState extends State<PlayerPage> {
   void _syncAutoPip(bool playing) {
     if (!PipService.isSupported || _autoPip == playing) return;
     _autoPip = playing;
-    unawaited(PipService.setAutoPip(playing));
+    unawaited(PipService.setAutoPip(playing, aspectRatio: _pipAspect()));
   }
 
   // ---------------------------------------------------------------------------
@@ -130,7 +148,11 @@ class _PlayerPageState extends State<PlayerPage> {
 
   void _autoHide() {
     if (!mounted) return;
-    if (player.state.playing && !_longPressing && _seekingMs == null) {
+    // 鼠标停留在控制栏上或正在拖动进度时不自动隐藏，避免操作中控件消失。
+    if (player.state.playing &&
+        !_longPressing &&
+        !_controlsHovered &&
+        _seekingMs == null) {
       setState(() => _controlsVisible = false);
     }
   }
@@ -303,10 +325,15 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   void _onDoubleTap() {
+    // 桌面端双击画面：切换全屏（与常见播放器一致）。
+    if (isDesktopPlatform) {
+      _toggleImmersive();
+      return;
+    }
     final size = context.size;
     final pos = _doubleTapPos;
-    // 移动端双击左右两侧：快退 / 快进 10 秒；中间或桌面端：播放 / 暂停。
-    if (!isDesktopPlatform && size != null && pos != null) {
+    // 移动端双击左右两侧：快退 / 快进 10 秒；中间：播放 / 暂停。
+    if (size != null && pos != null) {
       if (pos.dx < size.width * 0.35) {
         c.seekBy(const Duration(seconds: -10));
         _showHud(Icons.fast_rewind_rounded, tr('快退 10 秒'), sticky: true);
@@ -487,17 +514,43 @@ class _PlayerPageState extends State<PlayerPage> {
       _toast(tr('当前画面无法截图（需要正在播放视频）'));
       return;
     }
+    final name = 'storm_${DateTime.now().millisecondsSinceEpoch}.png';
+    // Android：优先写入系统相册（MediaStore），其它平台或失败时回退到本地文件。
+    if (Platform.isAndroid) {
+      final saved = await DevicePicker.saveImageToGallery(
+        bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
+        name: name,
+      );
+      if (!mounted) return;
+      if (saved != null) {
+        _toast(
+          trArgs('截图已保存到相册：{0}', [saved]),
+          actionLabel: tr('复制路径'),
+          onAction: () => _copyText(saved),
+        );
+        return;
+      }
+    }
     try {
       final dir = await _picturesDirectory();
       await dir.create(recursive: true);
       final sep = Platform.pathSeparator;
-      final name = 'storm_${DateTime.now().millisecondsSinceEpoch}.png';
       final file = File('${dir.path}$sep$name');
       await file.writeAsBytes(bytes, flush: true);
-      _toast(trArgs('截图已保存：{0}', [file.path]));
+      if (!mounted) return;
+      _toast(
+        trArgs('截图已保存：{0}', [file.path]),
+        actionLabel: tr('复制路径'),
+        onAction: () => _copyText(file.path),
+      );
     } catch (e) {
-      _toast(trArgs('截图保存失败：{0}', [e]));
+      if (mounted) _toast(trArgs('截图保存失败：{0}', [e]));
     }
+  }
+
+  Future<void> _copyText(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) _toast(tr('已复制到剪贴板'));
   }
 
   Future<Directory> _picturesDirectory() async {
@@ -518,7 +571,11 @@ class _PlayerPageState extends State<PlayerPage> {
     return Directory.systemTemp;
   }
 
-  void _toast(String message) {
+  void _toast(
+    String message, {
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
     if (!mounted) return;
     final palette = StormPalette.of(context);
     ScaffoldMessenger.of(context)
@@ -527,7 +584,10 @@ class _PlayerPageState extends State<PlayerPage> {
         SnackBar(
           content: Text(message),
           backgroundColor: palette.surfaceAlt,
-          duration: const Duration(seconds: 2),
+          duration: Duration(seconds: actionLabel == null ? 2 : 4),
+          action: actionLabel == null
+              ? null
+              : SnackBarAction(label: actionLabel, onPressed: onAction ?? () {}),
         ),
       );
   }
@@ -540,6 +600,7 @@ class _PlayerPageState extends State<PlayerPage> {
     final result = await showModalBottomSheet<TrackSheetResult>(
       context: context,
       showDragHandle: true,
+      constraints: const BoxConstraints(maxWidth: 560),
       builder: (ctx) => TrackSheet(controller: c, subtitle: subtitle),
     );
     if (!mounted || result == null) return;
@@ -557,6 +618,7 @@ class _PlayerPageState extends State<PlayerPage> {
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
+      constraints: const BoxConstraints(maxWidth: 560),
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
         child: SizedBox(
@@ -602,6 +664,7 @@ class _PlayerPageState extends State<PlayerPage> {
     final picked = await showModalBottomSheet<double>(
       context: context,
       showDragHandle: true,
+      constraints: const BoxConstraints(maxWidth: 560),
       builder: (ctx) {
         final palette = StormPalette.of(ctx);
         return SafeArea(
@@ -648,19 +711,25 @@ class _PlayerPageState extends State<PlayerPage> {
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
+      constraints: const BoxConstraints(maxWidth: 560),
       builder: (ctx) {
         final palette = StormPalette.of(ctx);
         return SizedBox(
           height: MediaQuery.sizeOf(ctx).height * 0.62,
-          child: AnimatedBuilder(
-            animation: c,
-            builder: (context, _) {
-              final chapters = c.chapters;
-              final bookmarks = c.bookmarksForCurrent;
-              final posMs = player.state.position.inMilliseconds;
-              final currentChapter =
-                  chapterIndexAt(chapters, posMs);
-              return ListView(
+          child: StreamBuilder<Duration>(
+            stream: player.stream.position,
+            initialData: player.state.position,
+            builder: (context, posSnap) {
+              // 用播放进度流单独驱动高亮更新：播放中章节高亮实时跟随。
+              final posMs =
+                  (posSnap.data ?? player.state.position).inMilliseconds;
+              return AnimatedBuilder(
+                animation: c,
+                builder: (context, _) {
+                  final chapters = c.chapters;
+                  final bookmarks = c.bookmarksForCurrent;
+                  final currentChapter = chapterIndexAt(chapters, posMs);
+                  return ListView(
                 padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 20),
                 children: [
                   Row(
@@ -796,6 +865,8 @@ class _PlayerPageState extends State<PlayerPage> {
                       ),
                 ],
               );
+                },
+              );
             },
           ),
         );
@@ -803,23 +874,62 @@ class _PlayerPageState extends State<PlayerPage> {
     );
   }
 
-  Future<void> _addFiles() async {
-    final List<String> paths;
+  Future<List<String>> _pickFilePaths() async {
     if (DevicePicker.isSupported) {
       // Android 走 SAF，直接拿到 content:// URI，不复制大文件到缓存。
-      paths = await DevicePicker.pickFiles(multiple: true);
-    } else {
-      final result = await FilePicker.platform.pickFiles(
-        allowMultiple: true,
-        type: FileType.any,
-      );
-      paths = result?.files.map((f) => f.path).whereType<String>().toList() ??
-          const <String>[];
+      return DevicePicker.pickFiles(multiple: true);
     }
+    final result = await FilePicker.platform.pickFiles(
+      allowMultiple: true,
+      type: FileType.any,
+    );
+    return result?.files.map((f) => f.path).whereType<String>().toList() ??
+        const <String>[];
+  }
+
+  Future<void> _addFiles() async {
+    final paths = await _pickFilePaths();
     if (paths.isEmpty) return;
     await c.addPaths(paths);
     if (!mounted) return;
     _toast(trArgs('已添加 {0} 个文件到播放列表', [paths.length]));
+  }
+
+  /// 播放页空状态下的「打开文件」：选中后直接作为新播放列表开始播放。
+  Future<void> _openFiles() async {
+    final paths = await _pickFilePaths();
+    if (paths.isEmpty) return;
+    await c.openPaths(paths);
+  }
+
+  /// 桌面拖拽到播放页：媒体文件追加到列表并开始播放，字幕文件加载到当前媒体。
+  Future<void> _onDropFiles(DropDoneDetails detail) async {
+    final paths = detail.files.map((f) => f.path).toList();
+    if (paths.isEmpty) return;
+    final dropped = await resolveDroppedPaths(paths);
+    if (!mounted) return;
+    if (dropped.media.isNotEmpty) {
+      if (!c.hasMedia) {
+        await c.openPaths(dropped.media);
+      } else {
+        await c.addPaths(dropped.media);
+        if (!mounted) return;
+        _toast(trArgs('已添加 {0} 个文件到播放列表', [dropped.media.length]));
+      }
+    }
+    if (dropped.subtitles.isNotEmpty && c.hasMedia) {
+      final loaded =
+          await c.loadExternalSubtitle(dropped.subtitles.first, secondary: false);
+      if (loaded && mounted) {
+        _toast(trArgs(
+            '已加载字幕：{0}', [displayNameOf(dropped.subtitles.first)]));
+      }
+    }
+    if (dropped.media.isEmpty &&
+        dropped.subtitles.isEmpty &&
+        mounted) {
+      _toast(tr('不支持的文件类型'));
+    }
   }
 
   Future<void> _showPlaylistSheet() async {
@@ -827,6 +937,7 @@ class _PlayerPageState extends State<PlayerPage> {
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
+      constraints: const BoxConstraints(maxWidth: 560),
       builder: (ctx) {
         final palette = StormPalette.of(ctx);
         return SizedBox(
@@ -925,9 +1036,20 @@ class _PlayerPageState extends State<PlayerPage> {
   // ---------------------------------------------------------------------------
 
   Future<void> _enterPip() async {
-    final ok = await PipService.enterPip();
+    final ok = await PipService.enterPip(aspectRatio: _pipAspect());
     if (!mounted) return;
     if (!ok) _toast(tr('当前设备不支持画中画'));
+  }
+
+  /// 按当前视频分辨率与旋转角度计算画中画宽高比（宽/高）；未知时返回 null。
+  double? _pipAspect() {
+    final w = player.state.width ?? 0;
+    final h = player.state.height ?? 0;
+    if (w <= 0 || h <= 0) return null;
+    var ratio = w / h;
+    final rot = c.rotation % 360;
+    if (rot == 90 || rot == 270) ratio = 1 / ratio;
+    return ratio.clamp(1 / 2.39, 2.39).toDouble();
   }
 
   Future<void> _enterMini() async {
@@ -947,6 +1069,12 @@ class _PlayerPageState extends State<PlayerPage> {
       builder: (context, _) {
         final palette = StormPalette.of(context);
         final s = c.settings;
+        if (!c.hasMedia) {
+          return Scaffold(
+            backgroundColor: Colors.black,
+            body: _buildEmptyPlayer(palette),
+          );
+        }
         return Scaffold(
           backgroundColor: Colors.black,
           body: Focus(
@@ -958,7 +1086,8 @@ class _PlayerPageState extends State<PlayerPage> {
                   ? SystemMouseCursors.none
                   : SystemMouseCursors.basic,
               onHover: (_) => _showControls(),
-              child: Stack(
+              child: _wrapDropTarget(
+                Stack(
                 fit: StackFit.expand,
                 children: [
                   // 1. 视频画面（media_kit_video 硬件加速渲染）
@@ -1077,7 +1206,21 @@ class _PlayerPageState extends State<PlayerPage> {
                     child: AnimatedOpacity(
                       opacity: _controlsVisible ? 1 : 0,
                       duration: const Duration(milliseconds: 180),
-                      child: Container(
+                      child: MouseRegion(
+                        // 鼠标停留在控制层上时暂停自动隐藏。
+                        onEnter: (_) {
+                          _controlsHovered = true;
+                          _hideTimer?.cancel();
+                        },
+                        onExit: (_) {
+                          _controlsHovered = false;
+                          if (_controlsVisible) _showControls();
+                        },
+                        child: GestureDetector(
+                          // 点击控制层空白区域也能收起 / 展开控制栏。
+                          behavior: HitTestBehavior.translucent,
+                          onTap: _toggleControls,
+                          child: Container(
                         decoration: const BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
@@ -1104,15 +1247,148 @@ class _PlayerPageState extends State<PlayerPage> {
                             ],
                           ),
                         ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
+
+                  // 7. 桌面拖拽遮罩
+                  if (isDesktopPlatform && _dragging) _buildDropOverlay(palette),
                 ],
+                ),
               ),
             ),
           ),
         );
       },
+    );
+  }
+
+  /// 桌面端：播放页内接收文件拖拽（媒体文件入列播放，字幕文件直接加载）。
+  Widget _wrapDropTarget(Widget child) {
+    if (!isDesktopPlatform) return child;
+    return DropTarget(
+      onDragEntered: (_) => setState(() => _dragging = true),
+      onDragExited: (_) => setState(() => _dragging = false),
+      onDragDone: (detail) {
+        if (mounted) setState(() => _dragging = false);
+        _onDropFiles(detail);
+      },
+      child: child,
+    );
+  }
+
+  Widget _buildDropOverlay(StormPalette palette) {
+    return IgnorePointer(
+      child: Container(
+        color: const Color(0xAA000000),
+        alignment: Alignment.center,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          decoration: BoxDecoration(
+            color: const Color(0xE6111826),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: palette.accent.withValues(alpha: 0.6)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.file_download_outlined, color: palette.accent),
+              const SizedBox(width: 10),
+              Text(
+                tr('释放以打开媒体或加载字幕'),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 播放页空状态：没有可播放媒体时提供「打开文件 / 返回」，避免黑屏无引导。
+  Widget _buildEmptyPlayer(StormPalette palette) {
+    return SafeArea(
+      child: Stack(
+        children: [
+          PositionedDirectional(
+            start: 4,
+            top: 4,
+            child: _OverlayIconButton(
+              icon: Icons.arrow_back_rounded,
+              tooltip: tr('返回'),
+              onTap: () => Navigator.of(context).maybePop(),
+            ),
+          ),
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.ondemand_video_rounded,
+                    size: 56,
+                    color: Colors.white24,
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    tr('当前没有正在播放的媒体'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    tr('打开本地视频或音乐文件，或返回首页从播放列表继续'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white60,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: _openFiles,
+                        icon: const Icon(Icons.folder_open_rounded, size: 18),
+                        label: Text(tr('打开文件')),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: palette.accent,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(48, 48),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                        label: Text(tr('返回')),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white24),
+                          minimumSize: const Size(48, 48),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1129,10 +1405,10 @@ class _PlayerPageState extends State<PlayerPage> {
       end: 16,
       bottom: 132,
       child: IgnorePointer(
-        child: StreamBuilder<Duration>(
-          stream: player.stream.position,
-          initialData: player.state.position,
-          builder: (context, snap) {
+        // 歌词层只跟随歌词行变化（lyricRevision）重建，不跟随整页或进度高频刷新。
+        child: ValueListenableBuilder<int>(
+          valueListenable: c.lyricRevision,
+          builder: (context, _, __) {
             final lines = c.lyrics;
             final idx = c.lyricIndex;
             if (lines.isEmpty) return const SizedBox.shrink();

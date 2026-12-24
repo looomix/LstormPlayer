@@ -360,4 +360,72 @@ const Map<String, String> kEn = {
   '色调映射': 'Tone mapping',
   '首选音轨': 'Preferred audio track',
   '首选字幕': 'Preferred subtitle',
+  '已应用 {0} 项 mpv 配置（仅本次会话生效，重启后恢复设置）':
+      'Applied {0} mpv option(s) (this session only; settings are restored after restart)',
+  '已从恢复列表移除 {0} 个不存在的文件':
+      'Removed {0} missing file(s) from the restored playlist',
+  '硬件解码与软解均失败：{0}':
+      'Both hardware and software decoding failed: {0}',
+  '打开失败：{0}':
+      'Failed to open: {0}',
+  '不支持的文件类型':
+      'Unsupported file type',
+  '截图已保存到相册：{0}':
+      'Screenshot saved to gallery: {0}',
+  '复制路径':
+      'Copy path',
+  '释放以打开媒体或加载字幕':
+      'Drop to open media or load subtitles',
+  '返回':
+      'Back',
+  '当前没有正在播放的媒体':
+      'No media is currently playing',
+  '打开本地视频或音乐文件，或返回首页从播放列表继续':
+      'Open a local video or music file, or go back to continue from the playlist',
+  '播放进度':
+      'Playback progress',
+  '取消':
+      'Cancel',
+  '扫描中…':
+      'Scanning…',
+  '清空最近播放':
+      'Clear recently played',
+  '确定要清空最近播放记录吗？':
+      'Clear all recently played history?',
+  '试试更短的关键词，或清除搜索查看全部媒体':
+      'Try a shorter keyword, or clear the search to see all media',
+  '还有 {0} 个结果未显示':
+      '{0} more result(s) not shown',
+  '显示更多':
+      'Show more',
+  '确定要从媒体库移除文件夹「{0}」吗？':
+      'Remove folder “{0}” from the library?',
+  '文件过多：已达 {0} 个文件上限，仅收录前 {0} 个':
+      'Too many files: reached the {0}-file limit, only the first {0} are included',
+  '收起':
+      'Show less',
+  '展开全部（共 {0} 个）':
+      'Show all ({0} items)',
+  '已移除：{0}':
+      'Removed: {0}',
+  '撤销':
+      'Undo',
+  '确定要清空当前播放列表吗？':
+      'Clear the current playlist?',
+  '继续上次进度（{0}）':
+      'Resume from last position ({0})',
+  '确定要清除全部续播记录吗？':
+      'Clear all resume history?',
+  '音频与画质':
+      'Audio & Picture',
+  '已恢复默认字幕样式':
+      'Subtitle style reset to default',
+  '已复位画质增强参数':
+      'Picture enhancement parameters reset',
+  '外观与语言':
+      'Appearance & Language',
+  '数据与关于':
+      'Data & About',
+  '确定要清空全部播放统计吗？':
+      'Clear all playback statistics?',
 };

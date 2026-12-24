@@ -10,7 +10,9 @@ import '../../core/media_scanner.dart';
 import '../../core/player_controller.dart';
 import '../../core/theme.dart';
 import '../../core/l10n/l10n.dart';
+import '../widgets/active_listenable_builder.dart';
 import '../widgets/busy_guard.dart';
+import '../widgets/confirm_dialog.dart';
 import '../widgets/empty_state.dart';
 
 /// 媒体库（P3）：收藏、最近播放、本地文件夹聚合。
@@ -19,10 +21,14 @@ class LibraryTab extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onOpenPlayer,
+    this.active = true,
   });
 
   final PlayerController controller;
   final VoidCallback onOpenPlayer;
+
+  /// 当前是否为可见页签；隐藏时暂停响应控制器通知并清空搜索词。
+  final bool active;
 
   @override
   State<LibraryTab> createState() => _LibraryTabState();
@@ -39,14 +45,64 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
   String _query = '';
   String _sortBy = 'name';
 
+  /// 扫描完成后的排序结果缓存（文件夹 → 已排序列表），避免每次 build 重新排序。
+  final Map<String, List<String>> _sorted = {};
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
+  String _searchCacheKey = '';
+  List<String> _searchCache = const [];
+  int _scanRevision = 0;
+  int _searchLimit = 80;
+  final Set<String> _expandedFolders = {};
+  bool _favoritesExpanded = false;
+  bool _recentExpanded = false;
+
+  static const int _folderPreviewCount = 40;
+  static const int _favoritesPreviewCount = 30;
+  static const int _recentPreviewCount = 8;
+  static const int _searchPageSize = 80;
+
   PlayerController get c => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    c.addListener(_syncFolders);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncFolders());
+  }
+
+  @override
+  void didUpdateWidget(covariant LibraryTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_syncFolders);
+      widget.controller.addListener(_syncFolders);
+      _syncFolders();
+    }
+    // 切到其他页签时清空搜索关键词，避免下次进入仍停留在旧搜索结果。
+    if (oldWidget.active && !widget.active) {
+      _searchDebounce?.cancel();
+      _searchController.clear();
+      _query = '';
+      _searchLimit = _searchPageSize;
+    }
+  }
+
+  /// 控制器状态变化时同步文件夹列表（替代在 build() 中产生副作用）。
+  void _syncFolders() {
+    if (!mounted) return;
+    _ensureScanned(widget.controller.libraryFolders);
+  }
 
   void _ensureScanned(List<String> folders) {
     // 清理已移除文件夹的缓存与后台任务，释放 isolate 与大列表内存。
     final removed = _scanned.keys.where((f) => !folders.contains(f)).toList();
     for (final folder in removed) {
       _scanned.remove(folder);
+      _sorted.remove(folder);
+      _expandedFolders.remove(folder);
     }
+    if (removed.isNotEmpty) _scanRevision++;
     final stale = _tasks.keys.where((f) => !folders.contains(f)).toList();
     for (final folder in stale) {
       _tasks.remove(folder)?.cancel();
@@ -97,6 +153,8 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
       if (!mounted || _tasks[folder] != task || task.isCancelled) return;
       setState(() {
         _scanned[folder] = files;
+        _sorted.remove(folder);
+        _scanRevision++;
         _loading.remove(folder);
         _tasks.remove(folder);
       });
@@ -104,6 +162,8 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
       if (!mounted || _tasks[folder] != task) return;
       setState(() {
         _scanned[folder] = <String>[];
+        _sorted.remove(folder);
+        _scanRevision++;
         _loading.remove(folder);
         _tasks.remove(folder);
       });
@@ -120,6 +180,9 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
 
   @override
   void dispose() {
+    c.removeListener(_syncFolders);
+    _searchDebounce?.cancel();
+    _searchController.dispose();
     for (final task in _tasks.values) {
       task.cancel();
     }
@@ -130,6 +193,29 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
     _scanDebounce.clear();
     _queue.clear();
     super.dispose();
+  }
+
+  /// 已排序的文件夹文件列表（带缓存：扫描完成或排序变化时才重新计算）。
+  List<String> _sortedFiles(String folder, List<String> rawFiles) {
+    final cached = _sorted[folder];
+    if (cached != null) return cached;
+    final sorted = filterAndSortMedia(rawFiles, sortBy: _sortBy);
+    _sorted[folder] = sorted;
+    return sorted;
+  }
+
+  /// 搜索结果（带缓存：关键词 / 排序 / 扫描结果变化时才重新过滤）。
+  List<String> _searchMatches() {
+    final key = '$_query\u0000$_sortBy\u0000$_scanRevision';
+    if (_searchCacheKey == key) return _searchCache;
+    final matches = filterAndSortMedia(
+      _allScannedFiles(),
+      query: _query,
+      sortBy: _sortBy,
+    );
+    _searchCacheKey = key;
+    _searchCache = matches;
+    return matches;
   }
 
   List<String> _allScannedFiles() {
@@ -145,7 +231,13 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
     _queue.remove(folder);
     _tasks.remove(folder)?.cancel();
     _loading.remove(folder);
-    if (mounted) setState(() => _scanned.remove(folder));
+    if (mounted) {
+      setState(() {
+        _scanned.remove(folder);
+        _sorted.remove(folder);
+        _scanRevision++;
+      });
+    }
     _scheduleScan(folder);
   }
 
@@ -163,14 +255,23 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
     if (mounted) widget.onOpenPlayer();
   }
 
+  void _clearSearch() {
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    setState(() {
+      _query = '';
+      _searchLimit = _searchPageSize;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: c,
-      builder: (context, _) {
+    return ActiveListenableBuilder(
+      listenable: c,
+      active: widget.active,
+      builder: (context) {
         final p = StormPalette.of(context);
         final folders = c.libraryFolders;
-        _ensureScanned(folders);
         final favorites = c.favorites.toList()..sort();
         final recent = c.recentPaths;
 
@@ -201,17 +302,35 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
                   title: tr('最近播放'),
                   icon: Icons.history_rounded,
                   trailing: TextButton(
-                    onPressed: c.clearRecent,
+                    onPressed: () async {
+                      final ok = await showConfirmDialog(
+                        context,
+                        title: tr('清空最近播放'),
+                        message: tr('确定要清空最近播放记录吗？'),
+                        confirmLabel: tr('清空'),
+                      );
+                      if (ok) await c.clearRecent();
+                    },
                     child: Text(tr('清空')),
                   ),
                   child: Column(
                     children: [
-                      for (final path in recent.take(8))
+                      for (final path in recent.take(
+                        _recentExpanded ? recent.length : _recentPreviewCount,
+                      ))
                         _MediaRow(
                           path: path,
                           name: c.displayNameFor(path),
                           trailingText: _resumeLabel(path),
                           onTap: () => _playList([path], 0),
+                        ),
+                      if (recent.length > _recentPreviewCount)
+                        _ExpandToggle(
+                          expanded: _recentExpanded,
+                          total: recent.length,
+                          onTap: () => setState(
+                            () => _recentExpanded = !_recentExpanded,
+                          ),
                         ),
                     ],
                   ),
@@ -224,7 +343,11 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
                   icon: Icons.favorite_rounded,
                   child: Column(
                     children: [
-                      for (final path in favorites.take(30))
+                      for (final path in favorites.take(
+                        _favoritesExpanded
+                            ? favorites.length
+                            : _favoritesPreviewCount,
+                      ))
                         _MediaRow(
                           path: path,
                           name: c.displayNameFor(path),
@@ -239,6 +362,14 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
                               color: p.textSecondary,
                             ),
                             onPressed: () => c.toggleFavorite(path),
+                          ),
+                        ),
+                      if (favorites.length > _favoritesPreviewCount)
+                        _ExpandToggle(
+                          expanded: _favoritesExpanded,
+                          total: favorites.length,
+                          onTap: () => setState(
+                            () => _favoritesExpanded = !_favoritesExpanded,
                           ),
                         ),
                     ],
@@ -264,7 +395,8 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
     StormPalette p,
     List<String> folders,
   ) {
-    final showSearch = folders.isNotEmpty || _allScannedFiles().isNotEmpty;
+    final showSearch =
+        folders.isNotEmpty || _scanned.values.any((l) => l.isNotEmpty);
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 16, 8),
       child: LayoutBuilder(
@@ -292,6 +424,7 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
                     maxWidth: compact ? constraints.maxWidth : 230,
                   ),
                   child: TextField(
+                    controller: _searchController,
                     decoration: InputDecoration(
                       isDense: true,
                       hintText: tr('搜索媒体…'),
@@ -304,13 +437,37 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
                         size: 18,
                         color: p.textSecondary,
                       ),
+                      suffixIcon: _searchController.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: tr('清空'),
+                              icon: Icon(
+                                Icons.close_rounded,
+                                size: 16,
+                                color: p.textSecondary,
+                              ),
+                              onPressed: _clearSearch,
+                            ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(22),
                         borderSide: BorderSide(color: p.divider),
                       ),
                     ),
                     style: TextStyle(color: p.textPrimary, fontSize: 13),
-                    onChanged: (v) => setState(() => _query = v),
+                    onChanged: (v) {
+                      // 输入防抖：停止输入 180ms 后再过滤，避免逐字符重排大列表。
+                      if (!mounted) return;
+                      setState(() {});
+                      _searchDebounce?.cancel();
+                      _searchDebounce =
+                          Timer(const Duration(milliseconds: 180), () {
+                        if (!mounted) return;
+                        setState(() {
+                          _query = v;
+                          _searchLimit = _searchPageSize;
+                        });
+                      });
+                    },
                   ),
                 ),
               if (showSearch)
@@ -321,12 +478,36 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
                     size: 20,
                     color: p.textSecondary,
                   ),
-                  onSelected: (v) => setState(() => _sortBy = v),
+                  onSelected: (v) {
+                    if (v == _sortBy) return;
+                    setState(() {
+                      _sortBy = v;
+                      _sorted.clear();
+                      _searchCacheKey = '';
+                      _searchLimit = _searchPageSize;
+                    });
+                  },
                   itemBuilder: (ctx) => [
-                    PopupMenuItem(value: 'name', child: Text(tr('按名称'))),
-                    PopupMenuItem(value: 'time', child: Text(tr('按修改时间'))),
-                    PopupMenuItem(value: 'size', child: Text(tr('按文件大小'))),
-                    PopupMenuItem(value: 'path', child: Text(tr('按路径'))),
+                    CheckedPopupMenuItem(
+                      value: 'name',
+                      checked: _sortBy == 'name',
+                      child: Text(tr('按名称')),
+                    ),
+                    CheckedPopupMenuItem(
+                      value: 'time',
+                      checked: _sortBy == 'time',
+                      child: Text(tr('按修改时间')),
+                    ),
+                    CheckedPopupMenuItem(
+                      value: 'size',
+                      checked: _sortBy == 'size',
+                      child: Text(tr('按文件大小')),
+                    ),
+                    CheckedPopupMenuItem(
+                      value: 'path',
+                      checked: _sortBy == 'path',
+                      child: Text(tr('按路径')),
+                    ),
                   ],
                 ),
               Semantics(
@@ -368,11 +549,9 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
 
   Widget _buildSearchResults(BuildContext context) {
     final p = StormPalette.of(context);
-    final matches = filterAndSortMedia(
-      _allScannedFiles(),
-      query: _query,
-      sortBy: _sortBy,
-    );
+    final matches = _searchMatches();
+    final shown = matches.length < _searchLimit ? matches.length : _searchLimit;
+    final remaining = matches.length - shown;
     return _Section(
       title: trArgs('搜索结果（{0}）', [matches.length]),
       icon: Icons.search_rounded,
@@ -385,7 +564,7 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
             )
           : Column(
               children: [
-                for (var i = 0; i < matches.length && i < 80; i++)
+                for (var i = 0; i < shown; i++)
                   _MediaRow(
                     path: matches[i],
                     name: c.displayNameFor(matches[i]),
@@ -394,14 +573,28 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
                     onFavorite: () => c.toggleFavorite(matches[i]),
                     isFavorite: c.isFavorite(matches[i]),
                   ),
-                if (matches.length > 80)
+                if (remaining > 0)
                   Padding(
                     padding:
-                        const EdgeInsetsDirectional.fromSTEB(16, 6, 16, 12),
-                    child: Text(
-                      trArgs(
-                          '共 {0} 个结果，仅展示前 80 个，请输入更精确的关键词', [matches.length]),
-                      style: TextStyle(color: p.textSecondary, fontSize: 12),
+                        const EdgeInsetsDirectional.fromSTEB(16, 2, 16, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            trArgs('还有 {0} 个结果未显示', [remaining]),
+                            style: TextStyle(
+                              color: p.textSecondary,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => setState(
+                            () => _searchLimit += _searchPageSize,
+                          ),
+                          child: Text(tr('显示更多')),
+                        ),
+                      ],
                     ),
                   ),
               ],
@@ -413,15 +606,16 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
     final p = StormPalette.of(context);
     final rawFiles = _scanned[folder];
     final loading = _loading.contains(folder) || rawFiles == null;
-    final files = rawFiles == null
-        ? const <String>[]
-        : filterAndSortMedia(rawFiles, sortBy: _sortBy);
+    final files =
+        rawFiles == null ? const <String>[] : _sortedFiles(folder, rawFiles);
     final folderName = folder
             .replaceAll('\\', '/')
             .split('/')
             .where((s) => s.isNotEmpty)
             .lastOrNull ??
         folder;
+    final expanded = _expandedFolders.contains(folder);
+    final shown = expanded ? files.length : _folderPreviewCount;
 
     return _Section(
       title: folderName,
@@ -438,9 +632,21 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
           IconButton(
             tooltip: tr('移除文件夹'),
             icon: const Icon(Icons.remove_circle_outline_rounded, size: 20),
-            onPressed: () {
-              setState(() => _scanned.remove(folder));
-              c.removeLibraryFolder(folder);
+            onPressed: () async {
+              final ok = await showConfirmDialog(
+                context,
+                title: tr('移除文件夹'),
+                message: trArgs('确定要从媒体库移除文件夹「{0}」吗？', [folderName]),
+                confirmLabel: tr('移除'),
+              );
+              if (!ok || !mounted) return;
+              setState(() {
+                _scanned.remove(folder);
+                _sorted.remove(folder);
+                _expandedFolders.remove(folder);
+                _scanRevision++;
+              });
+              await c.removeLibraryFolder(folder);
             },
           ),
         ],
@@ -464,7 +670,7 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
                 )
               : Column(
                   children: [
-                    for (var i = 0; i < files.length && i < 40; i++)
+                    for (var i = 0; i < shown; i++)
                       _MediaRow(
                         path: files[i],
                         name: c.displayNameFor(files[i]),
@@ -473,23 +679,76 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
                         onFavorite: () => c.toggleFavorite(files[i]),
                         isFavorite: c.isFavorite(files[i]),
                       ),
-                    if (files.length > 40)
+                    if (rawFiles.length >= kMediaScanMaxFiles)
                       Padding(
-                        padding:
-                            const EdgeInsetsDirectional.fromSTEB(16, 6, 16, 12),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            trArgs('共 {0} 个文件，仅展示前 40 个', [files.length]),
-                            style: TextStyle(
-                              color: p.textSecondary,
-                              fontSize: 12,
-                            ),
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                            16, 6, 16, 0),
+                        child: Text(
+                          trArgs(
+                            '文件过多：已达 {0} 个文件上限，仅收录前 {0} 个',
+                            [kMediaScanMaxFiles],
+                          ),
+                          style: TextStyle(
+                            color: p.textSecondary,
+                            fontSize: 12,
                           ),
                         ),
                       ),
+                    if (files.length > _folderPreviewCount)
+                      _ExpandToggle(
+                        expanded: expanded,
+                        total: files.length,
+                        onTap: () => setState(() {
+                          if (expanded) {
+                            _expandedFolders.remove(folder);
+                          } else {
+                            _expandedFolders.add(folder);
+                          }
+                        }),
+                      ),
                   ],
                 ),
+    );
+  }
+}
+
+/// 列表「展开全部 / 收起」切换按钮。
+class _ExpandToggle extends StatelessWidget {
+  const _ExpandToggle({
+    required this.expanded,
+    required this.total,
+    required this.onTap,
+  });
+
+  final bool expanded;
+  final int total;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = StormPalette.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 8, 4),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          onPressed: onTap,
+          icon: Icon(
+            expanded
+                ? Icons.expand_less_rounded
+                : Icons.expand_more_rounded,
+            size: 18,
+          ),
+          label: Text(
+            expanded ? tr('收起') : trArgs('展开全部（共 {0} 个）', [total]),
+            style: TextStyle(color: p.accent, fontSize: 12),
+          ),
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ),
+      ),
     );
   }
 }

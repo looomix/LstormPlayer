@@ -368,4 +368,72 @@ const Map<String, String> kEs = {
   '色调映射': 'Mapeo de tonos',
   '首选音轨': 'Pista de audio preferida',
   '首选字幕': 'Subtítulos preferidos',
+  '已应用 {0} 项 mpv 配置（仅本次会话生效，重启后恢复设置）':
+      'Se aplicaron {0} opción(es) de mpv (solo en esta sesión; tras reiniciar se restauran los ajustes)',
+  '已从恢复列表移除 {0} 个不存在的文件':
+      'Se quitaron {0} archivo(s) inexistente(s) de la lista restaurada',
+  '硬件解码与软解均失败：{0}':
+      'Falló la decodificación tanto por hardware como por software: {0}',
+  '打开失败：{0}':
+      'Error al abrir: {0}',
+  '不支持的文件类型':
+      'Tipo de archivo no compatible',
+  '截图已保存到相册：{0}':
+      'Captura guardada en la galería: {0}',
+  '复制路径':
+      'Copiar ruta',
+  '释放以打开媒体或加载字幕':
+      'Suelta para abrir medios o cargar subtítulos',
+  '返回':
+      'Volver',
+  '当前没有正在播放的媒体':
+      'No hay ningún medio reproduciéndose',
+  '打开本地视频或音乐文件，或返回首页从播放列表继续':
+      'Abre un archivo de vídeo o música local, o vuelve al inicio para continuar desde la lista de reproducción',
+  '播放进度':
+      'Progreso de reproducción',
+  '取消':
+      'Cancelar',
+  '扫描中…':
+      'Analizando…',
+  '清空最近播放':
+      'Borrar reproducidos recientes',
+  '确定要清空最近播放记录吗？':
+      '¿Borrar todo el historial de reproducciones recientes?',
+  '试试更短的关键词，或清除搜索查看全部媒体':
+      'Prueba con una palabra clave más corta o borra la búsqueda para ver todos los medios',
+  '还有 {0} 个结果未显示':
+      'Quedan {0} resultado(s) sin mostrar',
+  '显示更多':
+      'Mostrar más',
+  '确定要从媒体库移除文件夹「{0}」吗？':
+      '¿Quitar la carpeta «{0}» de la biblioteca?',
+  '文件过多：已达 {0} 个文件上限，仅收录前 {0} 个':
+      'Demasiados archivos: se alcanzó el límite de {0}, solo se incluyen los primeros {0}',
+  '收起':
+      'Mostrar menos',
+  '展开全部（共 {0} 个）':
+      'Mostrar todo ({0} en total)',
+  '已移除：{0}':
+      'Eliminado: {0}',
+  '撤销':
+      'Deshacer',
+  '确定要清空当前播放列表吗？':
+      '¿Vaciar la lista de reproducción actual?',
+  '继续上次进度（{0}）':
+      'Continuar desde la última posición ({0})',
+  '确定要清除全部续播记录吗？':
+      '¿Borrar todo el historial de reanudación?',
+  '音频与画质':
+      'Audio e imagen',
+  '已恢复默认字幕样式':
+      'Estilo de subtítulos restablecido',
+  '已复位画质增强参数':
+      'Parámetros de mejora de imagen restablecidos',
+  '外观与语言':
+      'Apariencia e idioma',
+  '数据与关于':
+      'Datos y acerca de',
+  '确定要清空全部播放统计吗？':
+      '¿Borrar todas las estadísticas de reproducción?',
 };

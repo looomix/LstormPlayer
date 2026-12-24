@@ -73,6 +73,32 @@ extension PlaylistOps on PlayerController {
     }
   }
 
+  /// Android MediaStore 的 `content://media/...` URI 需要读取媒体权限；
+  /// SAF 选择器返回的文档 URI 自带持久化授权，不依赖该权限。
+  bool _needsMediaPermission(String path) => path.startsWith('content://media/');
+
+  /// 仅当路径列表里确有 MediaStore URI 时才申请媒体读取权限，避免首次启动
+  /// 就无条件弹出系统权限框。
+  Future<void> _ensureMediaAccess(Iterable<String> paths) async {
+    if (!DevicePicker.isSupported) return;
+    if (!paths.any(_needsMediaPermission)) return;
+    try {
+      await DevicePicker.ensureMediaPermissions();
+    } catch (_) {
+      // 权限申请失败时继续尝试打开，由错误横幅提示具体失败原因。
+    }
+  }
+
+  Future<bool> _pathExists(String path) async {
+    if (path.isEmpty) return false;
+    if (path.contains('://')) return true;
+    try {
+      return await File(path).exists();
+    } catch (_) {
+      return false;
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // 播放列表
   // ---------------------------------------------------------------------------
@@ -107,6 +133,9 @@ extension PlaylistOps on PlayerController {
     _failedPaths.clear();
     _lastMediaPath = '';
     final list = valid.map(_mediaOf).toList();
+    await _ensureMediaAccess(valid);
+    if (_disposed || !_openGate.isCurrent(seq)) return;
+    _ensureTicker();
     try {
       await _enqueueOpen(() async {
         if (_disposed || !_openGate.isCurrent(seq)) return;
@@ -186,6 +215,7 @@ extension PlaylistOps on PlayerController {
     _abEnd = null;
     _rotation = 0;
     _failedPaths.clear();
+    _storage.writeCurrentPath('');
   }
 
   Future<void> _clearPlaylistInternal() async {
@@ -222,6 +252,33 @@ extension PlaylistOps on PlayerController {
     });
   }
 
+  /// 用整理后的列表重开播放器，并尽量保持「当前项与原播放位置」。
+  ///
+  /// - 当前项未变时：`_checkMediaChanged` 不会再次触发，需要手动 seek 回原位置；
+  /// - 当前项被移除时：新列表首项与旧当前项不同，媒体切换钩子会正常触发。
+  Future<void> _reopenPreserving({
+    required List<String> paths,
+    required int start,
+    required String previousCurrent,
+    required bool wasPlaying,
+    required Duration pos,
+    required int seq,
+  }) async {
+    await _player.open(
+      Playlist(paths.map(_mediaOf).toList(), index: start),
+      play: wasPlaying,
+    );
+    if (_disposed || !_openGate.isCurrent(seq)) return;
+    if (previousCurrent == paths[start] && pos > const Duration(seconds: 1)) {
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      if (_disposed || !_openGate.isCurrent(seq)) return;
+      await _player.seek(pos);
+    }
+    if (_disposed || !_openGate.isCurrent(seq)) return;
+    _persistPaths(paths);
+    notifyListeners();
+  }
+
   /// 按文件名 / 路径排序整个播放列表（保留当前播放项）。
   Future<void> sortPlaylist(PlaylistSort mode) async {
     if (mode == PlaylistSort.none || medias.length < 2) return;
@@ -232,21 +289,14 @@ extension PlaylistOps on PlayerController {
       final sorted = sortPaths(before, mode);
       final current = currentPath;
       final start = sorted.indexOf(current).clamp(0, sorted.length - 1);
-      final wasPlaying = _player.state.playing;
-      final pos = _player.state.position;
-      await _player.open(
-        Playlist(sorted.map(_mediaOf).toList(), index: start),
-        play: wasPlaying,
+      await _reopenPreserving(
+        paths: sorted,
+        start: start,
+        previousCurrent: current,
+        wasPlaying: _player.state.playing,
+        pos: _player.state.position,
+        seq: seq,
       );
-      if (_disposed || !_openGate.isCurrent(seq)) return;
-      if (pos > const Duration(seconds: 1)) {
-        await Future<void>.delayed(const Duration(milliseconds: 400));
-        if (_disposed || !_openGate.isCurrent(seq)) return;
-        await _player.seek(pos);
-      }
-      if (_disposed || !_openGate.isCurrent(seq)) return;
-      _persistPaths(sorted);
-      notifyListeners();
     });
   }
 
@@ -264,14 +314,15 @@ extension PlaylistOps on PlayerController {
       final removed = before.length - unique.length;
       final current = currentPath;
       final start = unique.indexOf(current).clamp(0, unique.length - 1);
-      final wasPlaying = _player.state.playing;
-      await _player.open(
-        Playlist(unique.map(_mediaOf).toList(), index: start),
-        play: wasPlaying,
+      await _reopenPreserving(
+        paths: unique,
+        start: start,
+        previousCurrent: current,
+        wasPlaying: _player.state.playing,
+        pos: _player.state.position,
+        seq: seq,
       );
       if (_disposed || !_openGate.isCurrent(seq)) return;
-      _persistPaths(unique);
-      notifyListeners();
       _notice(trArgs('已移除 {0} 个重复项', [removed]));
     });
   }
@@ -281,7 +332,13 @@ extension PlaylistOps on PlayerController {
     await _enqueueOpen(() async {
       if (_disposed) return;
       final before = medias.map(uriOf).toList();
-      final kept = removeMissingFiles(before, (p) => File(p).existsSync());
+      // 异步并发检查文件是否存在，避免在主线程对上千条路径逐个同步 stat。
+      final exists = await Future.wait(before.map(_pathExists));
+      if (_disposed) return;
+      final existMap = <String, bool>{
+        for (var i = 0; i < before.length; i++) before[i]: exists[i],
+      };
+      final kept = removeMissingFiles(before, (p) => existMap[p] ?? true);
       if (kept.length == before.length) {
         _notice(tr('播放列表中没有失效文件'));
         return;
@@ -295,15 +352,58 @@ extension PlaylistOps on PlayerController {
         return;
       }
       final start = kept.contains(current) ? kept.indexOf(current) : 0;
-      final wasPlaying = _player.state.playing;
-      await _player.open(
-        Playlist(kept.map(_mediaOf).toList(), index: start),
-        play: wasPlaying,
+      await _reopenPreserving(
+        paths: kept,
+        start: start,
+        previousCurrent: current,
+        wasPlaying: _player.state.playing,
+        pos: _player.state.position,
+        seq: seq,
       );
       if (_disposed || !_openGate.isCurrent(seq)) return;
-      _persistPaths(kept);
-      notifyListeners();
       _notice(trArgs('已移除 {0} 个失效文件', [removed]));
+    });
+  }
+
+  /// 把指定路径插回列表的 [index] 位置（用于「移除」后的撤销操作）。
+  ///
+  /// 会保持当前播放项与播放位置不变；列表原为空时以暂停状态恢复，不自动播放。
+  Future<void> insertPathAt(int index, String path) async {
+    final p = path.trim();
+    if (p.isEmpty) return;
+    await _enqueueOpen(() async {
+      if (_disposed) return;
+      final before = medias.map(uriOf).toList();
+      if (before.contains(p)) return;
+      final at = index.clamp(0, before.length);
+      final next = List<String>.of(before)..insert(at, p);
+      if (before.isEmpty) {
+        _skipNextPlayCount = true;
+        try {
+          await _player.open(
+            Playlist(next.map(_mediaOf).toList(), index: at),
+            play: false,
+          );
+        } catch (_) {
+          _skipNextPlayCount = false;
+          rethrow;
+        }
+        if (_disposed) return;
+        _persistPaths(next);
+        notifyListeners();
+        return;
+      }
+      final seq = _openGate.begin();
+      final current = currentPath;
+      final start = next.indexOf(current).clamp(0, next.length - 1);
+      await _reopenPreserving(
+        paths: next,
+        start: start,
+        previousCurrent: current,
+        wasPlaying: _player.state.playing,
+        pos: _player.state.position,
+        seq: seq,
+      );
     });
   }
 

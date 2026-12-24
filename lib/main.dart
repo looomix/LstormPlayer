@@ -7,7 +7,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 
-import 'core/device_picker.dart';
 import 'core/intent_service.dart';
 import 'core/l10n/l10n.dart';
 import 'core/media_formats.dart';
@@ -115,7 +114,8 @@ class _LstormBootstrapState extends State<_LstormBootstrap> {
         body: Center(
           child: _failed
               ? Text(
-                  '启动失败，请重新打开应用',
+                  _bootFailedLabel(),
+                  textAlign: TextAlign.center,
                   style: TextStyle(color: palette.textPrimary, fontSize: 15),
                 )
               : Column(
@@ -140,50 +140,56 @@ class _LstormBootstrapState extends State<_LstormBootstrap> {
   }
 }
 
+/// 启动失败兜底文案：此时 l10n 尚未初始化，按系统语言给出中文或英文提示。
+String _bootFailedLabel() {
+  final lang = WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+  if (lang.toLowerCase().startsWith('zh')) return '启动失败，请重新打开应用';
+  return 'Failed to start. Please reopen the app.';
+}
+
 Future<void> _bootstrapPlayback(
   PlayerController controller,
   List<String> args,
 ) async {
-  // Android：恢复播放列表 / 从系统「打开方式」重开 MediaStore URI 需要媒体读取权限。
-  if (DevicePicker.isSupported) {
-    try {
-      await DevicePicker.ensureMediaPermissions();
-    } catch (_) {}
+  // 先检查是否有「打开方式 / 命令行」传入的外部文件：有则直接打开新文件，
+  // 跳过旧会话恢复，避免冷启动时先加载一次旧列表再被替换（出现双次加载闪烁）。
+  var external = const <String>[];
+  try {
+    final initialUri = await IntentService.takeInitialUri();
+    if (initialUri != null && initialUri.isNotEmpty) {
+      external = <String>[initialUri];
+    } else if (isDesktopPlatform) {
+      external = IntentService.mediaArgs(args).where(isMediaFile).toList();
+    }
+  } catch (_) {
+    // 读取外部打开参数失败时按普通启动处理。
   }
   try {
-    await controller.restoreSession();
+    if (controller.isDisposed) return;
+    if (external.isNotEmpty) {
+      await controller.openPaths(external);
+    } else {
+      await controller.restoreSession();
+    }
   } catch (_) {
-    // 会话恢复失败不影响应用启动。
+    // 会话恢复 / 外部打开失败不影响应用启动。
   }
-  // 系统「打开方式 / 文件关联」与命令行参数。
-  await _bindExternalOpen(controller, args);
+  _bindExternalOpen(controller);
 }
 
 StreamSubscription<String>? _intentOpenSub;
 
-Future<void> _bindExternalOpen(
-    PlayerController controller, List<String> args) async {
+void _bindExternalOpen(PlayerController controller) {
   try {
-    final initialUri = await IntentService.takeInitialUri();
-    if (controller.isDisposed) return;
-    if (initialUri != null && initialUri.isNotEmpty) {
-      await controller.openPaths([initialUri]);
-    }
-    await _intentOpenSub?.cancel();
+    unawaited(_intentOpenSub?.cancel());
     _intentOpenSub = IntentService.opened.listen((uri) {
       if (controller.isDisposed || uri.isEmpty) return;
       if (isMediaFile(uri) ||
           uri.startsWith('content://') ||
           uri.startsWith('file://')) {
-        controller.openPaths([uri]);
+        unawaited(controller.openPaths([uri]));
       }
     });
-    if (isDesktopPlatform) {
-      final media = IntentService.mediaArgs(args).where(isMediaFile).toList();
-      if (media.isNotEmpty) {
-        await controller.openPaths(media);
-      }
-    }
   } catch (_) {
     // 外部打开失败不影响应用启动。
   }

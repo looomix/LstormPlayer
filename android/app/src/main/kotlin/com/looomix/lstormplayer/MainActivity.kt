@@ -3,11 +3,14 @@ package com.looomix.lstormplayer
 import android.Manifest
 import android.app.Activity
 import android.app.PictureInPictureParams
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Rational
 import io.flutter.embedding.android.FlutterActivity
@@ -26,6 +29,7 @@ import io.flutter.plugin.common.MethodChannel
  */
 class MainActivity : FlutterActivity() {
     private var autoPip = false
+    private var pipAspect: Rational = Rational(16, 9)
     private var intentChannel: MethodChannel? = null
     private var pendingUri: String? = null
     private var pendingPickResult: MethodChannel.Result? = null
@@ -41,9 +45,20 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PIP_CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "enterPip" -> result.success(enterPip())
+                    "enterPip" -> {
+                        call.argument<Double>("aspect")?.let { pipAspect = aspectToRational(it) }
+                        result.success(enterPip())
+                    }
                     "setAutoPip" -> {
-                        autoPip = call.arguments as? Boolean ?: false
+                        val args = call.arguments
+                        if (args is Map<*, *>) {
+                            autoPip = args["enabled"] as? Boolean ?: false
+                            (args["aspect"] as? Number)?.toDouble()?.let {
+                                pipAspect = aspectToRational(it)
+                            }
+                        } else {
+                            autoPip = args as? Boolean ?: false
+                        }
                         applyAutoEnterPip()
                         result.success(null)
                     }
@@ -71,6 +86,12 @@ class MainActivity : FlutterActivity() {
                         result.success(uris.map { resolveDisplayName(it) })
                     }
                     "requestMediaPermissions" -> requestMediaPermissions(result)
+                    "saveImage" -> saveImageToGallery(
+                        call.argument<ByteArray>("bytes") ?: ByteArray(0),
+                        call.argument<String>("name") ?: "storm.png",
+                        call.argument<String>("mime") ?: "image/png",
+                        result
+                    )
                     else -> result.notImplemented()
                 }
             }
@@ -117,6 +138,58 @@ class MainActivity : FlutterActivity() {
         val data: Uri = intent.data ?: return null
         val s = data.toString()
         return s.ifEmpty { null }
+    }
+
+    // ---------------------------------------------------------------------
+    // 截图保存到系统相册（MediaStore，Android 10+ 无需存储权限）
+    // ---------------------------------------------------------------------
+
+    private fun saveImageToGallery(
+        bytes: ByteArray,
+        name: String,
+        mime: String,
+        result: MethodChannel.Result
+    ) {
+        if (bytes.isEmpty()) {
+            result.error("INVALID", "empty image", null)
+            return
+        }
+        try {
+            val resolver = contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                put(MediaStore.Images.Media.MIME_TYPE, mime)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    put(
+                        MediaStore.Images.Media.RELATIVE_PATH,
+                        "${Environment.DIRECTORY_PICTURES}/LstormPlayer"
+                    )
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+            }
+            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("MediaStore insert failed")
+            try {
+                val out = resolver.openOutputStream(uri)
+                    ?: throw IllegalStateException("openOutputStream failed")
+                out.use { it.write(bytes) }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val done = ContentValues().apply {
+                        put(MediaStore.Images.Media.IS_PENDING, 0)
+                    }
+                    resolver.update(uri, done, null, null)
+                }
+            } catch (e: Exception) {
+                try {
+                    resolver.delete(uri, null, null)
+                } catch (_: Exception) {
+                }
+                throw e
+            }
+            result.success("${Environment.DIRECTORY_PICTURES}/LstormPlayer/$name")
+        } catch (e: Exception) {
+            result.error("FAILED", e.message ?: "save image failed", null)
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -304,9 +377,28 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /**
+     * 把宽高比（宽 / 高）换算成画中画可接受的 Rational：
+     * 限制在系统允许的 1:2.39 ~ 2.39:1 区间内，并约分避免数值溢出。
+     */
+    private fun aspectToRational(aspect: Double): Rational {
+        val safe = aspect.coerceIn(1.0 / 2.39, 2.39)
+        val rawNum = Math.round(safe * 10000).toInt().coerceAtLeast(1)
+        val rawDen = 10000
+        var a = rawNum
+        var b = rawDen
+        while (b != 0) {
+            val t = a % b
+            a = b
+            b = t
+        }
+        val g = if (a == 0) 1 else a
+        return Rational((rawNum / g).coerceAtLeast(1), (rawDen / g).coerceAtLeast(1))
+    }
+
     private fun buildPipParams(): PictureInPictureParams {
         val builder = PictureInPictureParams.Builder()
-            .setAspectRatio(Rational(16, 9))
+            .setAspectRatio(pipAspect)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setAutoEnterEnabled(autoPip)
         }
