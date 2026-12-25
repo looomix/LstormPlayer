@@ -25,7 +25,7 @@ dependencies:
   # Read monitor work areas so windows do not land off-screen after a secondary display is unplugged
   screen_retriever: ^0.2.2
   # Desktop drag-and-drop file opening
-  desktop_drop: ^0.5.0
+  desktop_drop: ^0.8.4
   # Mobile gesture brightness control (Android / iOS only)
   screen_brightness: ^2.1.6
   # Audio focus (auto-pause and resume for calls or other app playback)
