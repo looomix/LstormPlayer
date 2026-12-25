@@ -59,8 +59,13 @@ class VideoSettingsSheet extends StatelessWidget {
     return DefaultTabController(
       length: 3,
       initialIndex: initialTab.clamp(0, 2),
-      child: Column(
-        children: [
+      // 面板内部自带 ScaffoldMessenger / Scaffold，让「撤销」SnackBar 显示在弹层之上，
+      // 而不是被弹层遮挡在下层页面的 Scaffold 里。
+      child: ScaffoldMessenger(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: Column(
+            children: [
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 8, 0),
             child: Row(
@@ -108,7 +113,9 @@ class VideoSettingsSheet extends StatelessWidget {
               },
             ),
           ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

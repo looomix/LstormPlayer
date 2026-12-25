@@ -12,7 +12,7 @@ void main() {
   group('品牌与合规', () {
     test('应用名、联系方式与发布链接', () {
       expect(kAppName, 'LstormPlayer');
-      expect(kAppVersion, '2.3.0');
+      expect(kAppVersion, '2.3.1');
       expect(kAppEmail, 'wu011111@gmail.com');
       expect(kAppReleasesUrl, 'https://github.com/looomix/LstormPlayer/releases');
       expect(kAppRepoUrl, 'https://github.com/looomix/LstormPlayer');

@@ -219,9 +219,13 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
   }
 
   List<String> _allScannedFiles() {
+    // 多个库文件夹可能存在父子包含关系，按路径去重避免搜索结果 / 列表重复。
     final all = <String>[];
+    final seen = <String>{};
     for (final list in _scanned.values) {
-      all.addAll(list);
+      for (final path in list) {
+        if (seen.add(path)) all.add(path);
+      }
     }
     return all;
   }
@@ -395,8 +399,9 @@ class _LibraryTabState extends State<LibraryTab> with BusyGuard {
     StormPalette p,
     List<String> folders,
   ) {
-    final showSearch =
-        folders.isNotEmpty || _scanned.values.any((l) => l.isNotEmpty);
+    final showSearch = folders.isNotEmpty ||
+        _query.trim().isNotEmpty ||
+        _scanned.values.any((l) => l.isNotEmpty);
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 16, 8),
       child: LayoutBuilder(

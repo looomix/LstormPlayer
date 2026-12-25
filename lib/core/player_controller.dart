@@ -142,10 +142,29 @@ class PlayerController extends ChangeNotifier {
   String _lastMediaPath = '';
   int _mediaToken = 0;
 
-  /// 用户主动操作序号：拖动进度、切换音轨/字幕时递增。
-  /// 续播、轨道记忆等延迟恢复逻辑在执行前会检查该序号，避免覆盖用户刚做的操作。
+  /// 用户主动切换音轨 / 字幕的序号：轨道记忆等延迟恢复逻辑在执行前会检查该序号，
+  /// 避免覆盖用户刚做的选择。
   int _userActionEpoch = 0;
   void _markUserAction() => _userActionEpoch++;
+
+  /// 用户主动拖动进度的序号：续播恢复只校验该序号。
+  /// 与轨道序号分离，避免「刚开片就切音轨 / 加载外挂字幕」把续播位置一并取消。
+  int _seekEpoch = 0;
+  void _markSeekAction() => _seekEpoch++;
+
+  /// 清空续播记录时记住当前媒体，避免定时保存立刻把它重新写回。
+  String _resumeMutedPath = '';
+
+  // 重开列表并保留当前项（排序 / 去重 / 移除失效 / 撤销移除）时，暂存需要在
+  // 媒体切换钩子里恢复的会话内状态。
+  bool _hasPendingReopen = false;
+  int _pendingReopenRotation = 0;
+  Duration? _pendingReopenAbStart;
+  Duration? _pendingReopenAbEnd;
+  Duration? _pendingReopenSeek;
+
+  /// 重开当前项期间暂停媒体切换钩子，避免在 mpv 尚未装载新列表时提前触发。
+  bool _suppressMediaCheck = false;
 
   Future<void> _openChain = Future<void>.value();
   Timer? _ticker;
@@ -325,6 +344,32 @@ class PlayerController extends ChangeNotifier {
       _hwDecodeMode = next.hardwareDecode;
       _softwareFallback = next.hardwareDecode == 'no';
       await _setMpv('hwdec', next.hardwareDecode);
+    }
+    if (prev.subtitleEncoding != next.subtitleEncoding) {
+      await _setMpv('sub-codepage', _codepageValue(next.subtitleEncoding));
+    }
+    if (prev.volume != next.volume) {
+      final v = next.volume.clamp(0.0, 100.0).toDouble();
+      if (v > 0) _lastVolume = v;
+      try {
+        await _player.setVolume(v);
+      } catch (_) {}
+    }
+    if (prev.rate != next.rate && _temporaryRate == null) {
+      try {
+        await _player.setRate(next.rate.clamp(0.25, 4.0).toDouble());
+      } catch (_) {}
+    }
+    if (prev.playlistMode != next.playlistMode) {
+      try {
+        await _player
+            .setPlaylistMode(_playlistModeFromString(next.playlistMode));
+      } catch (_) {}
+    }
+    if (prev.shuffle != next.shuffle) {
+      try {
+        await _player.setShuffle(next.shuffle);
+      } catch (_) {}
     }
     await _storage.writeSettings(next);
   }

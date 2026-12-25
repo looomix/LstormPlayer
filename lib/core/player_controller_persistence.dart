@@ -181,7 +181,7 @@ extension PersistenceOps on PlayerController {
 
   void _saveCurrentResume() {
     final path = currentPath;
-    if (path.isEmpty) return;
+    if (path.isEmpty || path == _resumeMutedPath) return;
     final pos = _player.state.position;
     final dur = _player.state.duration;
     if (dur <= Duration.zero) return;

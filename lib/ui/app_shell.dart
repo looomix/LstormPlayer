@@ -98,11 +98,16 @@ class _AppShellState extends State<AppShell> {
         _toast(trArgs('已添加 {0} 个文件到播放列表', [media.length]));
       }
     }
-    if (subtitlePath != null && c.hasMedia) {
-      final loaded =
-          await c.loadExternalSubtitle(subtitlePath, secondary: false);
-      if (loaded && mounted) {
-        _toast(trArgs('已加载字幕：{0}', [displayNameOf(subtitlePath)]));
+    if (subtitlePath != null) {
+      if (c.hasMedia) {
+        final loaded =
+            await c.loadExternalSubtitle(subtitlePath, secondary: false);
+        if (loaded && mounted) {
+          _toast(trArgs('已加载字幕：{0}', [displayNameOf(subtitlePath)]));
+        }
+      } else if (media.isEmpty && mounted) {
+        // 没有媒体可挂载字幕时给出明确反馈，而不是静默忽略。
+        _toast(tr('没有找到可播放的媒体文件'));
       }
     }
     if (dropped.isEmpty && dropped.ignored > 0 && mounted) {
@@ -661,7 +666,7 @@ class _MiniModeView extends StatelessWidget {
               builder: (context, snap) {
                 final playing = snap.data ?? false;
                 return GestureDetector(
-                  onTap: controller.togglePlay,
+                  onTap: playing ? null : controller.togglePlay,
                   child: AnimatedOpacity(
                     opacity: playing ? 0.0 : 0.9,
                     duration: const Duration(milliseconds: 150),

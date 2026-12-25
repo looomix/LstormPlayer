@@ -1,7 +1,7 @@
 name: lstormplayer
 description: "LstormPlayer — a purely local media player for Android and desktop (Windows/macOS/Linux) built with one codebase using Flutter + media_kit (libmpv)."
 publish_to: 'none'
-version: 2.3.0+11
+version: 2.3.1+12
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

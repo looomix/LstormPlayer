@@ -168,12 +168,15 @@ extension PlaybackOps on PlayerController {
   }
 
   void _checkMediaChanged() {
+    if (_suppressMediaCheck) return;
     final path = currentPath;
     if (path.isEmpty || path == _lastMediaPath) return;
     _lastMediaPath = path;
+    if (path != _resumeMutedPath) _resumeMutedPath = '';
     _storage.writeCurrentPath(path);
     final token = ++_mediaToken;
     final userEpoch = _userActionEpoch;
+    final resumeEpoch = _seekEpoch;
     _error = null;
     _skipTimer?.cancel();
     _chapters = const [];
@@ -226,7 +229,7 @@ extension PlaybackOps on PlayerController {
     final tm = _trackMemory.remove(path);
     if (tm != null) _trackMemory[path] = tm;
 
-    unawaited(_maybeResume(path, token, userEpoch));
+    unawaited(_maybeResume(path, token, resumeEpoch));
     unawaited(_applyInitialTracks(path, token, userEpoch));
     unawaited(_loadChapters(token));
     unawaited(_loadLyrics(path, token));
@@ -235,9 +238,44 @@ extension PlaybackOps on PlayerController {
 
   /// 若该媒体有有效续播记录，等时长就绪后跳转到上次位置。
   ///
-  /// [userEpoch] 是媒体切换时的用户操作序号；等待期间用户若已手动拖动进度，
-  /// 则放弃续播，避免把用户刚拖到的位置拉回去。
-  Future<void> _maybeResume(String path, int token, int userEpoch) async {
+  /// [resumeEpoch] 是媒体切换时的进度操作序号；等待期间用户若已手动拖动进度，
+  /// 则放弃续播，避免把用户刚拖到的位置拉回去。切换音轨 / 加载字幕不会改变该序号。
+  Future<void> _maybeResume(String path, int token, int resumeEpoch) async {
+    // 重开列表并保留当前项：恢复会话内旋转、AB 循环与精确播放位置。
+    if (_hasPendingReopen) {
+      _hasPendingReopen = false;
+      final rotation = _pendingReopenRotation;
+      final abStart = _pendingReopenAbStart;
+      final abEnd = _pendingReopenAbEnd;
+      final target = _pendingReopenSeek;
+      _pendingReopenRotation = 0;
+      _pendingReopenAbStart = null;
+      _pendingReopenAbEnd = null;
+      _pendingReopenSeek = null;
+      if (rotation != 0) {
+        _rotation = rotation;
+        unawaited(_setMpv('video-rotate', rotation.toString()));
+      }
+      if (abStart != null || abEnd != null) {
+        _abStart = abStart;
+        _abEnd = abEnd;
+        unawaited(_applyAbLoop());
+      }
+      if (target != null && target > const Duration(seconds: 1)) {
+        for (var i = 0; i < 30; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          if (_disposed || token != _mediaToken || _seekEpoch != resumeEpoch) {
+            return;
+          }
+          if (_player.state.duration > Duration.zero) break;
+        }
+        if (_disposed || token != _mediaToken || _seekEpoch != resumeEpoch) {
+          return;
+        }
+        await _player.seek(target);
+      }
+      return;
+    }
     if (!_settings.resumePlayback) return;
     final entry = _resume[path];
     if (entry == null || entry.positionMs < 5000) return;
@@ -247,12 +285,12 @@ extension PlaybackOps on PlayerController {
     // 等待 mpv 加载出时长（最多 3 秒）。
     for (var i = 0; i < 30; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
-      if (_disposed || token != _mediaToken || _userActionEpoch != userEpoch) {
+      if (_disposed || token != _mediaToken || _seekEpoch != resumeEpoch) {
         return;
       }
       if (_player.state.duration > Duration.zero) break;
     }
-    if (_disposed || token != _mediaToken || _userActionEpoch != userEpoch) {
+    if (_disposed || token != _mediaToken || _seekEpoch != resumeEpoch) {
       return;
     }
     final duration = _player.state.duration;
@@ -262,7 +300,7 @@ extension PlaybackOps on PlayerController {
       return;
     }
     await _player.seek(target);
-    if (_disposed || token != _mediaToken || _userActionEpoch != userEpoch) {
+    if (_disposed || token != _mediaToken || _seekEpoch != resumeEpoch) {
       return;
     }
     _notice(trArgs('已从 {0} 继续播放', [formatDuration(target)]));
@@ -498,13 +536,13 @@ extension PlaybackOps on PlayerController {
   }
 
   Future<void> seekTo(Duration position) {
-    _markUserAction();
+    _markSeekAction();
     return _player.seek(position);
   }
 
   /// 相对当前位置跳转 [delta]，结果夹在 [0, duration] 之间。
   Future<void> seekBy(Duration delta) {
-    _markUserAction();
+    _markSeekAction();
     final duration = _player.state.duration;
     var target = _player.state.position + delta;
     if (target < Duration.zero) target = Duration.zero;

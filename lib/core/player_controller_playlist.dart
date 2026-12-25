@@ -131,6 +131,9 @@ extension PlaylistOps on PlayerController {
     _skipNextPlayCount = false;
     _error = null;
     _failedPaths.clear();
+    _resumeMutedPath = '';
+    _hasPendingReopen = false;
+    _suppressMediaCheck = false;
     _lastMediaPath = '';
     final list = valid.map(_mediaOf).toList();
     await _ensureMediaAccess(valid);
@@ -190,7 +193,9 @@ extension PlaylistOps on PlayerController {
       final before = medias.map(uriOf).toList();
       if (index < 0 || index >= before.length) return;
       final path = before[index];
-      if (index == currentIndex) _resume.remove(path);
+      if (index == currentIndex && _resume.remove(path) != null) {
+        _storage.writeResume(_resume);
+      }
       await _player.remove(index);
       final remaining = List<String>.of(before)..removeAt(index);
       if (remaining.isEmpty) {
@@ -215,6 +220,13 @@ extension PlaylistOps on PlayerController {
     _abEnd = null;
     _rotation = 0;
     _failedPaths.clear();
+    _resumeMutedPath = '';
+    _hasPendingReopen = false;
+    _suppressMediaCheck = false;
+    _pendingReopenRotation = 0;
+    _pendingReopenAbStart = null;
+    _pendingReopenAbEnd = null;
+    _pendingReopenSeek = null;
     _storage.writeCurrentPath('');
   }
 
@@ -264,15 +276,49 @@ extension PlaylistOps on PlayerController {
     required Duration pos,
     required int seq,
   }) async {
-    await _player.open(
-      Playlist(paths.map(_mediaOf).toList(), index: start),
-      play: wasPlaying,
-    );
-    if (_disposed || !_openGate.isCurrent(seq)) return;
-    if (previousCurrent == paths[start] && pos > const Duration(seconds: 1)) {
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-      if (_disposed || !_openGate.isCurrent(seq)) return;
-      await _player.seek(pos);
+    final sameCurrent = previousCurrent == paths[start];
+    if (sameCurrent) {
+      // 重开同一文件会清空 mpv 的轨道 / 外挂字幕状态。open 期间暂缓媒体切换
+      // 钩子，完成后清空 _lastMediaPath 并手动触发一次，让自动字幕、轨道记忆、
+      // 章节、歌词重新执行，且不重复累计播放次数；会话内的旋转 / AB 循环 /
+      // 精确进度由 _maybeResume 的挂起状态恢复。
+      _suppressMediaCheck = true;
+      _skipNextPlayCount = true;
+      _hasPendingReopen = true;
+      _pendingReopenRotation = _rotation;
+      _pendingReopenAbStart = _abStart;
+      _pendingReopenAbEnd = _abEnd;
+      _pendingReopenSeek = pos;
+    }
+    try {
+      await _player.open(
+        Playlist(paths.map(_mediaOf).toList(), index: start),
+        play: wasPlaying,
+      );
+    } catch (_) {
+      if (sameCurrent) {
+        _suppressMediaCheck = false;
+        _hasPendingReopen = false;
+        _skipNextPlayCount = false;
+        _pendingReopenRotation = 0;
+        _pendingReopenAbStart = null;
+        _pendingReopenAbEnd = null;
+        _pendingReopenSeek = null;
+      }
+      rethrow;
+    }
+    if (sameCurrent) {
+      _suppressMediaCheck = false;
+      if (_disposed || !_openGate.isCurrent(seq)) {
+        _hasPendingReopen = false;
+        _pendingReopenRotation = 0;
+        _pendingReopenAbStart = null;
+        _pendingReopenAbEnd = null;
+        _pendingReopenSeek = null;
+        return;
+      }
+      _lastMediaPath = '';
+      _checkMediaChanged();
     }
     if (_disposed || !_openGate.isCurrent(seq)) return;
     _persistPaths(paths);

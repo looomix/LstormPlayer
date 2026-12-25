@@ -87,6 +87,8 @@ extension LibraryOps on PlayerController {
 
   Future<void> clearResumeHistory() async {
     _resume.clear();
+    // 正在播放的媒体不再被定时保存立刻写回，直到切到别的媒体或重新打开列表。
+    _resumeMutedPath = currentPath;
     await _storage.writeResume(_resume);
     notifyListeners();
   }

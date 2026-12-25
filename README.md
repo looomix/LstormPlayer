@@ -10,7 +10,16 @@
   <a href="DISCLAIMER.md"><img alt="Disclaimer" src="https://img.shields.io/badge/legal-disclaimer-lightgrey?style=flat-square"></a>
 </p>
 
-Current version: **v2.3.0** (versionCode 11)
+Current version: **v2.3.1** (versionCode 12)
+
+### v2.3.1 Release Notes (Full Code-Logic Review Fixes)
+- **Resume vs. track actions**: User timeline seeks and track / subtitle choices now use separate sequence counters, so switching audio tracks or loading an external subtitle in the first seconds of a video no longer cancels the pending resume jump; manual seeking still takes priority.
+- **Settings sync**: `updateSettings` now also pushes volume, playback rate, playlist mode, shuffle, and subtitle encoding to the player, keeping undo / batch settings updates consistent with the live libmpv state.
+- **Resume history**: Removing the current playlist item also persists the removed resume record; clearing all resume history no longer lets the 5-second auto-save immediately write the currently playing item back until the media changes.
+- **Sorting / deduping / cleanup while playing**: Reopening the list with the same current item now re-runs the media hooks (auto subtitle, track memory, chapters, lyrics) after mpv resets its tracks, and restores session rotation, A-B loop, and the exact playback position without double-counting a play.
+- **UI details**: The settings sheet now hosts its own scaffold so the “Undo” snackbar after resetting picture / subtitle settings is visible above the sheet; the media-library search field stays available when a query is active and search results are de-duplicated across overlapping folders; dropping a subtitle without any loaded media now gives feedback; the mini-mode center play button no longer intercepts clicks while playing.
+- **Verification**: `flutter analyze` reports zero issues; all 117 unit / widget / golden tests pass.
+
 
 ### v2.3.0 Release Notes (Stability and Usability Refinements, No New Features)
 - **Session and resume correctness**: The app now remembers which playlist item was playing and restores it on launch; resume position, track memory, and default audio / subtitle tracks wait for user actions and will never override a seek or track switch the user just made; subtitle and audio delay are per-media and reset automatically when switching files instead of leaking into the next video.
