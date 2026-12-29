@@ -10,7 +10,13 @@
   <a href="DISCLAIMER.md"><img alt="Disclaimer" src="https://img.shields.io/badge/legal-disclaimer-lightgrey?style=flat-square"></a>
 </p>
 
-Current version: **v2.3.2** (versionCode 13)
+Current version: **v2.3.3** (versionCode 14)
+
+### v2.3.3 Release Notes (Windows Installer Folder Picker Fix)
+- **Pick any folder**: In the Windows installer, “更改…” now accepts any folder. If the selected folder is not already named `LstormPlayer`, the installer automatically creates a `LstormPlayer` subfolder inside it and installs there (for example choosing `E:\` installs to `E:\LstormPlayer`); choosing an existing `LstormPlayer` folder uses it directly as before. No manual folder creation is needed.
+- **Validation message**: The remaining conflict check only triggers for a non-empty folder that is not an existing LstormPlayer installation, and now explains the automatic subfolder behavior.
+- **Remembers custom location**: Re-running setup now starts at the previously installed folder recorded in the uninstall registration (`InstallLocation`), so custom-drive installs (e.g. `E:\LstormPlayer`) are detected and upgraded in place instead of installing a second copy to the default directory.
+- **App code unchanged**: No Dart/Flutter app logic changed; platforms are rebuilt from the same tag for version consistency.
 
 ### v2.3.2 Release Notes (Modern Windows Installer & Uninstaller)
 - **Windows installer**: Adds a self-contained single-file `LstormPlayer-<version>-windows-x64-setup.exe` with a modern dark "aurora" install / uninstall UI: gradient progress bar with four stages, install-location picker, optional desktop shortcut and "launch after install", and in-place overwrite upgrade of an existing installation. Per-user install, no administrator rights, fully offline.

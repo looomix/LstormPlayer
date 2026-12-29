@@ -90,7 +90,7 @@ public partial class MainWindow : Window
 
     private void InitInstallMode()
     {
-        _installDir = InstallerEngine.DefaultInstallDir;
+        _installDir = InstallerEngine.ResolveInitialInstallDir();
         DestText.Text = _installDir;
         ProgressLine.Labels = InstallSteps;
         StageText.Text = "准备安装";
@@ -335,7 +335,7 @@ public partial class MainWindow : Window
 
             var options = new FolderPickerOpenOptions
             {
-                Title = "选择 LstormPlayer 的安装位置",
+                Title = "选择安装位置所在文件夹（将在其中自动创建 LstormPlayer 文件夹）",
                 AllowMultiple = false,
                 SuggestedStartLocation = start
             };
@@ -346,9 +346,10 @@ public partial class MainWindow : Window
             if (string.IsNullOrWhiteSpace(path))
                 return;
 
-            string normalized = InstallerEngine.NormalizeDirectory(path);
-            InstallerEngine.ValidateInstallDirectory(normalized, out _);
-            _installDir = normalized;
+            // 选择任意文件夹即可：若本身不是 LstormPlayer 文件夹，则自动在其下创建 LstormPlayer 子文件夹
+            string resolved = InstallerEngine.ResolveInstallDirFromSelection(path);
+            InstallerEngine.ValidateInstallDirectory(resolved, out _);
+            _installDir = resolved;
             DestText.Text = _installDir;
             UpdateDestHint();
             ClearDetail();

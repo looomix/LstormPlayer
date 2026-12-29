@@ -39,6 +39,29 @@ public sealed class InstallerEngine
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "LstormPlayer");
 
     /// <summary>
+    /// 安装界面初始位置：若卸载登记记录了已安装目录（用户可能装到任意盘符/文件夹）且主程序仍在，则优先定位到该目录，
+    /// 再次运行安装程序即可直接覆盖升级，而不是在默认目录重复安装一份。
+    /// </summary>
+    public static string ResolveInitialInstallDir()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(UninstallRegSubKey);
+            if (key?.GetValue("InstallLocation") is string loc && !string.IsNullOrWhiteSpace(loc))
+            {
+                string normalized = NormalizeDirectory(loc);
+                if (File.Exists(Path.Combine(normalized, AppExeName)))
+                    return normalized;
+            }
+        }
+        catch
+        {
+            // 注册表不可读时回退默认目录
+        }
+        return DefaultInstallDir;
+    }
+
+    /// <summary>
     /// 卸载「同时删除数据」时需要清理的目录：
     /// Flutter path_provider_windows 的 ApplicationSupportPath = %APPDATA%&lt;Company&gt;\&lt;Product&gt;（settings、着色器缓存），
     /// ApplicationCachePath = %LOCALAPPDATA%&lt;Company&gt;\&lt;Product&gt;；同时兼容旧版/开发构建可能使用的 %APPDATA%\LstormPlayer。
@@ -162,6 +185,25 @@ public sealed class InstallerEngine
     public static string NormalizeDirectory(string path) =>
         Path.GetFullPath(path.Trim().Trim('"')).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
+    /// <summary>
+    /// 将「更改…」中选择的文件夹解析为最终安装目录：
+    /// 所选文件夹本身已名为 LstormPlayer 时直接使用；否则在其下自动创建 LstormPlayer 子文件夹
+    /// （例如选择 E:\ 时安装到 E:\LstormPlayer），避免要求用户先手动新建文件夹。
+    /// </summary>
+    public static string ResolveInstallDirFromSelection(string selectedPath)
+    {
+        if (string.IsNullOrWhiteSpace(selectedPath))
+            throw new InvalidOperationException("安装位置无效，请选择一个普通文件夹。");
+        string normalized = NormalizeDirectory(selectedPath);
+        // 盘符根目录（如 E:\）经 TrimEnd 后会变成 "E:"，Path.Combine 会拼成驱动器相对路径，需要补回分隔符
+        if (normalized.Length == 2 && normalized[1] == ':')
+            normalized += Path.DirectorySeparatorChar;
+        string leaf = Path.GetFileName(normalized);
+        if (string.Equals(leaf, DisplayName, StringComparison.OrdinalIgnoreCase))
+            return NormalizeDirectory(normalized);
+        return NormalizeDirectory(Path.Combine(normalized, DisplayName));
+    }
+
     /// <summary>校验安装目录：拒绝系统关键位置与非空的无关联目录。</summary>
     public static void ValidateInstallDirectory(string normalizedDir, out bool isExistingInstall)
     {
@@ -201,7 +243,7 @@ public sealed class InstallerEngine
                 throw new InvalidOperationException($"无法访问所选文件夹：{ex.Message}");
             }
             if (hasAny)
-                throw new InvalidOperationException("所选文件夹不是空文件夹。请选择空文件夹，或已有的 LstormPlayer 安装目录（用于升级覆盖）。");
+                throw new InvalidOperationException("目标文件夹已存在其他文件且不是 LstormPlayer 安装目录。请选择其他位置，安装程序会在所选文件夹下自动创建 LstormPlayer 文件夹。");
         }
     }
 
