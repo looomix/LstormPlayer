@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32;
@@ -34,6 +35,32 @@ public sealed class InstallerEngine
     public const string UninstallExeName = "uninstall.exe";
 
     private const string CompanyFolderName = "LstormPlayer Open Source Project";
+
+    // ── 文件关联（与 lib/core/media_formats.dart 的 kVideoExtensions / kAudioExtensions 保持一致） ──
+    public const string ProgId = "LstormPlayer.Media";
+    private const string AppRegRoot = @"Software\LstormPlayer";
+    private const string CapabilitiesRelPath = @"Software\LstormPlayer\Capabilities";
+    private const string AssociationBackupSubKey = @"Software\LstormPlayer\AssociationBackup";
+    private const string RegisteredApplicationsKey = @"Software\RegisteredApplications";
+    private const string ApplicationsRegSubKey = @"Software\Classes\Applications\lstormplayer.exe";
+
+    private static readonly string[] VideoExtensions =
+    {
+        ".mp4", ".m4v", ".mkv", ".webm", ".avi", ".wmv", ".asf", ".flv", ".f4v", ".mov", ".qt",
+        ".rm", ".rmvb", ".ts", ".m2ts", ".mts", ".tp", ".trp", ".mpg", ".mpeg", ".mpe", ".vob",
+        ".dat", ".3gp", ".3g2", ".ogv", ".ogm", ".divx", ".hevc", ".265", ".vp9", ".pmp",
+    };
+
+    private static readonly string[] AudioExtensions =
+    {
+        ".mp3", ".flac", ".ape", ".aac", ".m4a", ".wav", ".wma", ".ogg", ".oga", ".opus",
+        ".ac3", ".dts", ".mka", ".tta", ".tak", ".aiff", ".aif", ".amr", ".mid", ".midi",
+        ".m4b", ".m4p", ".ra", ".au",
+    };
+
+    /// <summary>安装器登记为默认打开方式的全部音视频扩展名（含点号）。</summary>
+    public static IReadOnlyList<string> AssociatedExtensions { get; } =
+        VideoExtensions.Concat(AudioExtensions).ToArray();
 
     public static string DefaultInstallDir =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "LstormPlayer");
@@ -417,6 +444,10 @@ public sealed class InstallerEngine
         ct.ThrowIfCancellationRequested();
         reporter.Report(2, "写入系统集成", "登记卸载信息…", 0.96, force: true);
         WriteUninstallRegistration(root, targetExe, targetUninstall, totalBytes);
+
+        ct.ThrowIfCancellationRequested();
+        reporter.Report(2, "写入系统集成", "注册默认打开方式与文件关联…", 0.98, force: true);
+        RegisterFileAssociations(targetExe);
     }
 
     public async Task UninstallAsync(string installDir, bool removeUserData, IProgress<UninstallProgress>? progress, CancellationToken ct)
@@ -521,6 +552,15 @@ public sealed class InstallerEngine
             failures.Add($"卸载登记（{ex.Message}）");
         }
 
+        try
+        {
+            UnregisterFileAssociations();
+        }
+        catch (Exception ex)
+        {
+            failures.Add($"文件关联（{ex.Message}）");
+        }
+
         if (removeUserData)
         {
             ct.ThrowIfCancellationRequested();
@@ -569,6 +609,171 @@ public sealed class InstallerEngine
         }
         key.SetValue("Comments", "纯粹、本地、全格式的开源离线影音播放器（支持硬件加速与多种播放列表）", RegistryValueKind.String);
         key.SetValue("URLInfoAbout", "https://github.com/looomix/LstormPlayer", RegistryValueKind.String);
+    }
+
+    // ── 文件关联：安装时登记为默认打开方式，卸载时恢复/清理 ──
+
+    private const string AssociationDescription = "LstormPlayer 媒体文件";
+
+    /// <summary>
+    /// 将 LstormPlayer 登记为所有兼容音视频格式（视频 32 种 + 音频 24 种）的默认打开方式：
+    /// 1) 写入 ProgId（LstormPlayer.Media）的图标与打开命令；
+    /// 2) 写入 Applications\lstormplayer.exe\SupportedTypes 与每个扩展名的 OpenWithProgids（“打开方式”列表）；
+    /// 3) 写入 RegisteredApplications + Capabilities（Windows 设置 → 默认应用 中可一键设置）；
+    /// 4) 在 HKCU\Software\Classes\.ext 写入默认 ProgId（对尚未建立 UserChoice 的扩展名立即生效），
+    ///    并备份原有默认值，卸载时按备份恢复。
+    /// Windows 10/11 对已存在 UserChoice 的扩展名有哈希保护，无法由程序静默改写，此时会显示在“打开方式”与默认应用列表中。
+    /// </summary>
+    public static void RegisterFileAssociations(string exePath)
+    {
+        if (string.IsNullOrWhiteSpace(exePath))
+            throw new InvalidOperationException("无法注册文件关联：可执行文件路径为空。");
+
+        using (var progKey = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{ProgId}", writable: true)
+                             ?? throw new InvalidOperationException("无法写入文件关联登记。"))
+        {
+            progKey.SetValue(string.Empty, AssociationDescription, RegistryValueKind.String);
+            progKey.SetValue("FriendlyTypeName", AssociationDescription, RegistryValueKind.String);
+            using (var iconKey = progKey.CreateSubKey("DefaultIcon", writable: true))
+                iconKey.SetValue(string.Empty, $"{exePath},0", RegistryValueKind.String);
+            using (var openKey = progKey.CreateSubKey(@"shell\open", writable: true))
+            {
+                openKey.SetValue(string.Empty, "open", RegistryValueKind.String);
+                using var cmdKey = openKey.CreateSubKey("command", writable: true);
+                cmdKey.SetValue(string.Empty, $"\"{exePath}\" \"%1\"", RegistryValueKind.String);
+            }
+        }
+
+        using (var appKey = Registry.CurrentUser.CreateSubKey(ApplicationsRegSubKey, writable: true)
+                            ?? throw new InvalidOperationException("无法登记打开方式。"))
+        {
+            appKey.SetValue("FriendlyAppName", DisplayName, RegistryValueKind.String);
+            using (var iconKey = appKey.CreateSubKey("DefaultIcon", writable: true))
+                iconKey.SetValue(string.Empty, $"{exePath},0", RegistryValueKind.String);
+            using (var openKey = appKey.CreateSubKey(@"shell\open", writable: true))
+            {
+                openKey.SetValue(string.Empty, "open", RegistryValueKind.String);
+                using var cmdKey = openKey.CreateSubKey("command", writable: true);
+                cmdKey.SetValue(string.Empty, $"\"{exePath}\" \"%1\"", RegistryValueKind.String);
+            }
+            using var supported = appKey.CreateSubKey("SupportedTypes", writable: true);
+            foreach (var ext in AssociatedExtensions)
+                supported.SetValue(ext, string.Empty, RegistryValueKind.String);
+        }
+
+        using (var caps = Registry.CurrentUser.CreateSubKey(CapabilitiesRelPath, writable: true)
+                          ?? throw new InvalidOperationException("无法写入默认应用能力登记。"))
+        {
+            caps.SetValue("ApplicationName", DisplayName, RegistryValueKind.String);
+            caps.SetValue("ApplicationDescription", "纯粹、本地、全格式的开源离线影音播放器", RegistryValueKind.String);
+            caps.SetValue("ApplicationIcon", $"{exePath},0", RegistryValueKind.String);
+            using var fa = caps.CreateSubKey("FileAssociations", writable: true);
+            foreach (var ext in AssociatedExtensions)
+                fa.SetValue(ext, ProgId, RegistryValueKind.String);
+        }
+
+        using (var registered = Registry.CurrentUser.CreateSubKey(RegisteredApplicationsKey, writable: true)
+                                ?? throw new InvalidOperationException("无法登记默认应用列表。"))
+            registered.SetValue(DisplayName, CapabilitiesRelPath, RegistryValueKind.String);
+
+        using var backup = Registry.CurrentUser.CreateSubKey(AssociationBackupSubKey, writable: true);
+        foreach (var ext in AssociatedExtensions)
+        {
+            using var extKey = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{ext}", writable: true);
+            if (extKey == null)
+                continue;
+            string? currentDefault = extKey.GetValue(string.Empty) as string;
+            if (!string.Equals(currentDefault, ProgId, StringComparison.OrdinalIgnoreCase))
+            {
+                // 首次接管时备份原有默认 ProgId（含“原本没有默认值”的情况）
+                if (backup.GetValue(ext) == null)
+                    backup.SetValue(ext, currentDefault ?? string.Empty, RegistryValueKind.String);
+                extKey.SetValue(string.Empty, ProgId, RegistryValueKind.String);
+            }
+            using var openWith = extKey.CreateSubKey("OpenWithProgids", writable: true);
+            openWith.SetValue(ProgId, string.Empty, RegistryValueKind.String);
+        }
+
+        NotifyShellAssociationChanged();
+    }
+
+    /// <summary>卸载时清理 LstormPlayer 的文件关联登记，并尽量恢复安装前的默认 ProgId。</summary>
+    public static void UnregisterFileAssociations()
+    {
+        string?[] backupValues = new string?[AssociatedExtensions.Count];
+        bool hasBackup = false;
+        try
+        {
+            using var backup = Registry.CurrentUser.OpenSubKey(AssociationBackupSubKey, writable: false);
+            if (backup != null)
+            {
+                hasBackup = true;
+                for (int i = 0; i < AssociatedExtensions.Count; i++)
+                    backupValues[i] = backup.GetValue(AssociatedExtensions[i]) as string;
+            }
+        }
+        catch
+        {
+            // 读取备份失败时仍继续清理
+        }
+
+        for (int i = 0; i < AssociatedExtensions.Count; i++)
+        {
+            string ext = AssociatedExtensions[i];
+            try
+            {
+                using var extKey = Registry.CurrentUser.OpenSubKey($@"Software\Classes\{ext}", writable: true);
+                if (extKey == null)
+                    continue;
+                string? current = extKey.GetValue(string.Empty) as string;
+                if (string.Equals(current, ProgId, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (hasBackup && backupValues[i] is string old)
+                    {
+                        if (string.IsNullOrEmpty(old))
+                            extKey.DeleteValue(string.Empty, throwOnMissingValue: false);
+                        else
+                            extKey.SetValue(string.Empty, old, RegistryValueKind.String);
+                    }
+                    else
+                    {
+                        extKey.DeleteValue(string.Empty, throwOnMissingValue: false);
+                    }
+                }
+                using var openWith = extKey.OpenSubKey("OpenWithProgids", writable: true);
+                openWith?.DeleteValue(ProgId, throwOnMissingValue: false);
+            }
+            catch
+            {
+                // 单个扩展名清理失败不影响其余扩展名
+            }
+        }
+
+        try { Registry.CurrentUser.DeleteSubKeyTree($@"Software\Classes\{ProgId}", throwOnMissingSubKey: false); } catch { /* 忽略 */ }
+        try { Registry.CurrentUser.DeleteSubKeyTree(ApplicationsRegSubKey, throwOnMissingSubKey: false); } catch { /* 忽略 */ }
+        try { Registry.CurrentUser.DeleteSubKeyTree(AppRegRoot, throwOnMissingSubKey: false); } catch { /* 忽略 */ }
+        try
+        {
+            using var registered = Registry.CurrentUser.OpenSubKey(RegisteredApplicationsKey, writable: true);
+            registered?.DeleteValue(DisplayName, throwOnMissingValue: false);
+        }
+        catch
+        {
+            // 忽略
+        }
+
+        NotifyShellAssociationChanged();
+    }
+
+    private const int SHCNE_ASSOCCHANGED = 0x08000000;
+    private const uint SHCNF_IDLIST = 0x0000;
+
+    [DllImport("shell32.dll")]
+    private static extern void SHChangeNotify(int wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);
+
+    private static void NotifyShellAssociationChanged()
+    {
+        try { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, IntPtr.Zero, IntPtr.Zero); } catch { /* 忽略 */ }
     }
 
     public static bool TryDeleteDirectory(string dir)

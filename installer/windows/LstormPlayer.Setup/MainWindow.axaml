@@ -111,6 +111,7 @@
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="0,14,0,0">
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <Button x:Name="OpenFolderButton" Classes="link" Content="打开安装目录" IsVisible="False" Click="OpenFolder_Click" TabIndex="4" Padding="0,4" />
+            <Button x:Name="DefaultAppsButton" Classes="link" Content="设为默认播放器" IsVisible="False" Click="OpenDefaultApps_Click" TabIndex="4" Padding="0,4" />
             <TextBlock x:Name="FootNote" Text="仅写入当前用户 · 无需管理员权限 · 完全离线" FontSize="11.5" Foreground="#60748F" VerticalAlignment="Center" />
           </StackPanel>
           <Button x:Name="SecondaryButton" Grid.Column="1" Classes="secondary" Content="取消" Click="Secondary_Click" Margin="0,0,12,0" TabIndex="5" />

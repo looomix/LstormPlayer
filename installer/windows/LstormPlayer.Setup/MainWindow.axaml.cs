@@ -379,6 +379,22 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OpenDefaultApps_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "ms-settings:defaultapps?registeredAppUser=LstormPlayer",
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            ShowErrorOnDetail("无法打开 Windows 默认应用设置：" + ex.Message);
+        }
+    }
+
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape)
@@ -615,6 +631,7 @@ public partial class MainWindow : Window
         RemoveDataBox.IsEnabled = true;
         OptionsPanel.IsVisible = true;
         OpenFolderButton.IsVisible = false;
+        DefaultAppsButton.IsVisible = false;
         FootNote.IsVisible = true;
         ToolTip.SetTip(DetailText, null);
         if (_uninstallMode)
@@ -641,6 +658,7 @@ public partial class MainWindow : Window
         LaunchAfterBox.IsEnabled = false;
         RemoveDataBox.IsEnabled = false;
         OpenFolderButton.IsVisible = false;
+        DefaultAppsButton.IsVisible = false;
         FootNote.IsVisible = true;
     }
 
@@ -657,17 +675,19 @@ public partial class MainWindow : Window
         RemoveDataBox.IsEnabled = true;
         OptionsPanel.IsVisible = true;
         OpenFolderButton.IsVisible = false;
+        DefaultAppsButton.IsVisible = false;
         FootNote.IsVisible = true;
     }
 
     private void ApplyDoneUi()
     {
         HeadlineText.Text = "安装完成";
-        SubText.Text = "LstormPlayer 已安装到你的电脑。现在可以打开本地视频、音乐或导入播放列表开始播放。";
+        SubText.Text = "LstormPlayer 已安装，并已登记 56 种音视频格式的默认打开方式；若系统保留了原有默认应用，可点击左下角「设为默认播放器」在系统设置中一键确认。";
         DestHint.Text = $"已安装 v{InstallerEngine.AppVersion} · 可在 Windows「设置 → 应用」中随时卸载";
         ChangeDirButton.IsEnabled = false;
         OptionsPanel.IsVisible = false;
         OpenFolderButton.IsVisible = true;
+        DefaultAppsButton.IsVisible = true;
         FootNote.IsVisible = false;
         SecondaryButton.Content = "完成";
         SecondaryButton.IsEnabled = true;
@@ -687,6 +707,7 @@ public partial class MainWindow : Window
         ChangeDirButton.IsEnabled = false;
         OptionsPanel.IsVisible = false;
         OpenFolderButton.IsVisible = false;
+        DefaultAppsButton.IsVisible = false;
         FootNote.IsVisible = false;
         SecondaryButton.Content = "完成";
         SecondaryButton.IsEnabled = true;
