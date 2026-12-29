@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -14,6 +15,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using LstormPlayer.Setup.Controls;
 using Microsoft.Win32;
+using static LstormPlayer.Setup.InstallerL10n;
 
 namespace LstormPlayer.Setup;
 
@@ -21,8 +23,8 @@ public partial class MainWindow : Window
 {
     private enum Phase { Ready, Installing, Done, Error, Uninstalling, UninstallDone }
 
-    private static readonly IReadOnlyList<string> InstallSteps = new[] { "准备", "复制文件", "写入集成", "完成" };
-    private static readonly IReadOnlyList<string> UninstallSteps = new[] { "准备", "移除文件", "清理登记", "完成" };
+    private static IReadOnlyList<string> InstallSteps => new[] { T("准备"), T("复制文件"), T("写入集成"), T("完成") };
+    private static IReadOnlyList<string> UninstallSteps => new[] { T("准备"), T("移除文件"), T("清理登记"), T("完成") };
 
     private static readonly IBrush MutedBrush = new SolidColorBrush(Color.Parse("#8FA3C0"));
     private static readonly IBrush ErrorBrush = new SolidColorBrush(Color.Parse("#FF8A93"));
@@ -40,6 +42,7 @@ public partial class MainWindow : Window
     private double _displayed;
     private PayloadStats? _stats;
     private bool _cancelRequested;
+    private bool _suppressLanguageChange;
 
     public MainWindow() : this(false)
     {
@@ -49,8 +52,10 @@ public partial class MainWindow : Window
     {
         _uninstallMode = uninstallMode;
         InitializeComponent();
-        Title = _uninstallMode ? "LstormPlayer 卸载程序" : "LstormPlayer 安装程序";
+        Title = _uninstallMode ? T("LstormPlayer 卸载程序") : T("LstormPlayer 安装程序");
         TitleBarText.Text = _uninstallMode ? "LstormPlayer Uninstall" : "LstormPlayer Setup";
+        ToolTip.SetTip(MinimizeButton, T("最小化"));
+        ToolTip.SetTip(CloseButton, T("关闭"));
 
         try
         {
@@ -83,18 +88,102 @@ public partial class MainWindow : Window
         };
 
         if (_uninstallMode)
+        {
+            LanguageView.IsVisible = false;
+            MainContent.IsVisible = true;
             InitUninstallMode();
+        }
         else
-            InitInstallMode();
+        {
+            InitLanguageChooser();
+        }
+    }
+
+    private void InitLanguageChooser()
+    {
+        LanguageView.IsVisible = true;
+        MainContent.IsVisible = false;
+        LanguageCombo.Items.Clear();
+        var langs = InstallerL10n.Languages;
+        string preferred = DetectDefaultLanguage();
+        int selected = 0;
+        _suppressLanguageChange = true;
+        for (int i = 0; i < langs.Count; i++)
+        {
+            if (langs[i].Code == preferred)
+                selected = i;
+            LanguageCombo.Items.Add(new ComboBoxItem { Content = langs[i].NativeName, Tag = langs[i].Code });
+        }
+        LanguageCombo.SelectedIndex = selected;
+        _suppressLanguageChange = false;
+        ApplyLanguageChooserText(langs[selected]);
+    }
+
+    private void ApplyLanguageChooserText(InstallerLanguage lang)
+    {
+        SetLanguage(lang.Code);
+        FlowDirection = lang.IsRtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        Title = T("LstormPlayer 安装程序");
+        LanguageHeadline.Text = T("选择语言");
+        LanguageSubText.Text = T("请选择安装程序使用的语言");
+        LanguageContinueButton.Content = T("下一步");
+        LanguageFootNote.Text = T("仅写入当前用户 · 无需管理员权限 · 完全离线");
+        ToolTip.SetTip(MinimizeButton, T("最小化"));
+        ToolTip.SetTip(CloseButton, T("关闭"));
+    }
+
+    private void LanguageCombo_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressLanguageChange)
+            return;
+        if (LanguageCombo.SelectedItem is ComboBoxItem item && item.Tag is string code)
+        {
+            var lang = InstallerL10n.Languages.FirstOrDefault(l => l.Code == code) ?? InstallerL10n.Languages[0];
+            ApplyLanguageChooserText(lang);
+        }
+    }
+
+    private void LanguageContinue_Click(object? sender, RoutedEventArgs e) => ContinueFromLanguageChooser();
+
+    private void ContinueFromLanguageChooser()
+    {
+        if (!LanguageView.IsVisible)
+            return;
+        if (LanguageCombo.SelectedItem is ComboBoxItem item && item.Tag is string code)
+            SetLanguage(code);
+        var lang = CurrentLanguage;
+        FlowDirection = lang.IsRtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        LanguageView.IsVisible = false;
+        MainContent.IsVisible = true;
+        InitInstallMode();
+    }
+
+    private void ApplyInstallTexts()
+    {
+        Title = T("LstormPlayer 安装程序");
+        HeadlineText.Text = T("安装 LstormPlayer");
+        SubText.Text = T("纯粹 · 本地 · 全格式。开源离线影音播放器，支持全格式解码与硬件加速。");
+        DestinationLabel.Text = T("安装位置");
+        ChangeDirButton.Content = T("更改…");
+        ToolTip.SetTip(ChangeDirButton, T("选择安装位置：将在所选文件夹下自动创建 LstormPlayer 文件夹（选择已有的 LstormPlayer 文件夹则直接使用）"));
+        DesktopShortcutBox.Content = T("创建桌面快捷方式");
+        LaunchAfterBox.Content = T("安装完成后启动 LstormPlayer");
+        RemoveDataBox.Content = T("同时删除设置、播放记录与本地缓存");
+        OpenFolderButton.Content = T("打开安装目录");
+        DefaultAppsButton.Content = T("设为默认播放器");
+        FootNote.Text = T("仅写入当前用户 · 无需管理员权限 · 完全离线");
+        ToolTip.SetTip(MinimizeButton, T("最小化"));
+        ToolTip.SetTip(CloseButton, T("关闭"));
     }
 
     private void InitInstallMode()
     {
+        ApplyInstallTexts();
         _installDir = InstallerEngine.ResolveInitialInstallDir();
         DestText.Text = _installDir;
         ProgressLine.Labels = InstallSteps;
-        StageText.Text = "准备安装";
-        DestHint.Text = "正在读取安装包信息…";
+        StageText.Text = T("准备安装");
+        DestHint.Text = T("正在读取安装包信息…");
         ApplyReadyUi();
         _ = LoadStatsAsync();
     }
@@ -102,22 +191,22 @@ public partial class MainWindow : Window
     private void InitUninstallMode()
     {
         _uninstallDir = ResolveUninstallDir();
-        HeadlineText.Text = "卸载 LstormPlayer";
-        SubText.Text = "将移除 LstormPlayer 的程序文件、快捷方式与卸载登记，默认保留你的设置、播放记录与缓存。";
-        DestinationLabel.Text = "卸载位置";
+        HeadlineText.Text = T("卸载 LstormPlayer");
+        SubText.Text = T("将移除 LstormPlayer 的程序文件、快捷方式与卸载登记，默认保留你的设置、播放记录与缓存。");
+        DestinationLabel.Text = T("卸载位置");
         DestText.Text = _uninstallDir;
         ChangeDirButton.IsVisible = false;
         DesktopShortcutBox.IsVisible = false;
         LaunchAfterBox.IsVisible = false;
         RemoveDataBox.IsVisible = true;
         ProgressLine.Labels = UninstallSteps;
-        StageText.Text = "准备卸载";
-        FootNote.Text = "仅移除当前用户的安装 · 无需管理员权限 · 完全离线";
+        StageText.Text = T("准备卸载");
+        FootNote.Text = T("仅移除当前用户的安装 · 无需管理员权限 · 完全离线");
 
         bool exists = SafeFileExists(Path.Combine(_uninstallDir, InstallerEngine.AppExeName));
         DestHint.Text = exists
-            ? "程序目录、开始菜单与桌面快捷方式将被移除"
-            : "未找到已安装的 LstormPlayer，可能已被移除。";
+            ? T("程序目录、开始菜单与桌面快捷方式将被移除")
+            : T("未找到已安装的 LstormPlayer，可能已被移除。");
         ApplyReadyUi();
     }
 
@@ -179,11 +268,11 @@ public partial class MainWindow : Window
 
         bool existing = SafeFileExists(Path.Combine(_installDir, InstallerEngine.AppExeName));
         string space = _stats is { InstalledBytes: > 0 } s
-            ? $"约 {Math.Max(1, s.InstalledBytes / 1048576.0):0} MB"
-            : "约 150 MB";
+            ? F("约 {0} MB", Math.Max(1, s.InstalledBytes / 1048576.0).ToString("0"))
+            : T("约 150 MB");
         DestHint.Text = existing
-            ? $"检测到已有 LstormPlayer，将覆盖升级到 v{InstallerEngine.AppVersion} · 需要{space} 空间"
-            : $"需要{space} 空间 · 无需管理员权限 · 完全离线安装";
+            ? F("检测到已有 LstormPlayer，将覆盖升级到 v{0} · 需要{1} 空间", InstallerEngine.AppVersion, space)
+            : F("需要{0} 空间 · 无需管理员权限 · 完全离线安装", space);
     }
 
     // ── 动画与进度 ──
@@ -301,7 +390,7 @@ public partial class MainWindow : Window
         try { _cts?.Cancel(); } catch (ObjectDisposedException) { /* 已结束 */ }
         SecondaryButton.IsEnabled = false;
         DetailText.Foreground = MutedBrush;
-        DetailText.Text = "正在取消…";
+        DetailText.Text = T("正在取消…");
     }
 
     private void Close_Click(object? sender, RoutedEventArgs e) => Close();
@@ -335,7 +424,7 @@ public partial class MainWindow : Window
 
             var options = new FolderPickerOpenOptions
             {
-                Title = "选择安装位置所在文件夹（将在其中自动创建 LstormPlayer 文件夹）",
+                Title = T("选择安装位置所在文件夹（将在其中自动创建 LstormPlayer 文件夹）"),
                 AllowMultiple = false,
                 SuggestedStartLocation = start
             };
@@ -370,12 +459,12 @@ public partial class MainWindow : Window
             }
             else
             {
-                ShowErrorOnDetail("安装目录不存在。");
+                ShowErrorOnDetail(T("安装目录不存在。"));
             }
         }
         catch (Exception ex)
         {
-            ShowErrorOnDetail("无法打开安装目录：" + ex.Message);
+            ShowErrorOnDetail(F("无法打开安装目录：{0}", ex.Message));
         }
     }
 
@@ -391,12 +480,18 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            ShowErrorOnDetail("无法打开 Windows 默认应用设置：" + ex.Message);
+            ShowErrorOnDetail(F("无法打开 Windows 默认应用设置：{0}", ex.Message));
         }
     }
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
+        if (LanguageView.IsVisible && e.Key == Key.Enter)
+        {
+            ContinueFromLanguageChooser();
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Escape)
         {
             if (_phase is Phase.Installing or Phase.Uninstalling)
@@ -413,7 +508,7 @@ public partial class MainWindow : Window
         {
             e.Cancel = true;
             DetailText.Foreground = MutedBrush;
-            DetailText.Text = "正在处理，请等待完成或先点击「取消」。";
+            DetailText.Text = T("正在处理，请等待完成或先点击「取消」。");
             return;
         }
 
@@ -437,10 +532,10 @@ public partial class MainWindow : Window
         ProgressLine.Progress = 0;
         ProgressLine.StepIndex = 0;
         ProgressLine.State = StormProgressState.Working;
-        StageText.Text = "准备安装";
+        StageText.Text = T("准备安装");
         BytesText.Text = string.Empty;
         DetailText.Foreground = MutedBrush;
-        DetailText.Text = "正在准备…";
+        DetailText.Text = T("正在准备…");
         ToolTip.SetTip(DetailText, null);
         _cts = new CancellationTokenSource();
         ApplyBusyUi();
@@ -456,12 +551,12 @@ public partial class MainWindow : Window
             _target = 1;
             ProgressLine.StepIndex = 3;
             ProgressLine.State = StormProgressState.Success;
-            StageText.Text = "全部完成";
+            StageText.Text = T("全部完成");
             DetailText.Text = string.Empty;
             var s = _stats;
             BytesText.Text = s is { FileCount: > 0 }
-                ? $"{s.FileCount} 个文件 · {s.InstalledBytes / 1048576.0:0.0} MB 已就绪"
-                : "已就绪";
+                ? F("{0} 个文件 · {1} MB 已就绪", s.FileCount, (s.InstalledBytes / 1048576.0).ToString("0.0"))
+                : T("已就绪");
 
             for (int i = 0; i < 30 && _displayed < 0.999; i++)
                 await Task.Delay(20);
@@ -477,22 +572,22 @@ public partial class MainWindow : Window
             ResetProgress();
             _phase = Phase.Ready;
             ApplyReadyUi();
-            StageText.Text = "准备安装";
+            StageText.Text = T("准备安装");
             BytesText.Text = string.Empty;
             DetailText.Foreground = MutedBrush;
-            DetailText.Text = "已取消安装，没有留下半成品文件。";
+            DetailText.Text = T("已取消安装，没有留下半成品文件。");
         }
         catch (Exception ex)
         {
             _phase = Phase.Error;
             ProgressLine.State = StormProgressState.Error;
-            StageText.Text = "安装失败";
+            StageText.Text = T("安装失败");
             BytesText.Text = string.Empty;
             DetailText.Foreground = ErrorBrush;
             DetailText.Text = ex.Message;
             ToolTip.SetTip(DetailText, ex.Message);
             UpdateDestHint();
-            ApplyErrorUi("重试安装");
+            ApplyErrorUi(T("重试安装"));
         }
         finally
         {
@@ -509,7 +604,7 @@ public partial class MainWindow : Window
             string exe = Path.Combine(_installDir, InstallerEngine.AppExeName);
             if (!File.Exists(exe))
             {
-                ShowErrorOnDetail($"未找到 {InstallerEngine.AppExeName}，请重新安装。");
+                ShowErrorOnDetail(F("未找到 {0}，请重新安装。", InstallerEngine.AppExeName));
                 return false;
             }
             Process.Start(new ProcessStartInfo
@@ -522,7 +617,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            ShowErrorOnDetail("启动 LstormPlayer 失败：" + ex.Message);
+            ShowErrorOnDetail(F("启动 LstormPlayer 失败：{0}", ex.Message));
             return false;
         }
     }
@@ -540,10 +635,10 @@ public partial class MainWindow : Window
         ProgressLine.StepIndex = 0;
         ProgressLine.State = StormProgressState.Working;
         ProgressLine.Labels = UninstallSteps;
-        StageText.Text = "准备卸载";
+        StageText.Text = T("准备卸载");
         BytesText.Text = string.Empty;
         DetailText.Foreground = MutedBrush;
-        DetailText.Text = "正在检查安装目录…";
+        DetailText.Text = T("正在检查安装目录…");
         ToolTip.SetTip(DetailText, null);
         _cts = new CancellationTokenSource();
         ApplyBusyUi();
@@ -558,7 +653,7 @@ public partial class MainWindow : Window
             _target = 1;
             ProgressLine.StepIndex = 3;
             ProgressLine.State = StormProgressState.Success;
-            StageText.Text = "全部完成";
+            StageText.Text = T("全部完成");
             DetailText.Text = string.Empty;
             BytesText.Text = string.Empty;
             for (int i = 0; i < 30 && _displayed < 0.999; i++)
@@ -574,25 +669,25 @@ public partial class MainWindow : Window
             ResetProgress();
             _phase = Phase.Ready;
             ApplyReadyUi();
-            StageText.Text = "准备卸载";
+            StageText.Text = T("准备卸载");
             DetailText.Foreground = MutedBrush;
             if (!SafeFileExists(Path.Combine(_uninstallDir, InstallerEngine.AppExeName)))
             {
                 _pendingCleanupDir = _uninstallDir;
                 PrimaryButton.IsEnabled = false;
-                DestHint.Text = "部分程序文件已移除；关闭窗口后将清理剩余安装目录。";
-                DetailText.Text = "已取消卸载（部分文件已移除）。";
+                DestHint.Text = T("部分程序文件已移除；关闭窗口后将清理剩余安装目录。");
+                DetailText.Text = T("已取消卸载（部分文件已移除）。");
             }
             else
             {
-                DetailText.Text = "已取消卸载。";
+                DetailText.Text = T("已取消卸载。");
             }
         }
         catch (Exception ex)
         {
             _phase = Phase.Error;
             ProgressLine.State = StormProgressState.Error;
-            StageText.Text = "卸载未完成";
+            StageText.Text = T("卸载未完成");
             DetailText.Foreground = ErrorBrush;
             DetailText.Text = ex.Message;
             ToolTip.SetTip(DetailText, ex.Message);
@@ -600,13 +695,13 @@ public partial class MainWindow : Window
             if (exeRemoved)
             {
                 _pendingCleanupDir = _uninstallDir;
-                DestHint.Text = "程序文件已大部分移除，关闭窗口后将清理剩余安装目录。";
+                DestHint.Text = T("程序文件已大部分移除，关闭窗口后将清理剩余安装目录。");
             }
             else
             {
-                DestHint.Text = "部分项目未能移除，请先关闭 LstormPlayer 后重试。";
+                DestHint.Text = T("部分项目未能移除，请先关闭 LstormPlayer 后重试。");
             }
-            ApplyErrorUi("重试卸载");
+            ApplyErrorUi(T("重试卸载"));
             if (exeRemoved)
                 PrimaryButton.IsVisible = false;
         }
@@ -623,7 +718,7 @@ public partial class MainWindow : Window
     private void ApplyReadyUi()
     {
         PrimaryButton.IsVisible = true;
-        SecondaryButton.Content = "取消";
+        SecondaryButton.Content = T("取消");
         SecondaryButton.IsEnabled = true;
         ChangeDirButton.IsEnabled = !_uninstallMode;
         DesktopShortcutBox.IsEnabled = true;
@@ -636,12 +731,12 @@ public partial class MainWindow : Window
         ToolTip.SetTip(DetailText, null);
         if (_uninstallMode)
         {
-            PrimaryButton.Content = "卸载 LstormPlayer";
+            PrimaryButton.Content = T("卸载 LstormPlayer");
             PrimaryButton.IsEnabled = SafeFileExists(Path.Combine(_uninstallDir, InstallerEngine.AppExeName));
         }
         else
         {
-            PrimaryButton.Content = "立即安装";
+            PrimaryButton.Content = T("立即安装");
             PrimaryButton.IsEnabled = true;
         }
     }
@@ -650,8 +745,8 @@ public partial class MainWindow : Window
     {
         PrimaryButton.IsVisible = true;
         PrimaryButton.IsEnabled = false;
-        PrimaryButton.Content = _uninstallMode ? "正在卸载…" : "正在安装…";
-        SecondaryButton.Content = "取消";
+        PrimaryButton.Content = _uninstallMode ? T("正在卸载…") : T("正在安装…");
+        SecondaryButton.Content = T("取消");
         SecondaryButton.IsEnabled = true;
         ChangeDirButton.IsEnabled = false;
         DesktopShortcutBox.IsEnabled = false;
@@ -667,7 +762,7 @@ public partial class MainWindow : Window
         PrimaryButton.IsVisible = true;
         PrimaryButton.IsEnabled = true;
         PrimaryButton.Content = primaryText;
-        SecondaryButton.Content = "关闭";
+        SecondaryButton.Content = T("关闭");
         SecondaryButton.IsEnabled = true;
         ChangeDirButton.IsEnabled = !_uninstallMode && _phase == Phase.Error;
         DesktopShortcutBox.IsEnabled = true;
@@ -681,18 +776,18 @@ public partial class MainWindow : Window
 
     private void ApplyDoneUi()
     {
-        HeadlineText.Text = "安装完成";
-        SubText.Text = "LstormPlayer 已安装，并已登记 56 种音视频格式的默认打开方式；若系统保留了原有默认应用，可点击左下角「设为默认播放器」在系统设置中一键确认。";
-        DestHint.Text = $"已安装 v{InstallerEngine.AppVersion} · 可在 Windows「设置 → 应用」中随时卸载";
+        HeadlineText.Text = T("安装完成");
+        SubText.Text = T("LstormPlayer 已安装，并已登记 56 种音视频格式的默认打开方式；若系统保留了原有默认应用，可点击左下角「设为默认播放器」在系统设置中一键确认。");
+        DestHint.Text = F("已安装 v{0} · 可在 Windows「设置 → 应用」中随时卸载", InstallerEngine.AppVersion);
         ChangeDirButton.IsEnabled = false;
         OptionsPanel.IsVisible = false;
         OpenFolderButton.IsVisible = true;
         DefaultAppsButton.IsVisible = true;
         FootNote.IsVisible = false;
-        SecondaryButton.Content = "完成";
+        SecondaryButton.Content = T("完成");
         SecondaryButton.IsEnabled = true;
         PrimaryButton.IsVisible = true;
-        PrimaryButton.Content = "启动 LstormPlayer";
+        PrimaryButton.Content = T("启动 LstormPlayer");
         PrimaryButton.IsEnabled = true;
         DetailText.Foreground = MutedBrush;
         DetailText.Text = string.Empty;
@@ -701,15 +796,15 @@ public partial class MainWindow : Window
 
     private void ApplyUninstallDoneUi(bool removedUserData)
     {
-        HeadlineText.Text = "卸载完成";
-        SubText.Text = "LstormPlayer 已从这台电脑移除。关闭此窗口后将自动清理安装目录。";
-        DestHint.Text = removedUserData ? "已一并删除设置、播放记录与本地缓存" : "设置、播放记录与本地缓存已保留";
+        HeadlineText.Text = T("卸载完成");
+        SubText.Text = T("LstormPlayer 已从这台电脑移除。关闭此窗口后将自动清理安装目录。");
+        DestHint.Text = removedUserData ? T("已一并删除设置、播放记录与本地缓存") : T("设置、播放记录与本地缓存已保留");
         ChangeDirButton.IsEnabled = false;
         OptionsPanel.IsVisible = false;
         OpenFolderButton.IsVisible = false;
         DefaultAppsButton.IsVisible = false;
         FootNote.IsVisible = false;
-        SecondaryButton.Content = "完成";
+        SecondaryButton.Content = T("完成");
         SecondaryButton.IsEnabled = true;
         PrimaryButton.IsVisible = false;
         PrimaryButton.IsEnabled = false;

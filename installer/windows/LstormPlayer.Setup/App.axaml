@@ -115,6 +115,36 @@
       <Setter Property="Opacity" Value="1" />
     </Style>
 
+
+    <!-- 安装器语言下拉框：与主界面一致的深蓝卡片 + 品牌蓝描边 -->
+    <Style Selector="ComboBox">
+      <Setter Property="Background" Value="#0A1220" />
+      <Setter Property="Foreground" Value="#E4EEFB" />
+      <Setter Property="BorderBrush" Value="#1E3050" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="14,0" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="MinHeight" Value="46" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="ComboBox:pointerover">
+      <Setter Property="BorderBrush" Value="#2C4A75" />
+      <Setter Property="Background" Value="#0D1829" />
+    </Style>
+    <Style Selector="ComboBox:focus">
+      <Setter Property="BorderBrush" Value="#2EA8FF" />
+    </Style>
+    <Style Selector="ComboBoxItem">
+      <Setter Property="Foreground" Value="#E4EEFB" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Padding" Value="12,8" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style Selector="ComboBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#1A2A44" />
+    </Style>
+
     <Style Selector="CheckBox">
       <Setter Property="Foreground" Value="#C7D5EA" />
       <Setter Property="FontSize" Value="13" />

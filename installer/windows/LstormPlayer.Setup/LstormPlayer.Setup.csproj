@@ -23,6 +23,8 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
+    <AvaloniaResource Remove="Assets\i18n.json" />
+    <EmbeddedResource Include="Assets\i18n.json" LogicalName="i18n.json" />
     <!-- 安装程序内嵌：完整发行包 zip（payload.zip）与独立的轻量卸载程序（uninstall.exe） -->
     <EmbeddedResource Include="$(PayloadZip)" LogicalName="payload.zip" Condition="'$(PayloadZip)' != '' And '$(UninstallOnly)' != 'true'" />
     <EmbeddedResource Include="$(UninstallerExe)" LogicalName="uninstaller.exe" Condition="'$(UninstallerExe)' != '' And '$(UninstallOnly)' != 'true'" />

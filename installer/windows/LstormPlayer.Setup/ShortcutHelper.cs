@@ -7,6 +7,8 @@ using System.Text;
 
 namespace LstormPlayer.Setup;
 
+using static LstormPlayer.Setup.InstallerL10n;
+
 /// <summary>创建/删除 .lnk 快捷方式，以及卸载完成后的目录自清理。</summary>
 public static class ShortcutHelper
 {
@@ -134,15 +136,15 @@ public static class ShortcutHelper
     private static void CreateWithWScript(string shortcutPath, string targetPath, string workingDirectory, string description, string iconPath)
     {
         var shellType = Type.GetTypeFromProgID("WScript.Shell")
-                        ?? throw new InvalidOperationException("系统未注册 WScript.Shell，无法创建快捷方式。");
+                        ?? throw new InvalidOperationException(T("系统未注册 WScript.Shell，无法创建快捷方式。"));
         object? shell = null;
         object? shortcut = null;
         try
         {
             shell = Activator.CreateInstance(shellType)
-                    ?? throw new InvalidOperationException("无法创建 WScript.Shell 对象。");
+                    ?? throw new InvalidOperationException(T("无法创建 WScript.Shell 对象。"));
             shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { shortcutPath })
-                       ?? throw new InvalidOperationException("无法创建快捷方式对象。");
+                       ?? throw new InvalidOperationException(T("无法创建快捷方式对象。"));
             var scType = shortcut.GetType();
             scType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { targetPath });
             scType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { workingDirectory });

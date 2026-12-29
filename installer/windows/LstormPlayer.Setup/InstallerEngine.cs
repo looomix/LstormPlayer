@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32;
+using static LstormPlayer.Setup.InstallerL10n;
 
 namespace LstormPlayer.Setup;
 
@@ -220,7 +221,7 @@ public sealed class InstallerEngine
     public static string ResolveInstallDirFromSelection(string selectedPath)
     {
         if (string.IsNullOrWhiteSpace(selectedPath))
-            throw new InvalidOperationException("安装位置无效，请选择一个普通文件夹。");
+            throw new InvalidOperationException(T("安装位置无效，请选择一个普通文件夹。"));
         string normalized = NormalizeDirectory(selectedPath);
         // 盘符根目录（如 E:\）经 TrimEnd 后会变成 "E:"，Path.Combine 会拼成驱动器相对路径，需要补回分隔符
         if (normalized.Length == 2 && normalized[1] == ':')
@@ -235,27 +236,27 @@ public sealed class InstallerEngine
     public static void ValidateInstallDirectory(string normalizedDir, out bool isExistingInstall)
     {
         if (string.IsNullOrWhiteSpace(normalizedDir) || normalizedDir.Length <= 3)
-            throw new InvalidOperationException("安装位置无效，请选择一个普通文件夹。");
+            throw new InvalidOperationException(T("安装位置无效，请选择一个普通文件夹。"));
 
         string root = Path.GetPathRoot(normalizedDir)?.TrimEnd(Path.DirectorySeparatorChar) ?? string.Empty;
         if (string.Equals(normalizedDir, root, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("不能直接安装到磁盘根目录，请选择一个子文件夹。");
+            throw new InvalidOperationException(T("不能直接安装到磁盘根目录，请选择一个子文件夹。"));
 
         string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         if (!string.IsNullOrEmpty(windows) &&
             (string.Equals(normalizedDir, windows, StringComparison.OrdinalIgnoreCase) ||
              normalizedDir.StartsWith(windows + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidOperationException("不能安装到系统目录，请选择其他位置。");
+            throw new InvalidOperationException(T("不能安装到系统目录，请选择其他位置。"));
 
         string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         if (!string.IsNullOrEmpty(profile) && string.Equals(normalizedDir, profile, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("请不要直接安装到用户主目录，请选择其下的子文件夹。");
+            throw new InvalidOperationException(T("请不要直接安装到用户主目录，请选择其下的子文件夹。"));
 
         string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         if ((!string.IsNullOrEmpty(desktop) && string.Equals(normalizedDir, desktop, StringComparison.OrdinalIgnoreCase)) ||
             (!string.IsNullOrEmpty(docs) && string.Equals(normalizedDir, docs, StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidOperationException("请不要直接安装到桌面或文档目录，请选择其下的子文件夹。");
+            throw new InvalidOperationException(T("请不要直接安装到桌面或文档目录，请选择其下的子文件夹。"));
 
         isExistingInstall = File.Exists(Path.Combine(normalizedDir, AppExeName));
         if (!isExistingInstall && Directory.Exists(normalizedDir))
@@ -267,23 +268,23 @@ public sealed class InstallerEngine
             }
             catch (Exception ex)
             {
-                throw new InvalidOperationException($"无法访问所选文件夹：{ex.Message}");
+                throw new InvalidOperationException(F("无法访问所选文件夹：{0}", ex.Message));
             }
             if (hasAny)
-                throw new InvalidOperationException("目标文件夹已存在其他文件且不是 LstormPlayer 安装目录。请选择其他位置，安装程序会在所选文件夹下自动创建 LstormPlayer 文件夹。");
+                throw new InvalidOperationException(T("目标文件夹已存在其他文件且不是 LstormPlayer 安装目录。请选择其他位置，安装程序会在所选文件夹下自动创建 LstormPlayer 文件夹。"));
         }
     }
 
     public async Task InstallAsync(string installDir, bool desktopShortcut, IProgress<InstallProgress>? progress, CancellationToken ct)
     {
         if (IsAppRunning())
-            throw new InvalidOperationException("检测到 LstormPlayer 正在运行。请先关闭所有 LstormPlayer 窗口，再重新安装。");
+            throw new InvalidOperationException(T("检测到 LstormPlayer 正在运行。请先关闭所有 LstormPlayer 窗口，再重新安装。"));
 
         string root = NormalizeDirectory(installDir);
         ValidateInstallDirectory(root, out bool isExistingInstall);
 
         string selfPath = Environment.ProcessPath
-                          ?? throw new InvalidOperationException("无法定位安装程序自身路径。");
+                          ?? throw new InvalidOperationException(T("无法定位安装程序自身路径。"));
         string targetExe = Path.Combine(root, AppExeName);
         string targetUninstall = Path.Combine(root, UninstallExeName);
         long selfSize = new FileInfo(selfPath).Length;
@@ -294,12 +295,12 @@ public sealed class InstallerEngine
         long installedUninstallerBytes = needCopySelf ? selfSize : uninstallerSize;
 
         using var payloadStream = typeof(InstallerEngine).Assembly.GetManifestResourceStream(PayloadResourceName)
-                                  ?? throw new InvalidOperationException("安装包数据缺失（payload.zip）。请重新下载安装程序。");
+                                  ?? throw new InvalidOperationException(T("安装包数据缺失（payload.zip）。请重新下载安装程序。"));
         using var zip = new ZipArchive(payloadStream, ZipArchiveMode.Read);
 
         var files = zip.Entries.Where(e => !string.IsNullOrEmpty(e.Name)).ToList();
         if (files.Count == 0)
-            throw new InvalidOperationException("安装包内容为空，无法安装。");
+            throw new InvalidOperationException(T("安装包内容为空，无法安装。"));
 
         string? commonRoot = DetectCommonRoot(zip.Entries);
         long payloadBytes = files.Sum(e => e.Length);
@@ -319,7 +320,7 @@ public sealed class InstallerEngine
             throw;
         }
 
-        reporter.Report(3, "完成", "LstormPlayer 已安装完成", 1.0, force: true);
+        reporter.Report(3, T("完成"), T("LstormPlayer 已安装完成"), 1.0, force: true);
     }
 
     private static async Task InstallCoreAsync(
@@ -328,7 +329,7 @@ public sealed class InstallerEngine
         string? commonRoot, List<ZipArchiveEntry> files, long totalBytes, Reporter reporter, CancellationToken ct)
     {
         // ── 阶段 0：准备 ──
-        reporter.Report(0, "准备安装", isExistingInstall ? "检查已有安装并准备更新…" : "准备安装目录…", 0.01, force: true);
+        reporter.Report(0, T("准备安装"), isExistingInstall ? T("检查已有安装并准备更新…") : T("准备安装目录…"), 0.01, force: true);
         ct.ThrowIfCancellationRequested();
 
         Directory.CreateDirectory(root);
@@ -342,7 +343,7 @@ public sealed class InstallerEngine
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
         {
-            throw new InvalidOperationException($"该位置没有写入权限：{ex.Message}", ex);
+            throw new InvalidOperationException(F("该位置没有写入权限：{0}", ex.Message), ex);
         }
         finally
         {
@@ -350,7 +351,7 @@ public sealed class InstallerEngine
         }
 
         string rootWithSep = root + Path.DirectorySeparatorChar;
-        reporter.Report(1, "复制文件", $"正在释放 {files.Count} 个文件…", 0.04, force: true);
+        reporter.Report(1, T("复制文件"), F("正在释放 {0} 个文件…", files.Count), 0.04, force: true);
 
         // ── 阶段 1：复制文件（边解压边按字节回报进度） ──
         byte[] buffer = new byte[1024 * 1024];
@@ -366,7 +367,7 @@ public sealed class InstallerEngine
 
             string destPath = Path.GetFullPath(Path.Combine(root, rel));
             if (!destPath.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"安装包包含非法路径：{entry.FullName}");
+                throw new InvalidDataException(F("安装包包含非法路径：{0}", entry.FullName));
 
             string? destDir = Path.GetDirectoryName(destPath);
             if (!string.IsNullOrEmpty(destDir))
@@ -381,7 +382,7 @@ public sealed class InstallerEngine
                     await dst.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
                     reporter.BytesDone += read;
                     double frac = 0.04 + 0.82 * (reporter.BytesDone / (double)Math.Max(1, totalBytes));
-                    reporter.Report(1, "复制文件", $"正在释放 {Path.GetFileName(destPath)}", frac);
+                    reporter.Report(1, T("复制文件"), F("正在释放 {0}", Path.GetFileName(destPath)), frac);
                 }
             }
 
@@ -392,7 +393,7 @@ public sealed class InstallerEngine
         if (needCopySelf)
         {
             ct.ThrowIfCancellationRequested();
-            reporter.Report(1, "复制文件", "写入卸载程序…", 0.04 + 0.82 * (reporter.BytesDone / (double)Math.Max(1, totalBytes)), force: true);
+            reporter.Report(1, T("复制文件"), T("写入卸载程序…"), 0.04 + 0.82 * (reporter.BytesDone / (double)Math.Max(1, totalBytes)), force: true);
             await using var src = new FileStream(selfPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.Asynchronous | FileOptions.SequentialScan);
             await using var dst = new FileStream(targetUninstall, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20, FileOptions.Asynchronous | FileOptions.SequentialScan);
             int read;
@@ -401,15 +402,15 @@ public sealed class InstallerEngine
                 await dst.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
                 reporter.BytesDone += read;
                 double frac = 0.04 + 0.82 * (reporter.BytesDone / (double)Math.Max(1, totalBytes));
-                reporter.Report(1, "复制文件", "写入卸载程序…", frac);
+                reporter.Report(1, T("复制文件"), T("写入卸载程序…"), frac);
             }
         }
         else
         {
             ct.ThrowIfCancellationRequested();
-            reporter.Report(1, "复制文件", "写入卸载程序…", 0.04 + 0.82 * (reporter.BytesDone / (double)Math.Max(1, totalBytes)), force: true);
+            reporter.Report(1, T("复制文件"), T("写入卸载程序…"), 0.04 + 0.82 * (reporter.BytesDone / (double)Math.Max(1, totalBytes)), force: true);
             using var uninst = typeof(InstallerEngine).Assembly.GetManifestResourceStream(UninstallerResourceName)
-                               ?? throw new InvalidOperationException("安装包缺少卸载程序组件，请重新下载安装程序。");
+                               ?? throw new InvalidOperationException(T("安装包缺少卸载程序组件，请重新下载安装程序。"));
             await using var dst = new FileStream(targetUninstall, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20, FileOptions.Asynchronous | FileOptions.SequentialScan);
             int read;
             while ((read = await uninst.ReadAsync(buffer.AsMemory(0, buffer.Length), ct).ConfigureAwait(false)) > 0)
@@ -417,23 +418,23 @@ public sealed class InstallerEngine
                 await dst.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
                 reporter.BytesDone += read;
                 double frac = 0.04 + 0.82 * (reporter.BytesDone / (double)Math.Max(1, totalBytes));
-                reporter.Report(1, "复制文件", "写入卸载程序…", frac);
+                reporter.Report(1, T("复制文件"), T("写入卸载程序…"), frac);
             }
         }
 
         if (!File.Exists(targetExe))
-            throw new InvalidOperationException($"安装包中未找到 {AppExeName}，安装无法继续。");
+            throw new InvalidOperationException(F("安装包中未找到 {0}，安装无法继续。", AppExeName));
 
         // ── 阶段 2：写入系统集成（快捷方式 + 卸载登记） ──
         ct.ThrowIfCancellationRequested();
-        reporter.Report(2, "写入系统集成", "创建开始菜单快捷方式…", 0.90, force: true);
+        reporter.Report(2, T("写入系统集成"), T("创建开始菜单快捷方式…"), 0.90, force: true);
         string description = "LstormPlayer - 纯粹、本地、全格式的开源离线影音播放器";
         ShortcutHelper.CreateShortcut(ShortcutHelper.StartMenuShortcutPath, targetExe, root, description, targetExe);
 
         ct.ThrowIfCancellationRequested();
         if (desktopShortcut)
         {
-            reporter.Report(2, "写入系统集成", "创建桌面快捷方式…", 0.93, force: true);
+            reporter.Report(2, T("写入系统集成"), T("创建桌面快捷方式…"), 0.93, force: true);
             ShortcutHelper.CreateShortcut(ShortcutHelper.DesktopShortcutPath, targetExe, root, description, targetExe);
         }
         else if (ShortcutHelper.IsShortcutFor(ShortcutHelper.DesktopShortcutPath, targetExe))
@@ -442,11 +443,11 @@ public sealed class InstallerEngine
         }
 
         ct.ThrowIfCancellationRequested();
-        reporter.Report(2, "写入系统集成", "登记卸载信息…", 0.96, force: true);
+        reporter.Report(2, T("写入系统集成"), T("登记卸载信息…"), 0.96, force: true);
         WriteUninstallRegistration(root, targetExe, targetUninstall, totalBytes);
 
         ct.ThrowIfCancellationRequested();
-        reporter.Report(2, "写入系统集成", "注册默认打开方式与文件关联…", 0.98, force: true);
+        reporter.Report(2, T("写入系统集成"), T("注册默认打开方式与文件关联…"), 0.98, force: true);
         RegisterFileAssociations(targetExe);
     }
 
@@ -454,9 +455,9 @@ public sealed class InstallerEngine
     {
         string root = NormalizeDirectory(installDir);
         if (!File.Exists(Path.Combine(root, AppExeName)))
-            throw new InvalidOperationException("未找到 LstormPlayer 安装目录，无法卸载。");
+            throw new InvalidOperationException(T("未找到 LstormPlayer 安装目录，无法卸载。"));
         if (IsAppRunning())
-            throw new InvalidOperationException("检测到 LstormPlayer 正在运行。请先关闭所有 LstormPlayer 窗口，再卸载。");
+            throw new InvalidOperationException(T("检测到 LstormPlayer 正在运行。请先关闭所有 LstormPlayer 窗口，再卸载。"));
 
         string selfPath = Environment.ProcessPath ?? string.Empty;
         var sw = Stopwatch.StartNew();
@@ -470,7 +471,7 @@ public sealed class InstallerEngine
             progress?.Report(new UninstallProgress(Math.Clamp(frac, 0, 1), step, stage, detail));
         }
 
-        Report(0.01, 0, "准备卸载", "正在检查安装目录…", force: true);
+        Report(0.01, 0, T("准备卸载"), T("正在检查安装目录…"), force: true);
         ct.ThrowIfCancellationRequested();
 
         var allFiles = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).ToList();
@@ -488,7 +489,7 @@ public sealed class InstallerEngine
 
         long doneBytes = 0;
         var failures = new List<string>();
-        Report(0.04, 1, "移除文件", "正在移除程序文件…", force: true);
+        Report(0.04, 1, T("移除文件"), T("正在移除程序文件…"), force: true);
 
         foreach (var file in allFiles)
         {
@@ -511,7 +512,7 @@ public sealed class InstallerEngine
             }
 
             doneBytes += len;
-            Report(0.04 + 0.80 * (doneBytes / (double)Math.Max(1, totalBytes)), 1, "移除文件", $"正在移除 {Path.GetFileName(file)}");
+            Report(0.04 + 0.80 * (doneBytes / (double)Math.Max(1, totalBytes)), 1, T("移除文件"), F("正在移除 {0}", Path.GetFileName(file)));
         }
 
         // 删除空子目录（保留根目录与正在运行的卸载程序）
@@ -540,7 +541,7 @@ public sealed class InstallerEngine
         }
 
         ct.ThrowIfCancellationRequested();
-        Report(0.88, 2, "清理登记", "移除快捷方式与卸载登记…", force: true);
+        Report(0.88, 2, T("清理登记"), T("移除快捷方式与卸载登记…"), force: true);
         ShortcutHelper.TryDeleteShortcut(ShortcutHelper.StartMenuShortcutPath);
         ShortcutHelper.TryDeleteShortcut(ShortcutHelper.DesktopShortcutPath);
         try
@@ -549,7 +550,7 @@ public sealed class InstallerEngine
         }
         catch (Exception ex)
         {
-            failures.Add($"卸载登记（{ex.Message}）");
+            failures.Add(F("卸载登记（{0}）", ex.Message));
         }
 
         try
@@ -558,19 +559,19 @@ public sealed class InstallerEngine
         }
         catch (Exception ex)
         {
-            failures.Add($"文件关联（{ex.Message}）");
+            failures.Add(F("文件关联（{0}）", ex.Message));
         }
 
         if (removeUserData)
         {
             ct.ThrowIfCancellationRequested();
-            Report(0.94, 2, "清理登记", "移除设置、播放记录与本地缓存…", force: true);
+            Report(0.94, 2, T("清理登记"), T("移除设置、播放记录与本地缓存…"), force: true);
             foreach (var dataDir in UserDataDirs)
             {
                 if (!Directory.Exists(dataDir))
                     continue;
                 if (!TryDeleteDirectory(dataDir))
-                    failures.Add($"用户数据目录（{dataDir}，部分文件可能正被占用）");
+                    failures.Add(F("用户数据目录（{0}，部分文件可能正被占用）", dataDir));
             }
             // 若 <Roaming>/<Local>\LstormPlayer Open Source Project 已空，一并移除空壳目录
             TryDeleteEmptyDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), CompanyFolderName));
@@ -580,16 +581,16 @@ public sealed class InstallerEngine
         // 为“完成”界面稍作停顿，避免进度条瞬间跳完；取消时立即返回
         try { await Task.Delay(220, ct).ConfigureAwait(false); } catch (OperationCanceledException) { throw; }
 
-        Report(1.0, 3, "完成", "程序文件已移除，关闭窗口后将清理安装目录", force: true);
+        Report(1.0, 3, T("完成"), T("程序文件已移除，关闭窗口后将清理安装目录"), force: true);
 
         if (failures.Count > 0)
-            throw new IOException("以下项目未能完全移除：\n" + string.Join("\n", failures));
+            throw new IOException(F("以下项目未能完全移除：{0}", "\n" + string.Join("\n", failures)));
     }
 
     public static void WriteUninstallRegistration(string root, string exePath, string uninstallExePath, long totalBytes)
     {
         using var key = Registry.CurrentUser.CreateSubKey(UninstallRegSubKey, writable: true)
-                        ?? throw new InvalidOperationException("无法写入当前用户的卸载登记信息。");
+                        ?? throw new InvalidOperationException(T("无法写入当前用户的卸载登记信息。"));
         key.SetValue("DisplayName", DisplayName, RegistryValueKind.String);
         key.SetValue("DisplayVersion", AppVersion, RegistryValueKind.String);
         key.SetValue("Publisher", Publisher, RegistryValueKind.String);
@@ -627,10 +628,10 @@ public sealed class InstallerEngine
     public static void RegisterFileAssociations(string exePath)
     {
         if (string.IsNullOrWhiteSpace(exePath))
-            throw new InvalidOperationException("无法注册文件关联：可执行文件路径为空。");
+            throw new InvalidOperationException(T("无法注册文件关联：可执行文件路径为空。"));
 
         using (var progKey = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{ProgId}", writable: true)
-                             ?? throw new InvalidOperationException("无法写入文件关联登记。"))
+                             ?? throw new InvalidOperationException(T("无法写入文件关联登记。")))
         {
             progKey.SetValue(string.Empty, AssociationDescription, RegistryValueKind.String);
             progKey.SetValue("FriendlyTypeName", AssociationDescription, RegistryValueKind.String);
@@ -645,7 +646,7 @@ public sealed class InstallerEngine
         }
 
         using (var appKey = Registry.CurrentUser.CreateSubKey(ApplicationsRegSubKey, writable: true)
-                            ?? throw new InvalidOperationException("无法登记打开方式。"))
+                            ?? throw new InvalidOperationException(T("无法登记打开方式。")))
         {
             appKey.SetValue("FriendlyAppName", DisplayName, RegistryValueKind.String);
             using (var iconKey = appKey.CreateSubKey("DefaultIcon", writable: true))
@@ -662,7 +663,7 @@ public sealed class InstallerEngine
         }
 
         using (var caps = Registry.CurrentUser.CreateSubKey(CapabilitiesRelPath, writable: true)
-                          ?? throw new InvalidOperationException("无法写入默认应用能力登记。"))
+                          ?? throw new InvalidOperationException(T("无法写入默认应用能力登记。")))
         {
             caps.SetValue("ApplicationName", DisplayName, RegistryValueKind.String);
             caps.SetValue("ApplicationDescription", "纯粹、本地、全格式的开源离线影音播放器", RegistryValueKind.String);
@@ -673,7 +674,7 @@ public sealed class InstallerEngine
         }
 
         using (var registered = Registry.CurrentUser.CreateSubKey(RegisteredApplicationsKey, writable: true)
-                                ?? throw new InvalidOperationException("无法登记默认应用列表。"))
+                                ?? throw new InvalidOperationException(T("无法登记默认应用列表。")))
             registered.SetValue(DisplayName, CapabilitiesRelPath, RegistryValueKind.String);
 
         using var backup = Registry.CurrentUser.CreateSubKey(AssociationBackupSubKey, writable: true);
