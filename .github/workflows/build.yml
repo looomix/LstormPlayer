@@ -160,7 +160,7 @@ jobs:
           Compress-Archive -Path $stage -DestinationPath $zip -CompressionLevel Optimal -Force
           & ./installer/windows/build-installer.ps1 -PayloadZip $zip -Version $v -OutDir .
           if (-not (Test-Path -LiteralPath "LstormPlayer-${v}-windows-x64-setup.exe")) { throw "未生成 Windows 安装程序" }
-          ls -lh LstormPlayer-*.zip, LstormPlayer-*-setup.exe
+          Get-ChildItem -Path LstormPlayer-*.zip, LstormPlayer-*-setup.exe | ForEach-Object { '{0}  {1:N0} bytes' -f $_.Name, $_.Length }
       - name: Package (macOS zip)
         if: matrix.os == 'macos-latest'
         run: |
