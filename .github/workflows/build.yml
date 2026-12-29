@@ -135,14 +135,32 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - uses: actions/setup-dotnet@v4
+        if: matrix.os == 'windows-latest'
+        with:
+          dotnet-version: '10.0.x'
       - run: flutter pub get
       - run: flutter build ${{ matrix.target }} --release
-      - name: Package (Windows portable zip)
+      # Windows：先整理发行目录并压缩为便携包（同时作为安装器内嵌载荷），
+      # 再由 Avalonia 安装器工程生成带现代安装 / 卸载界面的 setup 安装程序。
+      - name: Package (Windows installer + portable zip)
         if: matrix.os == 'windows-latest'
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           $v = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value.Split('+')[0]
-          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "LstormPlayer-${v}-windows-x64-portable.zip"
+          $stage = "LstormPlayer-${v}-windows-x64"
+          if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          Copy-Item -Path build/windows/x64/runner/Release/* -Destination $stage -Recurse -Force
+          foreach ($f in @("README.md", "LICENSE", "THIRD_PARTY_NOTICES.md")) {
+            if (Test-Path -LiteralPath $f) { Copy-Item -LiteralPath $f -Destination $stage -Force }
+          }
+          $zip = "LstormPlayer-${v}-windows-x64-portable.zip"
+          Compress-Archive -Path $stage -DestinationPath $zip -CompressionLevel Optimal -Force
+          & ./installer/windows/build-installer.ps1 -PayloadZip $zip -Version $v -OutDir .
+          if (-not (Test-Path -LiteralPath "LstormPlayer-${v}-windows-x64-setup.exe")) { throw "未生成 Windows 安装程序" }
+          ls -lh LstormPlayer-*.zip, LstormPlayer-*-setup.exe
       - name: Package (macOS zip)
         if: matrix.os == 'macos-latest'
         run: |
@@ -158,6 +176,7 @@ jobs:
         with:
           name: ${{ matrix.artifact }}
           path: |
+            LstormPlayer-*-windows-x64-setup.exe
             LstormPlayer-*-windows-x64-portable.zip
             LstormPlayer-*-macos.zip
             LstormPlayer-*-linux-x64.tar.gz

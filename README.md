@@ -10,7 +10,13 @@
   <a href="DISCLAIMER.md"><img alt="Disclaimer" src="https://img.shields.io/badge/legal-disclaimer-lightgrey?style=flat-square"></a>
 </p>
 
-Current version: **v2.3.1** (versionCode 12)
+Current version: **v2.3.2** (versionCode 13)
+
+### v2.3.2 Release Notes (Modern Windows Installer & Uninstaller)
+- **Windows installer**: Adds a self-contained single-file `LstormPlayer-<version>-windows-x64-setup.exe` with a modern dark "aurora" install / uninstall UI: gradient progress bar with four stages, install-location picker, optional desktop shortcut and "launch after install", and in-place overwrite upgrade of an existing installation. Per-user install, no administrator rights, fully offline.
+- **Uninstall experience**: Registered under Windows "Settings → Apps" (`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\LstormPlayer`). The same UI switches to uninstall mode and removes program files, Start menu / desktop shortcuts and the registry entry; an optional checkbox also removes settings, resume history, shaders and local caches. The installation folder cleans itself up after the uninstall window closes.
+- **Packaging**: The Windows portable zip now contains a single top-level folder plus README / LICENSE / THIRD_PARTY_NOTICES and doubles as the installer's embedded payload. CI installs .NET 10 on `windows-latest`, builds the installer and publishes it alongside the portable zip.
+- **App code unchanged**: No playback or UI features were changed in this release; Android APKs, macOS and Linux packages are rebuilt from the same tag for consistency.
 
 ### v2.3.1 Release Notes (Full Code-Logic Review Fixes)
 - **Resume vs. track actions**: User timeline seeks and track / subtitle choices now use separate sequence counters, so switching audio tracks or loading an external subtitle in the first seconds of a video no longer cancels the pending resume jump; manual seeking still takes priority.
@@ -59,7 +65,8 @@ All packages are published on [GitHub Releases](https://github.com/looomix/Lstor
 | Android 7.0+ | `LstormPlayer-<version>-android-armeabi-v7a.apk` | Older 32-bit phones |
 | Android 7.0+ | `LstormPlayer-<version>-android-x86_64.apk` | Emulators / x86 devices |
 | Android 7.0+ | `LstormPlayer-<version>-android-universal.apk` | Universal package (all ABIs, larger size) |
-| Windows 10/11 x64 | `LstormPlayer-<version>-windows-x64-portable.zip` | Extract and run `lstormplayer.exe`; no installation required |
+| Windows 10/11 x64 | `LstormPlayer-<version>-windows-x64-setup.exe` | Modern installer (per-user, no admin rights); installs to `%LOCALAPPDATA%\Programs\LstormPlayer`, creates shortcuts and registers an uninstaller in Windows "Settings → Apps" |
+| Windows 10/11 x64 | `LstormPlayer-<version>-windows-x64-portable.zip` | Portable package: extract and run `lstormplayer.exe`; no installation required |
 | macOS 11+ | `LstormPlayer-<version>-macos.zip` | Extract to get `LstormPlayer.app` (not notarized; right-click → Open) |
 | Linux x64 | `LstormPlayer-<version>-linux-x64.tar.gz` | Requires system `libmpv` (e.g. `mpv` / `libmpv2`) |
 
@@ -96,7 +103,7 @@ All packages are published on [GitHub Releases](https://github.com/looomix/Lstor
 | Platform | Minimum version | Build | Notes |
 | --- | --- | --- | --- |
 | Android | 7.0 (API 24, arm64-v8a / armeabi-v7a / x86_64) | GitHub Actions | Verified on a physical device: launch, Open with, SAF, playlist, resume, picture-in-picture |
-| Windows | 10 x64 | GitHub Actions | Produces a portable zip containing `lstormplayer.exe` |
+| Windows | 10 x64 | GitHub Actions | Produces a modern setup installer (`.exe`) and a portable zip containing `lstormplayer.exe` |
 | macOS | 11+ | GitHub Actions | Produces a `.app` zip |
 | Linux | x64 (GTK3) | Local / GitHub Actions | Produces tar.gz; requires system `libmpv` |
 
@@ -117,6 +124,7 @@ flutter build linux --release
 ```
 
 - Windows requires VS 2022 "Desktop development with C++"; Linux requires `clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev`; macOS requires Xcode.
+- Windows installer (optional, .NET 10 SDK): after `flutter build windows --release`, compress the release folder into a zip, then run `pwsh ./installer/windows/build-installer.ps1 -PayloadZip <zip> -Version <version> -OutDir dist` to produce `LstormPlayer-<version>-windows-x64-setup.exe`.
 - Android official signing: configure `android/key.properties`, or GitHub Secrets `ANDROID_KEYSTORE_BASE64 / STORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD`.
 - Pushing a `v*` tag triggers CI builds and uploads Release assets.
 
@@ -144,6 +152,7 @@ lib/
 │   └── widgets/                 # LstormLogo / empty states / busy guard / confirm dialog / active-tab builder / track and picture-audio panels
 test/                            # 12 test files, 117 test cases (including 18 snapshots in test/goldens/)
 tool/check_coverage.sh           # Core logic coverage gate (excludes presentation layer and libmpv native controller)
+installer/windows/               # Avalonia (.NET 10) self-drawn Windows installer / uninstaller + build-installer.ps1
 .github/workflows/build.yml      # Quality checks + four-platform builds + Release
 DISCLAIMER.md                    # Legal disclaimer
 THIRD_PARTY_NOTICES.md           # Third-party component notices

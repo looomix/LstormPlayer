@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName Condition="'$(UninstallOnly)' == 'true'">LstormPlayer-Uninstall</AssemblyName>
+    <AssemblyName Condition="'$(UninstallOnly)' != 'true'">LstormPlayer-Setup</AssemblyName>
+    <RootNamespace>LstormPlayer.Setup</RootNamespace>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <Nullable>enable</Nullable>
+    <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.24" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+    <!-- 安装程序内嵌：完整发行包 zip（payload.zip）与独立的轻量卸载程序（uninstall.exe） -->
+    <EmbeddedResource Include="$(PayloadZip)" LogicalName="payload.zip" Condition="'$(PayloadZip)' != '' And '$(UninstallOnly)' != 'true'" />
+    <EmbeddedResource Include="$(UninstallerExe)" LogicalName="uninstaller.exe" Condition="'$(UninstallerExe)' != '' And '$(UninstallOnly)' != 'true'" />
+  </ItemGroup>
+
+  <!-- 发布安装程序时必须通过 -p:PayloadZip=... 与 -p:UninstallerExe=... 指定内嵌组件；
+       发布独立卸载程序时传 -p:UninstallOnly=true（不带这两个内嵌资源）。普通 dotnet build（IDE / 测试）允许无载荷编译 -->
+  <Target Name="ValidatePayload" BeforeTargets="PrepareForPublish" Condition="'$(UninstallOnly)' != 'true'">
+    <Error Condition="'$(PayloadZip)' == '' Or !Exists('$(PayloadZip)')"
+           Text="缺少内嵌安装包：请传入 -p:PayloadZip=&lt;完整发行包 zip 的路径&gt;（installer/windows/build-installer.ps1 会自动传入）。" />
+    <Error Condition="'$(UninstallerExe)' == '' Or !Exists('$(UninstallerExe)')"
+           Text="缺少内嵌卸载程序：请传入 -p:UninstallerExe=&lt;LstormPlayer-Uninstall.exe 的路径&gt;（installer/windows/build-installer.ps1 会自动传入）。" />
+  </Target>
+
+</Project>
