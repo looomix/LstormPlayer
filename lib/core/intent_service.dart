@@ -20,7 +20,10 @@ class IntentService {
   static bool get isSupported => !kIsWeb && Platform.isAndroid;
 
   /// 外部通过系统打开的文件 URI 流（应用运行期间）。
-  static Stream<String> get opened => _opened.stream;
+  static Stream<String> get opened {
+    _ensureListening();
+    return _opened.stream;
+  }
 
   /// 启动应用时携带的 URI（仅 Android，消费一次）。
   static Future<String?> takeInitialUri() async {
@@ -49,7 +52,55 @@ class IntentService {
     });
   }
 
-  /// 从命令行参数里挑选可直接打开的媒体 / 字幕路径（跳过以 `-` 开头的参数）。
+  /// 从命令行参数里挑选可直接打开的文件路径（跳过以 `-` 开头的参数）。
   static List<String> mediaArgs(List<String> args) =>
       args.where((a) => a.isNotEmpty && !a.startsWith('-')).toList();
+
+  /// M3U 播放列表允许读取的最大字节数，避免误选超大文件占满内存。
+  static const int maxPlaylistBytes = 8 * 1024 * 1024;
+
+  /// 把本地路径 / file:// URI / Android content:// URI 读取为字节。
+  ///
+  /// 读取失败或超过 [maxPlaylistBytes] 返回 null，由调用方提示用户。
+  static Future<Uint8List?> readUriBytes(String target) async {
+    if (target.isEmpty) return null;
+    if (isSupported) {
+      try {
+        return await _channel.invokeMethod<Uint8List>(
+          'readBytes',
+          <String, dynamic>{'uri': target},
+        );
+      } on PlatformException {
+        return null;
+      } on MissingPluginException {
+        return null;
+      }
+    }
+    final local = localPathOf(target);
+    if (local == null) return null;
+    try {
+      final file = File(local);
+      if (!await file.exists()) return null;
+      final length = await file.length();
+      if (length > maxPlaylistBytes) return null;
+      return await file.readAsBytes();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 把本地路径或 file:// URI 还原为文件系统路径；content:// 等虚拟 URI 返回 null。
+  static String? localPathOf(String target) {
+    if (target.isEmpty || target.startsWith('content://')) return null;
+    if (target.startsWith('file://')) {
+      try {
+        return Uri.parse(target).toFilePath();
+      } catch (_) {
+        return null;
+      }
+    }
+    // 其他 scheme://（非 Windows 盘符路径）不是本地文件。
+    if (RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://').hasMatch(target)) return null;
+    return target;
+  }
 }

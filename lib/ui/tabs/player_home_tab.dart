@@ -1,11 +1,11 @@
 // ignore_for_file: deprecated_member_use
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/device_picker.dart';
+import '../../core/file_export.dart';
 import '../../core/format.dart';
 import '../../core/m3u.dart';
 import '../../core/media_scanner.dart';
@@ -156,19 +156,14 @@ class _PlayerHomeTabState extends State<PlayerHomeTab> with BusyGuard {
         if (!c.hasMedia) return;
         try {
           final text = c.exportM3u();
-          final path = await FilePicker.platform.saveFile(
+          final path = await saveTextFile(
             dialogTitle: tr('导出播放列表'),
             fileName: 'lstormplayer-playlist.m3u',
-            bytes: utf8.encode(text),
+            text: text,
           );
           if (!context.mounted) return;
           if (path != null) {
-            try {
-              await File(path).writeAsString(text, flush: true);
-            } catch (_) {
-              // saveFile 在部分平台已自动写入，忽略重复写入失败。
-            }
-            if (context.mounted) _toast(context, trArgs('播放列表已导出：{0}', [path]));
+            _toast(context, trArgs('播放列表已导出：{0}', [path]));
           }
         } catch (e) {
           if (context.mounted) _toast(context, trArgs('M3U 导出失败：{0}', [e]));
@@ -449,7 +444,8 @@ class _PlayerHomeTabState extends State<PlayerHomeTab> with BusyGuard {
               final path = c.pathAt(index);
               final isCurrent = index == c.currentIndex;
               return Padding(
-                key: ValueKey('playlist-$path'),
+                // 必须带上下标：播放列表允许重复项（去重是单独功能），只用 path 会产生重复 Key。
+                key: ValueKey('playlist-$index-$path'),
                 padding: const EdgeInsets.only(bottom: 6),
                 child: _PlaylistTile(
                   index: index,

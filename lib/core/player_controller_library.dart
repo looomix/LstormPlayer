@@ -109,16 +109,26 @@ extension LibraryOps on PlayerController {
   Future<Uint8List?> screenshot() => _player.screenshot(format: 'image/png');
 
   /// 当前播放诊断文本。
-  String diagnosticsText(String appVersion) => buildDiagnostics(
-        settings: _settings,
-        appVersion: appVersion,
-        engine: engineDescription,
-        mediaCount: medias.length,
-        resumeCount: _resume.length,
-        favoriteCount: _favorites.length,
-        libraryFolderCount: _folders.length,
-        bookmarkCount: bookmarkCount,
-        currentMedia: currentPath,
-        currentError: _error,
-      );
+  ///
+  /// 仅记录文件名而非完整路径；错误文案里若夹带当前路径也替换为文件名，
+  /// 避免导出的诊断文本泄露本机用户名等目录信息。
+  String diagnosticsText(String appVersion) {
+    final path = currentPath;
+    var error = _error;
+    if (error != null && path.isNotEmpty) {
+      error = error.replaceAll(path, displayNameOf(path));
+    }
+    return buildDiagnostics(
+      settings: _settings,
+      appVersion: appVersion,
+      engine: engineDescription,
+      mediaCount: medias.length,
+      resumeCount: _resume.length,
+      favoriteCount: _favorites.length,
+      libraryFolderCount: _folders.length,
+      bookmarkCount: bookmarkCount,
+      currentMedia: path.isEmpty ? null : displayNameOf(path),
+      currentError: error,
+    );
+  }
 }

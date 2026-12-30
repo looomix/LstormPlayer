@@ -43,6 +43,17 @@ void main() {
       expect(r.subtitles, [sub]);
       expect(r.ignored, 1);
       expect(r.isEmpty, isFalse);
+      expect(r.playlists, isEmpty);
+    });
+
+    test('M3U 播放列表单独归类而不当媒体播放', () async {
+      final playlist = '${temp.path}${Platform.pathSeparator}list.m3u8';
+      await File(playlist).writeAsString('#EXTM3U\n');
+      final r = await resolveDroppedPaths([playlist]);
+      expect(r.playlists, [playlist]);
+      expect(r.media, isEmpty);
+      expect(r.ignored, 0);
+      expect(r.isEmpty, isFalse);
     });
 
     test('文件夹递归扫描收录其中的媒体文件', () async {
@@ -97,8 +108,7 @@ void main() {
     test('按修改时间降序，不存在的文件排在最后且不抛异常', () async {
       final older = '${temp.path}${Platform.pathSeparator}older.mp4';
       final newer = '${temp.path}${Platform.pathSeparator}newer.mp4';
-      final missing =
-          '${temp.path}${Platform.pathSeparator}missing_zzz.mp4';
+      final missing = '${temp.path}${Platform.pathSeparator}missing_zzz.mp4';
       await File(older).writeAsString('x');
       await File(newer).writeAsString('x');
       await File(older).setLastModified(

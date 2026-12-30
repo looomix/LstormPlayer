@@ -9,12 +9,23 @@ import 'package:lstormplayer/core/lrc.dart';
 import 'package:lstormplayer/core/m3u.dart';
 import 'package:lstormplayer/core/media_scanner.dart';
 import 'package:lstormplayer/core/models.dart';
+import 'package:lstormplayer/core/playback_guards.dart';
 import 'package:lstormplayer/core/playback_service.dart';
 import 'package:lstormplayer/core/storage.dart';
 import 'package:lstormplayer/core/subtitle_encoding.dart';
 import 'package:lstormplayer/core/theme.dart';
 
 void main() {
+  group('播放列表拖拽索引换算', () {
+    test('向上移动与向下移动分别映射到 mpv 占位索引', () {
+      expect(playlistMoveTargetIndex(0, 2), 3);
+      expect(playlistMoveTargetIndex(2, 0), 0);
+      expect(playlistMoveTargetIndex(1, 1), 1);
+      // 向下拖到末尾：to 等于原列表长度，mpv 接受该值并追加到末尾。
+      expect(playlistMoveTargetIndex(0, 3), 4);
+    });
+  });
+
   group('M3U', () {
     test('解析绝对路径、EXTINF 标题、注释与空行', () {
       const content = '#EXTM3U\n'
@@ -147,7 +158,8 @@ void main() {
     });
 
     test('UTF-16 BOM 与 encodingToSetting', () {
-      expect(detectSubtitleEncoding([0xFF, 0xFE, 0x41, 0x00]).encoding, 'utf-16le');
+      expect(detectSubtitleEncoding([0xFF, 0xFE, 0x41, 0x00]).encoding,
+          'utf-16le');
       expect(encodingToSetting('gbk'), 'gb18030');
       expect(encodingToSetting('utf-8'), 'utf-8');
       expect(encodingToSetting('utf-16le'), 'utf-16le');
@@ -287,7 +299,8 @@ void main() {
       expect(st2.watchedMs, 9000);
       const tm = TrackMemory(audioId: '1', subtitleId: '2');
       expect(TrackMemory.fromJson(tm.toJson()).subtitleId, '2');
-      const wb = WindowBounds(x: 10, y: 20, width: 1280, height: 800, maximized: true);
+      const wb =
+          WindowBounds(x: 10, y: 20, width: 1280, height: 800, maximized: true);
       final wb2 = WindowBounds.fromJson(wb.toJson());
       expect(wb2.width, 1280);
       expect(wb2.maximized, isTrue);
@@ -312,7 +325,8 @@ void main() {
       expect(storage.readTrackMemory()['/a.mp4']!.subtitleId, 'no');
 
       await storage.writeStats({
-        '/a.mp4': const PlayStat(playCount: 2, watchedMs: 5000, lastPlayedAt: 9),
+        '/a.mp4':
+            const PlayStat(playCount: 2, watchedMs: 5000, lastPlayedAt: 9),
       });
       expect(storage.readStats()['/a.mp4']!.playCount, 2);
 

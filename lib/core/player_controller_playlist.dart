@@ -39,35 +39,56 @@ extension PlaylistOps on PlayerController {
 
   Future<void> _resolveNames(List<String> paths) async {
     if (!DevicePicker.isSupported) return;
-    final need = paths
-        .where((p) =>
-            p.startsWith('content://') &&
-            !_displayNames.containsKey(p) &&
-            _namePending.add(p))
-        .toList();
+    final now = DateTime.now();
+    // 清理已过期的重试节流记录，避免 Map 无限增长。
+    if (_nameRetryAfter.length > 200) {
+      _nameRetryAfter.removeWhere((_, until) => !until.isAfter(now));
+    }
+    final need = <String>[];
+    for (final p in paths) {
+      if (!p.startsWith('content://') || _displayNames.containsKey(p)) continue;
+      if (_namePending.contains(p)) continue;
+      final retryAt = _nameRetryAfter[p];
+      if (retryAt != null && retryAt.isAfter(now)) continue;
+      need.add(p);
+    }
     if (need.isEmpty) return;
+    _namePending.addAll(need);
     try {
       final names = await DevicePicker.displayNames(need);
       var changed = false;
       for (var i = 0; i < need.length && i < names.length; i++) {
         final n = names[i];
-        if (n.isNotEmpty && _displayNames[need[i]] != n) {
-          _displayNames[need[i]] = n;
-          changed = true;
+        if (n.isNotEmpty) {
+          _nameRetryAfter.remove(need[i]);
+          if (_displayNames[need[i]] != n) {
+            _displayNames[need[i]] = n;
+            changed = true;
+          }
+        } else {
+          // 解析失败（可能是权限尚未授予）：节流一段时间再重试，不阻塞界面逐帧查询。
+          _nameRetryAfter[need[i]] = now.add(const Duration(seconds: 15));
         }
       }
       if (_displayNames.length > 600) {
-        final keep = need.where(_displayNames.containsKey).toList();
-        final kept = <String, String>{
-          for (final p in keep) p: _displayNames[p]!,
-        };
-        _displayNames
-          ..clear()
-          ..addAll(kept);
+        // 超出上限时只淘汰最旧的非当前项，保留已解析结果，避免下次重建又重复查询。
+        final needSet = need.toSet();
+        final excess = _displayNames.length - 500;
+        final remove = <String>[];
+        for (final k in _displayNames.keys) {
+          if (remove.length >= excess) break;
+          if (!needSet.contains(k)) remove.add(k);
+        }
+        for (final k in remove) {
+          _displayNames.remove(k);
+        }
       }
       if (changed && !_disposed) notifyListeners();
     } catch (_) {
-      // 平台查询失败（权限撤销 / provider 异常）时保持回退名称，不产生未捕获异步异常。
+      // 平台查询失败（权限撤销 / provider 异常）时保持回退名称，并按节流间隔重试。
+      for (final p in need) {
+        _nameRetryAfter[p] = now.add(const Duration(seconds: 15));
+      }
     } finally {
       _namePending.removeAll(need);
     }
@@ -75,7 +96,8 @@ extension PlaylistOps on PlayerController {
 
   /// Android MediaStore 的 `content://media/...` URI 需要读取媒体权限；
   /// SAF 选择器返回的文档 URI 自带持久化授权，不依赖该权限。
-  bool _needsMediaPermission(String path) => path.startsWith('content://media/');
+  bool _needsMediaPermission(String path) =>
+      path.startsWith('content://media/');
 
   /// 仅当路径列表里确有 MediaStore URI 时才申请媒体读取权限，避免首次启动
   /// 就无条件弹出系统权限框。
@@ -91,9 +113,17 @@ extension PlaylistOps on PlayerController {
 
   Future<bool> _pathExists(String path) async {
     if (path.isEmpty) return false;
-    if (path.contains('://')) return true;
+    var local = path;
+    if (path.startsWith('file://')) {
+      try {
+        local = Uri.parse(path).toFilePath();
+      } catch (_) {
+        return false;
+      }
+    }
+    if (local.contains('://')) return true;
     try {
-      return await File(path).exists();
+      return await File(local).exists();
     } catch (_) {
       return false;
     }
@@ -143,6 +173,8 @@ extension PlaylistOps on PlayerController {
       await _enqueueOpen(() async {
         if (_disposed || !_openGate.isCurrent(seq)) return;
         await _player.open(Playlist(list, index: start), play: true);
+        if (_disposed || !_openGate.isCurrent(seq)) return;
+        await _restoreShuffleAfterOpen();
         if (_disposed || !_openGate.isCurrent(seq)) return;
         _persistPaths(valid);
         notifyListeners();
@@ -219,6 +251,10 @@ extension PlaylistOps on PlayerController {
     _abStart = null;
     _abEnd = null;
     _rotation = 0;
+    _temporaryRate = null;
+    if ((_player.state.rate - _settings.rate).abs() >= 0.01) {
+      unawaited(_player.setRate(_settings.rate).catchError((_) {}));
+    }
     _failedPaths.clear();
     _resumeMutedPath = '';
     _hasPendingReopen = false;
@@ -228,16 +264,26 @@ extension PlaylistOps on PlayerController {
     _pendingReopenAbEnd = null;
     _pendingReopenSeek = null;
     _storage.writeCurrentPath('');
+    // 延迟与双字幕属于“仅当前媒体生效”的临时设置；清空列表后一并复位，
+    // 避免没有媒体时设置页仍显示上一个媒体的状态。
+    if (_settings.subtitleDelayMs != 0 ||
+        _settings.audioDelayMs != 0 ||
+        _settings.secondarySubtitle) {
+      _settings = _settings.copyWith(
+        subtitleDelayMs: 0,
+        audioDelayMs: 0,
+        secondarySubtitle: false,
+      );
+      _storage.writeSettings(_settings);
+    }
   }
 
   Future<void> _clearPlaylistInternal() async {
     _skipTimer?.cancel();
     _skipTimer = null;
+    // media_kit 的 stop() 会向 mpv 发送 playlist-clear 并重置 state.playlist，
+    // 因此无需再逐项 remove。
     await _player.stop();
-    final len = medias.length;
-    for (var i = len - 1; i >= 0; i--) {
-      await _player.remove(i);
-    }
     _resetCurrentMediaState();
     _persistPaths(const <String>[]);
     notifyListeners();
@@ -257,8 +303,8 @@ extension PlaylistOps on PlayerController {
       if (_disposed) return;
       final len = medias.length;
       if (from < 0 || from >= len || to < 0 || to >= len || from == to) return;
-      // media_kit 的 move(from, to) 语义：把 from 移到 to 的位置。
-      await _player.move(from, to);
+      // 拖拽回调给的是移除源项后的最终索引，mpv 的 to 是原列表中的占位索引。
+      await _player.move(from, playlistMoveTargetIndex(from, to));
       _persistPlaylist();
       notifyListeners();
     });
@@ -276,6 +322,7 @@ extension PlaylistOps on PlayerController {
     required Duration pos,
     required int seq,
   }) async {
+    if (_disposed || !_openGate.isCurrent(seq)) return;
     final sameCurrent = previousCurrent == paths[start];
     if (sameCurrent) {
       // 重开同一文件会清空 mpv 的轨道 / 外挂字幕状态。open 期间暂缓媒体切换
@@ -310,6 +357,8 @@ extension PlaylistOps on PlayerController {
     if (sameCurrent) {
       _suppressMediaCheck = false;
       if (_disposed || !_openGate.isCurrent(seq)) {
+        // 本次重开已被更新的操作取代：复位跳过统计标记，避免影响下一条新打开的媒体。
+        _skipNextPlayCount = false;
         _hasPendingReopen = false;
         _pendingReopenRotation = 0;
         _pendingReopenAbStart = null;
@@ -320,6 +369,8 @@ extension PlaylistOps on PlayerController {
       _lastMediaPath = '';
       _checkMediaChanged();
     }
+    if (_disposed || !_openGate.isCurrent(seq)) return;
+    await _restoreShuffleAfterOpen();
     if (_disposed || !_openGate.isCurrent(seq)) return;
     _persistPaths(paths);
     notifyListeners();
@@ -377,10 +428,13 @@ extension PlaylistOps on PlayerController {
   Future<void> removeMissingFromPlaylist() async {
     await _enqueueOpen(() async {
       if (_disposed) return;
+      // 先占位请求序号：异步 stat 期间如果用户打开了新文件，旧请求必须让位，
+      // 不能反过来覆盖用户的新打开操作。
+      final seq = _openGate.begin();
       final before = medias.map(uriOf).toList();
       // 异步并发检查文件是否存在，避免在主线程对上千条路径逐个同步 stat。
       final exists = await Future.wait(before.map(_pathExists));
-      if (_disposed) return;
+      if (_disposed || !_openGate.isCurrent(seq)) return;
       final existMap = <String, bool>{
         for (var i = 0; i < before.length; i++) before[i]: exists[i],
       };
@@ -389,12 +443,13 @@ extension PlaylistOps on PlayerController {
         _notice(tr('播放列表中没有失效文件'));
         return;
       }
-      final seq = _openGate.begin();
       final removed = before.length - kept.length;
       final current = currentPath;
       if (kept.isEmpty) {
         await _clearPlaylistInternal();
-        _notice(trArgs('已移除 {0} 个失效文件，播放列表已清空', [removed]));
+        if (!_disposed && _openGate.isCurrent(seq)) {
+          _notice(trArgs('已移除 {0} 个失效文件，播放列表已清空', [removed]));
+        }
         return;
       }
       final start = kept.contains(current) ? kept.indexOf(current) : 0;
@@ -423,6 +478,7 @@ extension PlaylistOps on PlayerController {
       if (before.contains(p)) return;
       final at = index.clamp(0, before.length);
       final next = List<String>.of(before)..insert(at, p);
+      final seq = _openGate.begin();
       if (before.isEmpty) {
         _skipNextPlayCount = true;
         try {
@@ -434,12 +490,14 @@ extension PlaylistOps on PlayerController {
           _skipNextPlayCount = false;
           rethrow;
         }
-        if (_disposed) return;
+        if (_disposed || !_openGate.isCurrent(seq)) {
+          _skipNextPlayCount = false;
+          return;
+        }
         _persistPaths(next);
         notifyListeners();
         return;
       }
-      final seq = _openGate.begin();
       final current = currentPath;
       final start = next.indexOf(current).clamp(0, next.length - 1);
       await _reopenPreserving(
@@ -454,8 +512,15 @@ extension PlaylistOps on PlayerController {
   }
 
   Future<void> toggleShuffle() async {
-    final next = !_player.state.shuffle;
-    await _player.setShuffle(next);
+    // 以持久化设置为准：打开新媒体后 media_kit 会重置实时 shuffle 状态，
+    // 若读实时状态可能导致按钮状态与真实开关相反时点击无效。
+    final next = !_settings.shuffle;
+    try {
+      await _player.setShuffle(next);
+    } catch (_) {
+      return;
+    }
+    if (_disposed) return;
     _settings = _settings.copyWith(shuffle: next);
     _storage.writeSettings(_settings);
     notifyListeners();
@@ -479,5 +544,23 @@ extension PlaylistOps on PlayerController {
       await addPaths(paths);
     }
     return paths.length;
+  }
+
+  /// 从本地路径 / Android content:// URI 读取并导入 M3U 播放列表。
+  ///
+  /// 用于文件关联、拖拽与系统「打开方式」入口；读取失败给出明确提示。
+  Future<int> importM3uSource(String source) async {
+    final bytes = await IntentService.readUriBytes(source);
+    if (bytes == null) {
+      _notice(tr('无法读取 M3U 播放列表'));
+      return 0;
+    }
+    final local = IntentService.localPathOf(source);
+    String? baseDir;
+    if (local != null) {
+      final parent = File(local).parent;
+      if (parent.path.isNotEmpty) baseDir = parent.path;
+    }
+    return importM3u(decodeM3uBytes(bytes), baseDir: baseDir);
   }
 }

@@ -1,11 +1,11 @@
 // ignore_for_file: deprecated_member_use
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/file_export.dart';
 import '../../core/format.dart';
 import '../../core/legal.dart';
 import '../../core/models.dart';
@@ -936,10 +936,11 @@ class _SettingsTabState extends State<SettingsTab> with BusyGuard {
     try {
       final palette = StormPalette.fromSettings(controller.settings);
       final json = controller.exportCurrentThemeJson(palette);
-      final path = await FilePicker.platform.saveFile(
+      final safeId = palette.id.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+      final path = await saveTextFile(
         dialogTitle: tr('导出主题'),
-        fileName: 'lstormplayer-theme-${palette.id.replaceAll(':', '_')}.json',
-        bytes: utf8.encode(json),
+        fileName: 'lstormplayer-theme-$safeId.json',
+        text: json,
       );
       if (!context.mounted) return;
       if (path != null) _toast(context, trArgs('主题已导出：{0}', [path]));
@@ -969,10 +970,10 @@ class _SettingsTabState extends State<SettingsTab> with BusyGuard {
   Future<void> _exportDiagnostics(BuildContext context) async {
     try {
       final text = controller.diagnosticsText(kAppVersion);
-      final path = await FilePicker.platform.saveFile(
+      final path = await saveTextFile(
         dialogTitle: tr('导出诊断信息'),
         fileName: 'lstormplayer-diagnostics.txt',
-        bytes: utf8.encode(text),
+        text: text,
       );
       if (!context.mounted) return;
       if (path != null) _toast(context, trArgs('诊断信息已导出：{0}', [path]));

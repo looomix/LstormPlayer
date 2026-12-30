@@ -319,6 +319,10 @@ class _PlayerPageState extends State<PlayerPage> {
 
   Future<void> _rotateWithHud() async {
     final deg = await c.rotateVideo();
+    if (!mounted) return;
+    if (_autoPip) {
+      unawaited(PipService.setAutoPip(true, aspectRatio: _pipAspect()));
+    }
     _showHud(Icons.rotate_right_rounded, trArgs('画面旋转至 {0}°', [deg]),
         sticky: true);
     _hideHudSoon();
@@ -587,7 +591,8 @@ class _PlayerPageState extends State<PlayerPage> {
           duration: Duration(seconds: actionLabel == null ? 2 : 4),
           action: actionLabel == null
               ? null
-              : SnackBarAction(label: actionLabel, onPressed: onAction ?? () {}),
+              : SnackBarAction(
+                  label: actionLabel, onPressed: onAction ?? () {}),
         ),
       );
   }
@@ -675,7 +680,8 @@ class _PlayerPageState extends State<PlayerPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 6, bottom: 10),
+                  padding:
+                      const EdgeInsetsDirectional.only(start: 6, bottom: 10),
                   child: Text(
                     tr('播放速度'),
                     style: TextStyle(
@@ -730,141 +736,143 @@ class _PlayerPageState extends State<PlayerPage> {
                   final bookmarks = c.bookmarksForCurrent;
                   final currentChapter = chapterIndexAt(chapters, posMs);
                   return ListView(
-                padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 20),
-                children: [
-                  Row(
+                    padding:
+                        const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 20),
                     children: [
-                      Icon(Icons.list_alt_rounded,
-                          size: 20, color: palette.accent),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          tr('章节与书签'),
-                          style: TextStyle(
-                            color: palette.textPrimary,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: () async {
-                          await c.addBookmark();
-                        },
-                        icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-                        label: Text(tr('添加书签')),
-                      ),
-                    ],
-                  ),
-                  Divider(height: 1, color: palette.divider),
-                  if (chapters.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Text(
-                        tr('当前媒体没有内嵌章节信息'),
-                        style: TextStyle(
-                            color: palette.textSecondary, fontSize: 12),
-                      ),
-                    )
-                  else
-                    for (var i = 0; i < chapters.length; i++)
-                      ListTile(
-                        dense: true,
-                        selected: i == currentChapter,
-                        leading: Icon(
-                          i == currentChapter
-                              ? Icons.play_circle_fill_rounded
-                              : Icons.circle_outlined,
-                          size: 20,
-                          color: i == currentChapter
-                              ? palette.accent
-                              : palette.textSecondary,
-                        ),
-                        title: Text(
-                          tr(chapters[i].label),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: i == currentChapter
-                                ? palette.accent
-                                : palette.textPrimary,
-                            fontSize: 13,
-                          ),
-                        ),
-                        trailing: Text(
-                          formatDuration(
-                              Duration(milliseconds: chapters[i].startMs)),
-                          style: TextStyle(
-                            color: palette.textSecondary,
-                            fontSize: 12,
-                          ),
-                        ),
-                        onTap: () {
-                          c.seekToChapter(i);
-                          Navigator.of(ctx).pop();
-                        },
-                      ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(Icons.bookmark_rounded,
-                          size: 18, color: palette.accent),
-                      const SizedBox(width: 8),
-                      Text(
-                        trArgs('书签（{0}）', [bookmarks.length]),
-                        style: TextStyle(
-                          color: palette.textPrimary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (bookmarks.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Text(
-                        tr('还没有书签。播放到想记住的位置时，点击「添加书签」（桌面端快捷键 B）。'),
-                        style: TextStyle(
-                            color: palette.textSecondary, fontSize: 12),
-                      ),
-                    )
-                  else
-                    for (var i = 0; i < bookmarks.length; i++)
-                      ListTile(
-                        dense: true,
-                        leading: Icon(Icons.bookmark_rounded,
-                            size: 18, color: palette.accentAlt),
-                        title: Text(
-                          formatDuration(
-                            Duration(milliseconds: bookmarks[i].positionMs),
-                          ),
-                          style: TextStyle(
-                            color: palette.textPrimary,
-                            fontSize: 13,
-                          ),
-                        ),
-                        subtitle: bookmarks[i].note.isEmpty
-                            ? null
-                            : Text(
-                                bookmarks[i].note,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                      Row(
+                        children: [
+                          Icon(Icons.list_alt_rounded,
+                              size: 20, color: palette.accent),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              tr('章节与书签'),
+                              style: TextStyle(
+                                color: palette.textPrimary,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
                               ),
-                        trailing: IconButton(
-                          tooltip: tr('删除书签'),
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(Icons.close_rounded,
-                              size: 18, color: palette.textSecondary),
-                          onPressed: () => c.removeBookmarkAt(i),
-                        ),
-                        onTap: () {
-                          c.seekToBookmark(i);
-                          Navigator.of(ctx).pop();
-                        },
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: () async {
+                              await c.addBookmark();
+                            },
+                            icon: const Icon(Icons.bookmark_add_outlined,
+                                size: 18),
+                            label: Text(tr('添加书签')),
+                          ),
+                        ],
                       ),
-                ],
-              );
+                      Divider(height: 1, color: palette.divider),
+                      if (chapters.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          child: Text(
+                            tr('当前媒体没有内嵌章节信息'),
+                            style: TextStyle(
+                                color: palette.textSecondary, fontSize: 12),
+                          ),
+                        )
+                      else
+                        for (var i = 0; i < chapters.length; i++)
+                          ListTile(
+                            dense: true,
+                            selected: i == currentChapter,
+                            leading: Icon(
+                              i == currentChapter
+                                  ? Icons.play_circle_fill_rounded
+                                  : Icons.circle_outlined,
+                              size: 20,
+                              color: i == currentChapter
+                                  ? palette.accent
+                                  : palette.textSecondary,
+                            ),
+                            title: Text(
+                              _chapterTitle(chapters[i]),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: i == currentChapter
+                                    ? palette.accent
+                                    : palette.textPrimary,
+                                fontSize: 13,
+                              ),
+                            ),
+                            trailing: Text(
+                              formatDuration(
+                                  Duration(milliseconds: chapters[i].startMs)),
+                              style: TextStyle(
+                                color: palette.textSecondary,
+                                fontSize: 12,
+                              ),
+                            ),
+                            onTap: () {
+                              c.seekToChapter(i);
+                              Navigator.of(ctx).pop();
+                            },
+                          ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Icon(Icons.bookmark_rounded,
+                              size: 18, color: palette.accent),
+                          const SizedBox(width: 8),
+                          Text(
+                            trArgs('书签（{0}）', [bookmarks.length]),
+                            style: TextStyle(
+                              color: palette.textPrimary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (bookmarks.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Text(
+                            tr('还没有书签。播放到想记住的位置时，点击「添加书签」（桌面端快捷键 B）。'),
+                            style: TextStyle(
+                                color: palette.textSecondary, fontSize: 12),
+                          ),
+                        )
+                      else
+                        for (var i = 0; i < bookmarks.length; i++)
+                          ListTile(
+                            dense: true,
+                            leading: Icon(Icons.bookmark_rounded,
+                                size: 18, color: palette.accentAlt),
+                            title: Text(
+                              formatDuration(
+                                Duration(milliseconds: bookmarks[i].positionMs),
+                              ),
+                              style: TextStyle(
+                                color: palette.textPrimary,
+                                fontSize: 13,
+                              ),
+                            ),
+                            subtitle: bookmarks[i].note.isEmpty
+                                ? null
+                                : Text(
+                                    bookmarks[i].note,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                            trailing: IconButton(
+                              tooltip: tr('删除书签'),
+                              visualDensity: VisualDensity.compact,
+                              icon: Icon(Icons.close_rounded,
+                                  size: 18, color: palette.textSecondary),
+                              onPressed: () => c.removeBookmarkAt(i),
+                            ),
+                            onTap: () {
+                              c.seekToBookmark(i);
+                              Navigator.of(ctx).pop();
+                            },
+                          ),
+                    ],
+                  );
                 },
               );
             },
@@ -902,14 +910,21 @@ class _PlayerPageState extends State<PlayerPage> {
     await c.openPaths(paths);
   }
 
+  /// 内嵌章节标题原样显示，仅空标题时给出本地化占位，避免片名/标题恰好命中字典键被误翻译。
+  String _chapterTitle(Chapter chapter) {
+    final raw = chapter.title.trim();
+    return raw.isEmpty ? tr('未命名章节') : raw;
+  }
+
   /// 桌面拖拽到播放页：媒体文件追加到列表并开始播放，字幕文件加载到当前媒体。
   Future<void> _onDropFiles(DropDoneDetails detail) async {
     final paths = detail.files.map((f) => f.path).toList();
     if (paths.isEmpty) return;
     final dropped = await resolveDroppedPaths(paths);
     if (!mounted) return;
+    final wasEmpty = !c.hasMedia;
     if (dropped.media.isNotEmpty) {
-      if (!c.hasMedia) {
+      if (wasEmpty) {
         await c.openPaths(dropped.media);
       } else {
         await c.addPaths(dropped.media);
@@ -917,17 +932,33 @@ class _PlayerPageState extends State<PlayerPage> {
         _toast(trArgs('已添加 {0} 个文件到播放列表', [dropped.media.length]));
       }
     }
-    if (dropped.subtitles.isNotEmpty && c.hasMedia) {
-      final loaded =
-          await c.loadExternalSubtitle(dropped.subtitles.first, secondary: false);
-      if (loaded && mounted) {
-        _toast(trArgs(
-            '已加载字幕：{0}', [displayNameOf(dropped.subtitles.first)]));
+    for (final playlist in dropped.playlists) {
+      final count = await c.importM3uSource(playlist);
+      if (!mounted) return;
+      if (count > 0) {
+        _toast(trArgs('已从 M3U 导入 {0} 个条目', [count]));
       }
     }
-    if (dropped.media.isEmpty &&
-        dropped.subtitles.isEmpty &&
+    if (!mounted) return;
+    // 字幕只有在“仅拖入字幕”或“刚用拖入的媒体从空列表开始播放”时才自动加载；
+    // 若媒体只是追加到已有列表，当前正在播放的是另一部片，不能把字幕错挂到它上面。
+    final subtitleTargetsDroppedMedia = dropped.media.isNotEmpty && wasEmpty;
+    final subtitleOnlyForCurrent = dropped.media.isEmpty && c.hasMedia;
+    if (dropped.subtitles.isNotEmpty &&
+        c.hasMedia &&
+        (subtitleTargetsDroppedMedia || subtitleOnlyForCurrent)) {
+      final loaded = await c.loadExternalSubtitle(dropped.subtitles.first,
+          secondary: false);
+      if (loaded && mounted) {
+        _toast(trArgs('已加载字幕：{0}', [displayNameOf(dropped.subtitles.first)]));
+      }
+    } else if (dropped.media.isEmpty &&
+        dropped.subtitles.isNotEmpty &&
+        !c.hasMedia &&
         mounted) {
+      _toast(tr('没有找到可播放的媒体文件'));
+    }
+    if (dropped.isEmpty && mounted) {
       _toast(tr('不支持的文件类型'));
     }
   }
@@ -1070,9 +1101,19 @@ class _PlayerPageState extends State<PlayerPage> {
         final palette = StormPalette.of(context);
         final s = c.settings;
         if (!c.hasMedia) {
-          return Scaffold(
-            backgroundColor: Colors.black,
-            body: _buildEmptyPlayer(palette),
+          return _wrapDropTarget(
+            Scaffold(
+              backgroundColor: Colors.black,
+              body: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _buildEmptyPlayer(palette),
+                  if (isDesktopPlatform && _dragging) ...[
+                    _buildDropOverlay(palette),
+                  ],
+                ],
+              ),
+            ),
           );
         }
         return Scaffold(
@@ -1088,174 +1129,179 @@ class _PlayerPageState extends State<PlayerPage> {
               onHover: (_) => _showControls(),
               child: _wrapDropTarget(
                 Stack(
-                fit: StackFit.expand,
-                children: [
-                  // 1. 视频画面（media_kit_video 硬件加速渲染）
-                  Video(
-                    controller: c.videoController,
-                    controls: NoVideoControls,
-                    fit: BoxFit.contain,
-                    subtitleViewConfiguration: SubtitleViewConfiguration(
-                      style: TextStyle(
-                        height: 1.35,
-                        fontSize: s.subtitleFontSize,
-                        color: _subtitleColor(s.subtitleColor),
-                        fontWeight:
-                            s.subtitleBold ? FontWeight.w700 : FontWeight.w500,
-                        backgroundColor: const Color(0x99000000),
-                      ),
-                      textAlign: TextAlign.center,
-                      padding: EdgeInsets.fromLTRB(
-                        24,
-                        24,
-                        24,
-                        math.max(24, s.subtitleBottom),
+                  fit: StackFit.expand,
+                  children: [
+                    // 1. 视频画面（media_kit_video 硬件加速渲染）
+                    Video(
+                      controller: c.videoController,
+                      controls: NoVideoControls,
+                      fit: BoxFit.contain,
+                      subtitleViewConfiguration: SubtitleViewConfiguration(
+                        style: TextStyle(
+                          height: 1.35,
+                          fontSize: s.subtitleFontSize,
+                          color: _subtitleColor(s.subtitleColor),
+                          fontWeight: s.subtitleBold
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          backgroundColor: const Color(0x99000000),
+                        ),
+                        textAlign: TextAlign.center,
+                        padding: EdgeInsets.fromLTRB(
+                          24,
+                          24,
+                          24,
+                          math.max(24, s.subtitleBottom),
+                        ),
                       ),
                     ),
-                  ),
 
-                  // 2. 手势层
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _toggleControls,
-                    onDoubleTapDown: (details) =>
-                        _doubleTapPos = details.localPosition,
-                    onDoubleTap: _onDoubleTap,
-                    onLongPressStart: _onLongPressStart,
-                    onLongPressEnd: _onLongPressEnd,
-                    onLongPressCancel: _onLongPressCancel,
-                    onPanStart: _onPanStart,
-                    onPanUpdate: _onPanUpdate,
-                    onPanEnd: _onPanEnd,
-                    onPanCancel: _onPanCancel,
-                  ),
+                    // 2. 手势层
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _toggleControls,
+                      onDoubleTapDown: (details) =>
+                          _doubleTapPos = details.localPosition,
+                      onDoubleTap: _onDoubleTap,
+                      onLongPressStart: _onLongPressStart,
+                      onLongPressEnd: _onLongPressEnd,
+                      onLongPressCancel: _onLongPressCancel,
+                      onPanStart: _onPanStart,
+                      onPanUpdate: _onPanUpdate,
+                      onPanEnd: _onPanEnd,
+                      onPanCancel: _onPanCancel,
+                    ),
 
-                  // 3. 缓冲指示
-                  StreamBuilder<bool>(
-                    stream: player.stream.buffering,
-                    initialData: player.state.buffering,
-                    builder: (context, snapshot) {
-                      if (snapshot.data != true) return const SizedBox.shrink();
-                      return Center(
-                        child: SizedBox(
-                          width: 44,
-                          height: 44,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 3,
-                            color: palette.accent,
+                    // 3. 缓冲指示
+                    StreamBuilder<bool>(
+                      stream: player.stream.buffering,
+                      initialData: player.state.buffering,
+                      builder: (context, snapshot) {
+                        if (snapshot.data != true) {
+                          return const SizedBox.shrink();
+                        }
+                        return Center(
+                          child: SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 3,
+                              color: palette.accent,
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
+                        );
+                      },
+                    ),
 
-                  // 4. 手势 HUD
-                  IgnorePointer(
-                    child: Center(
-                      child: AnimatedOpacity(
-                        opacity: _hudText == null ? 0 : 1,
-                        duration: const Duration(milliseconds: 120),
-                        child: _hudText == null
-                            ? const SizedBox.shrink()
-                            : Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 18,
-                                  vertical: 12,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xD9111826),
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color:
-                                        palette.accent.withValues(alpha: 0.4),
+                    // 4. 手势 HUD
+                    IgnorePointer(
+                      child: Center(
+                        child: AnimatedOpacity(
+                          opacity: _hudText == null ? 0 : 1,
+                          duration: const Duration(milliseconds: 120),
+                          child: _hudText == null
+                              ? const SizedBox.shrink()
+                              : Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xD9111826),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color:
+                                          palette.accent.withValues(alpha: 0.4),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(_hudIcon,
+                                          color: palette.accent, size: 22),
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        _hudText!,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
+                        ),
+                      ),
+                    ),
+
+                    // 5. 错误提示
+                    _buildErrorBanner(),
+
+                    // 5.1 歌词（LRC 侧边歌词）
+                    if (_showLyrics && c.hasLyrics)
+                      _buildLyricsOverlay(palette),
+
+                    // 5.2 统计 / 诊断 OSD
+                    if (_showStats) _buildStatsOsd(palette),
+
+                    // 6. 控制层
+                    IgnorePointer(
+                      ignoring: !_controlsVisible,
+                      child: AnimatedOpacity(
+                        opacity: _controlsVisible ? 1 : 0,
+                        duration: const Duration(milliseconds: 180),
+                        child: MouseRegion(
+                          // 鼠标停留在控制层上时暂停自动隐藏。
+                          onEnter: (_) {
+                            _controlsHovered = true;
+                            _hideTimer?.cancel();
+                          },
+                          onExit: (_) {
+                            _controlsHovered = false;
+                            if (_controlsVisible) _showControls();
+                          },
+                          child: GestureDetector(
+                            // 点击控制层空白区域也能收起 / 展开控制栏。
+                            behavior: HitTestBehavior.translucent,
+                            onTap: _toggleControls,
+                            child: Container(
+                              decoration: const BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Color(0x99000000),
+                                    Color(0x00000000),
+                                    Color(0x00000000),
+                                    Color(0xCC000000),
+                                  ],
+                                  stops: [0.0, 0.22, 0.68, 1.0],
+                                ),
+                              ),
+                              child: SafeArea(
+                                child: Column(
                                   children: [
-                                    Icon(_hudIcon,
-                                        color: palette.accent, size: 22),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      _hudText!,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
+                                    _buildTopBar(palette),
+                                    Expanded(
+                                      child: Center(
+                                        child: _buildCenterPlayButton(palette),
                                       ),
                                     ),
+                                    _buildBottomBar(palette),
                                   ],
                                 ),
                               ),
-                      ),
-                    ),
-                  ),
-
-                  // 5. 错误提示
-                  _buildErrorBanner(),
-
-                  // 5.1 歌词（LRC 侧边歌词）
-                  if (_showLyrics && c.hasLyrics) _buildLyricsOverlay(palette),
-
-                  // 5.2 统计 / 诊断 OSD
-                  if (_showStats) _buildStatsOsd(palette),
-
-                  // 6. 控制层
-                  IgnorePointer(
-                    ignoring: !_controlsVisible,
-                    child: AnimatedOpacity(
-                      opacity: _controlsVisible ? 1 : 0,
-                      duration: const Duration(milliseconds: 180),
-                      child: MouseRegion(
-                        // 鼠标停留在控制层上时暂停自动隐藏。
-                        onEnter: (_) {
-                          _controlsHovered = true;
-                          _hideTimer?.cancel();
-                        },
-                        onExit: (_) {
-                          _controlsHovered = false;
-                          if (_controlsVisible) _showControls();
-                        },
-                        child: GestureDetector(
-                          // 点击控制层空白区域也能收起 / 展开控制栏。
-                          behavior: HitTestBehavior.translucent,
-                          onTap: _toggleControls,
-                          child: Container(
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Color(0x99000000),
-                              Color(0x00000000),
-                              Color(0x00000000),
-                              Color(0xCC000000),
-                            ],
-                            stops: [0.0, 0.22, 0.68, 1.0],
-                          ),
-                        ),
-                        child: SafeArea(
-                          child: Column(
-                            children: [
-                              _buildTopBar(palette),
-                              Expanded(
-                                child: Center(
-                                  child: _buildCenterPlayButton(palette),
-                                ),
-                              ),
-                              _buildBottomBar(palette),
-                            ],
-                          ),
-                        ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
 
-                  // 7. 桌面拖拽遮罩
-                  if (isDesktopPlatform && _dragging) _buildDropOverlay(palette),
-                ],
+                    // 7. 桌面拖拽遮罩
+                    if (isDesktopPlatform && _dragging)
+                      _buildDropOverlay(palette),
+                  ],
                 ),
               ),
             ),
@@ -1501,7 +1547,7 @@ class _PlayerPageState extends State<PlayerPage> {
                 s.eqPreset,
               ]),
               if (chapterIdx >= 0)
-                trArgs('章节: {0}', [tr(c.chapters[chapterIdx].label)]),
+                trArgs('章节: {0}', [_chapterTitle(c.chapters[chapterIdx])]),
               if (stat != null)
                 trArgs('统计: 播放 {0} 次 · 累计 {1}', [
                   stat.playCount,
@@ -1615,11 +1661,12 @@ class _PlayerPageState extends State<PlayerPage> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                StreamBuilder<Tracks>(
-                  stream: player.stream.tracks,
-                  initialData: player.state.tracks,
+                StreamBuilder<Track>(
+                  stream: player.stream.track,
+                  initialData: player.state.track,
                   builder: (context, snapshot) {
-                    final track = player.state.track.subtitle;
+                    final track =
+                        (snapshot.data ?? player.state.track).subtitle;
                     if (track.id == 'auto' || track.id == 'no') {
                       return const SizedBox.shrink();
                     }
@@ -1722,8 +1769,7 @@ class _PlayerPageState extends State<PlayerPage> {
                 }
               },
               itemBuilder: (ctx) => [
-                PopupMenuItem(
-                    value: 'display', child: Text(tr('画面与字幕'))),
+                PopupMenuItem(value: 'display', child: Text(tr('画面与字幕'))),
                 if (PipService.isSupported)
                   PopupMenuItem(value: 'pip', child: Text(tr('画中画'))),
                 PopupMenuItem(

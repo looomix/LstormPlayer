@@ -11,7 +11,8 @@ extension PlaybackOps on PlayerController {
     if (message.trim().isEmpty) return;
     final path = currentPath;
     // 1. 硬件解码失败：自动切换软解并重试当前文件（每个会话只回退一次）。
-    if (!_softwareFallback &&
+    if (path.isNotEmpty &&
+        !_softwareFallback &&
         !_softwareRetryInFlight &&
         _settings.hardwareDecode != 'no' &&
         _looksLikeDecodeError(message)) {
@@ -30,8 +31,11 @@ extension PlaybackOps on PlayerController {
       _error = trArgs('无法播放：{0}（{1}）', [displayNameOf(path), message]);
       notifyListeners();
       _skipTimer?.cancel();
+      final failedIndex = currentIndex;
       _skipTimer = Timer(const Duration(milliseconds: 1200), () {
         if (_disposed) return;
+        // 等待期间用户可能已手动切到别的媒体：只为出错的那个文件执行自动跳过。
+        if (currentPath != path || currentIndex != failedIndex) return;
         final idx = currentIndex;
         if (idx >= 0 && idx + 1 < medias.length) {
           _notice(trArgs('已跳过无法播放的文件：{0}', [displayNameOf(path)]));
@@ -82,41 +86,37 @@ extension PlaybackOps on PlayerController {
     if (_disposed) return;
     final path = currentPath;
     if (path.isEmpty) return;
+    // 在入队前就占位请求序号：若用户在入队等待期间打开了别的媒体，本次自动回退应让位。
+    final seq = _openGate.begin();
     try {
       await _enqueueOpen(() async {
-        if (_disposed) return;
-        final seq = _openGate.begin();
-        final pos = _player.state.position;
+        if (_disposed || !_openGate.isCurrent(seq)) return;
+        if (currentPath != path) return;
+        final playlist = medias.map(uriOf).toList();
+        if (playlist.isEmpty) playlist.add(path);
         final index = currentIndex;
-        // 关键：media_kit 的 open(Media) 会用单个文件替换整个播放列表。
-        // 这里必须把原列表整体重新 open 并定位到当前项，避免回退软解后丢失队列。
-        final playlist = List<Media>.of(medias);
+        final start =
+            index >= 0 && index < playlist.length && playlist[index] == path
+                ? index
+                : playlist.indexOf(path);
+        if (start < 0) return;
         await _setMpv('hwdec', 'no');
         if (_disposed || !_openGate.isCurrent(seq)) return;
-        // 重开同一文件时清空路径缓存，让字幕 / 轨道 / 章节钩子重新执行。
-        _lastMediaPath = '';
-        _skipNextPlayCount = true;
-        try {
-          if (playlist.isNotEmpty && index >= 0 && index < playlist.length) {
-            await _player.open(Playlist(playlist, index: index), play: true);
-          } else {
-            await _player.open(_mediaOf(path), play: true);
-          }
-        } catch (_) {
-          _skipNextPlayCount = false;
-          rethrow;
-        }
-        if (pos > const Duration(seconds: 1)) {
-          await Future<void>.delayed(const Duration(milliseconds: 500));
-          if (!_disposed && _openGate.isCurrent(seq)) await _player.seek(pos);
-        }
+        // 使用统一的重开逻辑：保留播放队列、当前项、播放位置、旋转与 AB 循环，
+        // 并重新执行字幕 / 轨道 / 章节钩子。
+        await _reopenPreserving(
+          paths: playlist,
+          start: start,
+          previousCurrent: path,
+          wasPlaying: true,
+          pos: _player.state.position,
+          seq: seq,
+        );
       });
     } catch (_) {
-      _skipNextPlayCount = false;
-      if (!_disposed) {
-        _error = trArgs('硬件解码与软解均失败：{0}', [displayNameOf(path)]);
-        notifyListeners();
-      }
+      if (_disposed || !_openGate.isCurrent(seq)) return;
+      _error = trArgs('硬件解码与软解均失败：{0}', [displayNameOf(path)]);
+      notifyListeners();
     }
   }
 
@@ -136,27 +136,30 @@ extension PlaybackOps on PlayerController {
     clearError();
     if (path.isEmpty) return;
     final seq = _openGate.begin();
-    final index = currentIndex;
-    final playlist = List<Media>.of(medias);
     try {
       await _enqueueOpen(() async {
         if (_disposed || !_openGate.isCurrent(seq)) return;
-        // 触发续播 / 字幕 / 轨道等媒体切换钩子重新执行，但不重复累计播放次数。
-        _lastMediaPath = '';
-        _skipNextPlayCount = true;
-        try {
-          if (playlist.isNotEmpty && index >= 0 && index < playlist.length) {
-            await _player.open(Playlist(playlist, index: index), play: true);
-          } else {
-            await _player.open(_mediaOf(path), play: true);
-          }
-        } catch (_) {
-          _skipNextPlayCount = false;
-          rethrow;
-        }
+        if (currentPath != path) return;
+        final playlist = medias.map(uriOf).toList();
+        if (playlist.isEmpty) playlist.add(path);
+        final index = currentIndex;
+        final start =
+            index >= 0 && index < playlist.length && playlist[index] == path
+                ? index
+                : playlist.indexOf(path);
+        if (start < 0) return;
+        // 统一走重开流程：保留当前位置/旋转/AB 循环，重新触发续播、字幕、
+        // 轨道、章节与歌词钩子，但不重复累计播放次数。
+        await _reopenPreserving(
+          paths: playlist,
+          start: start,
+          previousCurrent: path,
+          wasPlaying: true,
+          pos: _player.state.position,
+          seq: seq,
+        );
       });
     } catch (_) {
-      _skipNextPlayCount = false;
       if (_disposed || !_openGate.isCurrent(seq)) return;
       _error = trArgs('重试失败，仍无法播放：{0}', [displayNameOf(path)]);
       notifyListeners();
@@ -192,7 +195,8 @@ extension PlaybackOps on PlayerController {
     unawaited(_setMpv('ab-loop-b', 'no'));
     unawaited(_setMpv('secondary-sid', 'no'));
     // 上一部外挂字幕探测出的编码不能留给下一部媒体，否则内封 UTF-8 字幕会乱码。
-    unawaited(_setMpv('sub-codepage', _codepageValue(_settings.subtitleEncoding)));
+    unawaited(
+        _setMpv('sub-codepage', _codepageValue(_settings.subtitleEncoding)));
     // 更换媒体后 mpv 的 secondary-sid 已被清除，同步关闭「双字幕叠加」状态，
     // 避免设置页显示为开启但实际并未叠加。
     if (_settings.secondarySubtitle) {
@@ -272,7 +276,9 @@ extension PlaybackOps on PlayerController {
         if (_disposed || token != _mediaToken || _seekEpoch != resumeEpoch) {
           return;
         }
-        await _player.seek(target);
+        try {
+          await _player.seek(target);
+        } catch (_) {}
       }
       return;
     }
@@ -299,7 +305,9 @@ extension PlaybackOps on PlayerController {
         target >= duration - const Duration(seconds: 2)) {
       return;
     }
-    await _player.seek(target);
+    try {
+      await _player.seek(target);
+    } catch (_) {}
     if (_disposed || token != _mediaToken || _seekEpoch != resumeEpoch) {
       return;
     }
@@ -309,17 +317,32 @@ extension PlaybackOps on PlayerController {
   /// 自动查找并加载同目录下的同名字幕（探测编码并设置 sub-codepage）。
   ///
   /// 返回值表示是否成功加载了外部字幕；调用方据此决定是否继续应用轨道记忆。
-  Future<bool> _autoLoadSubtitle(String path, int token) async {
-    if (!_settings.autoSubtitle) return false;
+  Future<bool> _autoLoadSubtitle(
+    String path,
+    int token,
+    int userEpoch, {
+    required bool subtitleDisabled,
+  }) async {
+    // 用户上次明确“关闭字幕”时优先尊重该选择，不自动重新加载同名字幕。
+    if (!_settings.autoSubtitle || subtitleDisabled) return false;
     final sub = await SubtitleFinder.find(path);
-    if (_disposed || token != _mediaToken || sub == null) return false;
+    if (_disposed ||
+        token != _mediaToken ||
+        _userActionEpoch != userEpoch ||
+        sub == null) {
+      return false;
+    }
     try {
       await _applySubtitleEncodingForFile(sub);
-      if (_disposed || token != _mediaToken) return false;
+      if (_disposed || token != _mediaToken || _userActionEpoch != userEpoch) {
+        return false;
+      }
       await _player.setSubtitleTrack(
         SubtitleTrack.uri(Uri.file(sub).toString(), title: displayNameOf(sub)),
       );
-      if (_disposed || token != _mediaToken) return false;
+      if (_disposed || token != _mediaToken || _userActionEpoch != userEpoch) {
+        return false;
+      }
       _notice(trArgs('已自动加载字幕：{0}', [displayNameOf(sub)]));
       return true;
     } catch (_) {
@@ -332,8 +355,15 @@ extension PlaybackOps on PlayerController {
   ///
   /// 顺序执行可避免自动字幕与轨道记忆同时到达 mpv 时互相覆盖；若自动字幕已
   /// 成功加载，则字幕部分尊重自动匹配结果，不再被旧记忆覆盖（音轨记忆仍生效）。
-  Future<void> _applyInitialTracks(String path, int token, int userEpoch) async {
-    final autoLoaded = await _autoLoadSubtitle(path, token);
+  Future<void> _applyInitialTracks(
+      String path, int token, int userEpoch) async {
+    final subtitleDisabled = _trackMemory[path]?.subtitleId == 'no';
+    final autoLoaded = await _autoLoadSubtitle(
+      path,
+      token,
+      userEpoch,
+      subtitleDisabled: subtitleDisabled,
+    );
     if (_disposed || token != _mediaToken) return;
     await _applyRememberedTracks(
       path,
@@ -386,16 +416,31 @@ extension PlaybackOps on PlayerController {
       }
     }
 
+    // 等待音轨 setAudioTrack 期间可能已切换媒体或被用户手动改轨，
+    // 必须重新校验，避免把旧轨道的字幕设置应用到新播放器。
+    if (_disposed || token != _mediaToken || _userActionEpoch != userEpoch) {
+      return;
+    }
+
     // 字幕：自动字幕已加载时保持现状；否则应用记忆 / 语言偏好。
     if (!keepAutoSubtitle &&
         tracks.subtitle.isNotEmpty &&
         _userActionEpoch == userEpoch) {
       final currentSub = _player.state.track.subtitle.id;
+      final savedId = memory?.subtitleId;
+      // 用户上次明确选择“关闭字幕”：保持关闭，不再回退到语言偏好重新打开字幕。
+      if (savedId == 'no') {
+        if (currentSub != 'no') {
+          try {
+            await _player.setSubtitleTrack(SubtitleTrack.no());
+          } catch (_) {}
+        }
+        return;
+      }
       final hasExternal = tracks.subtitle
           .any((t) => t.id == currentSub && currentSub != 'auto');
       if (!hasExternal) {
         SubtitleTrack? target;
-        final savedId = memory?.subtitleId;
         if (savedId != null) {
           for (final t in tracks.subtitle) {
             if (t.id == savedId) {
@@ -558,18 +603,13 @@ extension PlaybackOps on PlayerController {
       _temporaryRate = null;
       _settings = _settings.copyWith(rate: r);
       _storage.writeSettings(_settings);
+    } else if ((r - _settings.rate).abs() < 0.005) {
+      // 长按倍速结束后恢复到设置中的速率：退出临时倍速态，避免后续设置页修改倍速被忽略。
+      _temporaryRate = null;
     } else {
       _temporaryRate = r;
     }
     notifyListeners();
-  }
-
-  /// 在 [kPlaybackRates] 中循环切换倍速。
-  Future<void> cycleRate() {
-    final current = _player.state.rate;
-    final idx = kPlaybackRates.indexWhere((r) => (r - current).abs() < 0.01);
-    final next = kPlaybackRates[(idx + 1) % kPlaybackRates.length];
-    return setRate(next);
   }
 
   Future<void> setPitchCorrection(bool enabled) async {
@@ -651,12 +691,18 @@ extension PlaybackOps on PlayerController {
     if (_disposed) return;
     _markUserAction();
     final seq = _trackGate.begin();
+    final token = _mediaToken;
     await _player.setSubtitleTrack(SubtitleTrack.no());
     await _setMpv('secondary-sid', 'no');
-    if (_disposed || !_trackGate.isCurrent(seq)) return;
+    if (_disposed || token != _mediaToken || !_trackGate.isCurrent(seq)) {
+      return;
+    }
     if (_settings.secondarySubtitle) {
       _settings = _settings.copyWith(secondarySubtitle: false);
       await _storage.writeSettings(_settings);
+      if (_disposed || token != _mediaToken || !_trackGate.isCurrent(seq)) {
+        return;
+      }
       notifyListeners();
     }
     _recordTrackMemory(subtitleId: 'no');
@@ -764,10 +810,21 @@ extension PlaybackOps on PlayerController {
       await _setMpv('secondary-sid', 'no');
     } else {
       final subs = _player.state.tracks.subtitle;
-      final primary = _player.state.track.subtitle.id;
-      final candidate = subs
-          .where((t) => t.id != primary && t.id != 'auto' && t.id != 'no')
-          .toList();
+      final usable = subs.where((t) => t.id != 'auto' && t.id != 'no').toList();
+      String primary = _player.state.track.subtitle.id;
+      if (primary == 'no') {
+        if (!_settings.secondarySubtitle && usable.length < 2) {
+          // 主字幕关闭且只有一条可用字幕轨：需要两条不同字幕轨才能真正双字幕。
+          _notice(tr('当前媒体没有可用的第二字幕轨，可通过「加载第二字幕」添加'));
+          return;
+        }
+        if (usable.isNotEmpty) {
+          // 主字幕处于关闭状态时先选出主字幕，再把另一条设置为第二字幕。
+          await _player.setSubtitleTrack(usable.first);
+          primary = usable.first.id;
+        }
+      }
+      final candidate = usable.where((t) => t.id != primary).toList();
       if (candidate.isEmpty) {
         // 没有可用第二字幕轨时保持关闭状态，避免开关显示开启却无实际效果。
         if (_settings.secondarySubtitle) {
@@ -779,7 +836,7 @@ extension PlaybackOps on PlayerController {
         return;
       }
       // 优先选择与主字幕不同语言的轨道。
-      final primaryLang = subs
+      final primaryLang = usable
           .where((t) => t.id == primary)
           .map((t) => _normalizeLang(t.language ?? ''))
           .firstOrNull;
@@ -818,8 +875,15 @@ extension PlaybackOps on PlayerController {
     var enc = _settings.subtitleEncoding;
     if (enc == 'auto') {
       try {
-        final bytes = await File(path).readAsBytes();
-        // 只取头部 256KB 探测；截断时避开 UTF-8 多字节字符边界。
+        // 只读取头部 256KB 探测，避免字幕体积较大时整文件读入内存；
+        // 截断时由 subtitleEncodingSample 避开 UTF-8 多字节字符边界。
+        final file = await File(path).open();
+        List<int> bytes;
+        try {
+          bytes = await file.read(256 * 1024);
+        } finally {
+          await file.close();
+        }
         final sample = subtitleEncodingSample(bytes);
         final detected = detectSubtitleEncoding(sample);
         enc = encodingToSetting(detected.encoding);
@@ -896,10 +960,9 @@ extension PlaybackOps on PlayerController {
   }
 
   Future<void> setSubtitleBorder(double size) async {
-    _settings = _settings.copyWith(
-      subtitleBorder: size.clamp(0.0, 8.0).toDouble(),
-    );
-    await _setMpv('sub-border-size', subtitleBorderToMpv(size));
+    final clamped = size.clamp(0.0, 8.0).toDouble();
+    _settings = _settings.copyWith(subtitleBorder: clamped);
+    await _setMpv('sub-border-size', subtitleBorderToMpv(clamped));
     _storage.writeSettings(_settings);
     notifyListeners();
   }

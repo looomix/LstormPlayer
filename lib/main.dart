@@ -147,10 +147,49 @@ String _bootFailedLabel() {
   return 'Failed to start. Please reopen the app.';
 }
 
+/// 引导阶段是否仍在恢复会话/处理初始外部打开；期间收到的 opened 事件先排队，
+/// 避免与 restoreSession 并发互抢，同时防止事件在无监听者时被丢弃。
+bool _externalBootstrapping = true;
+final List<String> _pendingExternalOpens = <String>[];
+StreamSubscription<String>? _intentOpenSub;
+
+Future<void> _openExternalTargets(
+  PlayerController controller,
+  List<String> targets,
+) async {
+  if (controller.isDisposed || targets.isEmpty) return;
+  final media = <String>[];
+  final playlists = <String>[];
+  for (final target in targets) {
+    if (target.isEmpty) continue;
+    if (isPlaylistFile(target)) {
+      playlists.add(target);
+    } else if (isMediaFile(target) ||
+        target.startsWith('content://') ||
+        target.startsWith('file://')) {
+      media.add(target);
+    }
+  }
+  try {
+    if (media.isNotEmpty) await controller.openPaths(media);
+    for (final playlist in playlists) {
+      if (controller.isDisposed) return;
+      await controller.importM3uSource(playlist);
+    }
+  } catch (_) {
+    // 外部打开失败不影响应用继续运行。
+  }
+}
+
 Future<void> _bootstrapPlayback(
   PlayerController controller,
   List<String> args,
 ) async {
+  _externalBootstrapping = true;
+  _pendingExternalOpens.clear();
+  // 先绑定监听再取初始 URI：原生侧在 getInitialUri 后即认为 Dart 已就绪，
+  // 恢复会话期间若有新意图到达，会先进入队列而不是被丢弃。
+  _bindExternalOpen(controller);
   // 先检查是否有「打开方式 / 命令行」传入的外部文件：有则直接打开新文件，
   // 跳过旧会话恢复，避免冷启动时先加载一次旧列表再被替换（出现双次加载闪烁）。
   var external = const <String>[];
@@ -159,7 +198,9 @@ Future<void> _bootstrapPlayback(
     if (initialUri != null && initialUri.isNotEmpty) {
       external = <String>[initialUri];
     } else if (isDesktopPlatform) {
-      external = IntentService.mediaArgs(args).where(isMediaFile).toList();
+      external = IntentService.mediaArgs(args)
+          .where((a) => isMediaFile(a) || isPlaylistFile(a))
+          .toList();
     }
   } catch (_) {
     // 读取外部打开参数失败时按普通启动处理。
@@ -167,28 +208,30 @@ Future<void> _bootstrapPlayback(
   try {
     if (controller.isDisposed) return;
     if (external.isNotEmpty) {
-      await controller.openPaths(external);
+      await _openExternalTargets(controller, external);
     } else {
       await controller.restoreSession();
     }
   } catch (_) {
     // 会话恢复 / 外部打开失败不影响应用启动。
   }
-  _bindExternalOpen(controller);
+  _externalBootstrapping = false;
+  if (controller.isDisposed || _pendingExternalOpens.isEmpty) return;
+  final latest = _pendingExternalOpens.last;
+  _pendingExternalOpens.clear();
+  await _openExternalTargets(controller, <String>[latest]);
 }
-
-StreamSubscription<String>? _intentOpenSub;
 
 void _bindExternalOpen(PlayerController controller) {
   try {
     unawaited(_intentOpenSub?.cancel());
     _intentOpenSub = IntentService.opened.listen((uri) {
       if (controller.isDisposed || uri.isEmpty) return;
-      if (isMediaFile(uri) ||
-          uri.startsWith('content://') ||
-          uri.startsWith('file://')) {
-        unawaited(controller.openPaths([uri]));
+      if (_externalBootstrapping) {
+        _pendingExternalOpens.add(uri);
+        return;
       }
+      unawaited(_openExternalTargets(controller, <String>[uri]));
     });
   } catch (_) {
     // 外部打开失败不影响应用启动。

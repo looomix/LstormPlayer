@@ -11,6 +11,7 @@ import 'chapters.dart';
 import 'device_picker.dart';
 import 'eq.dart';
 import 'format.dart';
+import 'intent_service.dart';
 import 'lrc.dart';
 import 'm3u.dart';
 import 'media_formats.dart';
@@ -62,6 +63,9 @@ class PlayerController extends ChangeNotifier {
   /// `content://` URI 对应的可读文件名缓存（如 `content://media/.../123` → `xxx.mp4`）。
   final Map<String, String> _displayNames = <String, String>{};
   final Set<String> _namePending = <String>{};
+
+  /// 平台解析失败后的重试节流时间：避免列表每次重建都重复发起平台查询。
+  final Map<String, DateTime> _nameRetryAfter = <String, DateTime>{};
   PlayerController({required AppStorage storage}) : _storage = storage {
     _settings = _storage.readSettings();
     // 字幕延迟 / 音频延迟只对当前播放的媒体生效（换片归零），不跨会话沿用。
@@ -77,7 +81,8 @@ class PlayerController extends ChangeNotifier {
     _stats = _storage.readStats();
     _lastVolume = _settings.volume <= 0 ? 100 : _settings.volume;
     _hwDecodeMode = _settings.hardwareDecode;
-    _softwareFallback = _settings.hardwareDecode == 'no';
+    // 只有自动回退软解后才置位；用户主动选择「仅软解」不算回退。
+    _softwareFallback = false;
 
     _player = Player(
       configuration: const PlayerConfiguration(title: 'LstormPlayer'),
@@ -92,7 +97,8 @@ class PlayerController extends ChangeNotifier {
 
     _subs.add(_player.stream.error.listen(_onError));
     _subs.add(_player.stream.playlist.listen((_) {
-      _persistPlaylist();
+      // 不在流回调里反推落盘列表：open() 期间 state 可能短暂为空。
+      // 列表内容由 open/add/remove/move/sort 等操作显式持久化。
       _checkMediaChanged();
       notifyListeners();
     }));
@@ -169,11 +175,11 @@ class PlayerController extends ChangeNotifier {
   Future<void> _openChain = Future<void>.value();
   Timer? _ticker;
   Timer? _skipTimer;
+
   /// 非持久化临时倍速（长按 2× 加速）；定时同步设置时跳过它，避免被误写入磁盘。
   double? _temporaryRate;
   Duration? _abStart;
   Duration? _abEnd;
-
 
   // 解码回退 / 错误跳过
   String _hwDecodeMode = 'auto-safe';
@@ -342,7 +348,8 @@ class PlayerController extends ChangeNotifier {
     }
     if (prev.hardwareDecode != next.hardwareDecode) {
       _hwDecodeMode = next.hardwareDecode;
-      _softwareFallback = next.hardwareDecode == 'no';
+      // 用户主动改了解码模式：清除“已自动回退软解”标记，重新按所选模式运行。
+      _softwareFallback = false;
       await _setMpv('hwdec', next.hardwareDecode);
     }
     if (prev.subtitleEncoding != next.subtitleEncoding) {
@@ -371,7 +378,8 @@ class PlayerController extends ChangeNotifier {
         await _player.setShuffle(next.shuffle);
       } catch (_) {}
     }
-    await _storage.writeSettings(next);
+    // 写入“最新已生效的设置”，避免连续拖动滑杆时并发的旧调用把新值覆盖成旧值。
+    await _storage.writeSettings(_settings);
   }
 
   Future<void> applyVideoPreset(VideoPreset preset) =>
@@ -442,7 +450,7 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> setLanguage(String lang) {
     final next = kLanguages.contains(lang) ? lang : 'zh';
-    setL10nLang(next);
+    // updateSettings 检测到 language 变化时会同步 setL10nLang，无需重复调用。
     return updateSettings(_settings.copyWith(language: next));
   }
 
@@ -470,12 +478,6 @@ class PlayerController extends ChangeNotifier {
     await _setMpv('video-rotate', _rotation.toString());
     notifyListeners();
     return _rotation;
-  }
-
-  Future<void> setRotation(int degrees) async {
-    _rotation = normalizeRotation(degrees);
-    await _setMpv('video-rotate', _rotation.toString());
-    notifyListeners();
   }
 
   /// 串行执行会替换/修改 mpv 播放列表的异步操作，避免两次打开操作交叉执行。
@@ -540,7 +542,8 @@ class PlayerController extends ChangeNotifier {
       if (Platform.isWindows) path = path.replaceAll('\\', '/');
       await _setMpv('glsl-shaders', path);
     } catch (_) {
-      // 着色器写入失败时保持关闭状态，不影响正常播放。
+      // 写入或下发失败时清空旧着色器，避免界面显示已切换/关闭但实际仍在生效。
+      await _setMpv('glsl-shaders', '');
     }
   }
 
@@ -552,13 +555,30 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> _applyAspectMode(String mode) async {
+    if (mode == 'fill') {
+      // mpv 的 video-aspect-override=-1 仅表示“使用容器宽高比”，并不是拉伸；
+      // 真正铺满需要关闭等比缩放并恢复默认宽高比。
+      await _setMpv('keepaspect', 'no');
+      await _setMpv('video-aspect-override', 'no');
+      return;
+    }
+    await _setMpv('keepaspect', 'yes');
     final value = switch (mode) {
       '16:9' => '16:9',
       '4:3' => '4:3',
-      'fill' => '-1',
       _ => 'no',
     };
     await _setMpv('video-aspect-override', value);
+  }
+
+  /// 打开新媒体后 media_kit 会把随机播放重置为关闭，这里按用户设置恢复。
+  Future<void> _restoreShuffleAfterOpen() async {
+    if (!_settings.shuffle || _player.state.shuffle) return;
+    try {
+      await _player.setShuffle(true);
+    } catch (_) {
+      // 恢复失败不影响播放，设置仍由 _settings 持有。
+    }
   }
 
   Future<void> _applyAllMpvSettings() async {
@@ -602,7 +622,6 @@ class PlayerController extends ChangeNotifier {
     _skipTimer?.cancel();
     _skipTimer = null;
     _saveCurrentResume();
-    _storage.writeResume(_resume);
     _storage.writeSettings(_settings);
     _storage.writeStats(_stats);
     unawaited(_storage.flush());

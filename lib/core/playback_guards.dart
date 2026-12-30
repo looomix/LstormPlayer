@@ -58,3 +58,12 @@ int normalizeRotation(int degrees) => ((degrees % 360) + 360) % 360;
 
 /// 顺时针旋转 90°（会话级旋转状态机的单步推进）。
 int rotateClockwise90(int degrees) => normalizeRotation(degrees + 90);
+
+/// 把「移除后最终落点索引」换算为 mpv `playlist-move <from> <to>` 的 to。
+///
+/// 拖拽排序回调给出的 [desiredIndex] 是移除源项后目标项所在的最终索引；
+/// 而 mpv 的 to 是原播放列表中“插到该项之前”的占位索引：向下移动时
+/// 落点比占位索引小 1，因此需要 +1；拖到列表末尾时 to 等于列表长度，
+/// mpv 允许该索引（等价于追加到末尾）。
+int playlistMoveTargetIndex(int from, int desiredIndex) =>
+    from < desiredIndex ? desiredIndex + 1 : desiredIndex;

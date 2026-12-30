@@ -53,7 +53,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _openPlayer() async {
-    if (_playerOnTop) return;
+    if (_playerOnTop || !mounted) return;
     setState(() => _playerOnTop = true);
     await Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => PlayerPage(controller: c)),
@@ -87,25 +87,47 @@ class _AppShellState extends State<AppShell> {
     final media = dropped.media;
     final subtitlePath =
         dropped.subtitles.isEmpty ? null : dropped.subtitles.first;
+    final wasEmpty = !c.hasMedia;
+    var openedPlayer = false;
     if (media.isNotEmpty) {
-      if (!c.hasMedia) {
+      if (wasEmpty) {
         await c.openPaths(media);
         if (!mounted) return;
         _openPlayer();
+        openedPlayer = true;
       } else {
         await c.addPaths(media);
         if (!mounted) return;
         _toast(trArgs('已添加 {0} 个文件到播放列表', [media.length]));
       }
     }
+    for (final playlist in dropped.playlists) {
+      final wasEmptyBefore = !c.hasMedia;
+      final count = await c.importM3uSource(playlist);
+      if (!mounted) return;
+      if (count == 0) continue;
+      if (wasEmptyBefore) {
+        if (!openedPlayer) {
+          _openPlayer();
+          openedPlayer = true;
+        }
+      } else {
+        _toast(trArgs('已添加 {0} 个文件到播放列表', [count]));
+      }
+    }
     if (subtitlePath != null) {
-      if (c.hasMedia) {
+      // 字幕只应挂到当前播放的媒体或刚从空列表打开的新媒体上；
+      // 若媒体只是追加到已有列表，当前播放的仍是另一部片，不能错挂字幕。
+      final subtitleTargetsDroppedMedia = media.isNotEmpty && wasEmpty;
+      final subtitleOnlyForCurrent = media.isEmpty && c.hasMedia;
+      if (c.hasMedia &&
+          (subtitleTargetsDroppedMedia || subtitleOnlyForCurrent)) {
         final loaded =
             await c.loadExternalSubtitle(subtitlePath, secondary: false);
         if (loaded && mounted) {
           _toast(trArgs('已加载字幕：{0}', [displayNameOf(subtitlePath)]));
         }
-      } else if (media.isEmpty && mounted) {
+      } else if (media.isEmpty && !c.hasMedia && mounted) {
         // 没有媒体可挂载字幕时给出明确反馈，而不是静默忽略。
         _toast(tr('没有找到可播放的媒体文件'));
       }

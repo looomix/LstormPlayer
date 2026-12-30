@@ -14,9 +14,6 @@ import 'models.dart';
 bool get isDesktopPlatform =>
     !kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux);
 
-/// 当前平台是否为移动端（Android / iOS）。
-bool get isMobilePlatform => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
-
 /// 桌面端窗口能力封装：无边框标题栏、置顶、迷你模式、全屏、窗口位置/尺寸持久化。
 ///
 /// 所有方法在移动端调用都是无害的空操作。
@@ -288,8 +285,6 @@ class WindowService {
       _scheduleSave();
     }
   }
-
-  static Future<void> toggleMiniMode() => setMiniMode(!mini.value);
 }
 
 class _WindowBridge with WindowListener {

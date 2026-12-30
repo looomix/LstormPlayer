@@ -31,6 +31,7 @@ class MainActivity : FlutterActivity() {
     private var autoPip = false
     private var pipAspect: Rational = Rational(16, 9)
     private var intentChannel: MethodChannel? = null
+    private var intentListening = false
     private var pendingUri: String? = null
     private var pendingPickResult: MethodChannel.Result? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
@@ -70,6 +71,8 @@ class MainActivity : FlutterActivity() {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "getInitialUri" -> {
+                    // Dart 已注册 opened 回调：此后新意图直接推送，不必再留在 pendingUri。
+                    intentListening = true
                     val uri = pendingUri
                     pendingUri = null
                     result.success(uri)
@@ -86,6 +89,10 @@ class MainActivity : FlutterActivity() {
                         result.success(uris.map { resolveDisplayName(it) })
                     }
                     "requestMediaPermissions" -> requestMediaPermissions(result)
+                    "readBytes" -> readUriBytes(
+                        call.argument<String>("uri"),
+                        result
+                    )
                     "saveImage" -> saveImageToGallery(
                         call.argument<ByteArray>("bytes") ?: ByteArray(0),
                         call.argument<String>("name") ?: "storm.png",
@@ -103,8 +110,8 @@ class MainActivity : FlutterActivity() {
         val uri = extractViewUri(intent) ?: return
         acceptViewUri(uri)
         val channel = intentChannel
-        if (channel != null) {
-            // Dart 侧已就绪：直接推送，避免旧 URI 残留在 pendingUri 中。
+        if (channel != null && intentListening) {
+            // Dart 侧已注册监听：直接推送，避免旧 URI 残留在 pendingUri 中。
             pendingUri = null
             channel.invokeMethod("opened", uri)
         }
@@ -138,6 +145,39 @@ class MainActivity : FlutterActivity() {
         val data: Uri = intent.data ?: return null
         val s = data.toString()
         return s.ifEmpty { null }
+    }
+
+    /** 读取 content:// / file URI 字节（供 M3U 播放列表导入），限制 8MB 防止误选大文件。 */
+    private fun readUriBytes(raw: String?, result: MethodChannel.Result) {
+        if (raw.isNullOrEmpty()) {
+            result.error("INVALID", "empty uri", null)
+            return
+        }
+        try {
+            val uri = Uri.parse(raw)
+            val bytes = contentResolver.openInputStream(uri)?.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    total += n
+                    if (total > MAX_PLAYLIST_BYTES) {
+                        throw IllegalStateException("file too large")
+                    }
+                    out.write(buffer, 0, n)
+                }
+                out.toByteArray()
+            }
+            if (bytes == null) {
+                result.error("FAILED", "cannot open uri", null)
+            } else {
+                result.success(bytes)
+            }
+        } catch (e: Exception) {
+            result.error("FAILED", e.message ?: "read failed", null)
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -186,7 +226,13 @@ class MainActivity : FlutterActivity() {
                 }
                 throw e
             }
-            result.success("${Environment.DIRECTORY_PICTURES}/LstormPlayer/$name")
+            val displayPath =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    "${Environment.DIRECTORY_PICTURES}/LstormPlayer/$name"
+                } else {
+                    "${Environment.DIRECTORY_PICTURES}/$name"
+                }
+            result.success(displayPath)
         } catch (e: Exception) {
             result.error("FAILED", e.message ?: "save image failed", null)
         }
@@ -273,13 +319,13 @@ class MainActivity : FlutterActivity() {
 
     private fun hasAnyMediaAccess(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // 仅当视频或音频权限真正授予时才算完整媒体访问；Android 14 的
+            // READ_MEDIA_VISUAL_USER_SELECTED 只代表用户挑选了部分照片/视频，
+            // 不能据此跳过 VIDEO/AUDIO 权限申请，否则媒体库扫描会漏掉文件。
             return checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) ==
                 PackageManager.PERMISSION_GRANTED ||
                 checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) ==
-                PackageManager.PERMISSION_GRANTED ||
-                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
-                    checkSelfPermission("android.permission.READ_MEDIA_VISUAL_USER_SELECTED") ==
-                    PackageManager.PERMISSION_GRANTED)
+                PackageManager.PERMISSION_GRANTED
         }
         return checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) ==
             PackageManager.PERMISSION_GRANTED
@@ -433,5 +479,6 @@ class MainActivity : FlutterActivity() {
         private const val FILES_CHANNEL = "lstormplayer/files"
         private const val REQUEST_PICK_FILES = 4101
         private const val REQUEST_MEDIA_PERMISSIONS = 4102
+        private const val MAX_PLAYLIST_BYTES = 8 * 1024 * 1024
     }
 }

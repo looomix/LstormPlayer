@@ -40,6 +40,26 @@ void main() {
         displayNameOf('content://media/external/video/media/12345'),
         '12345',
       );
+      expect(
+        displayNameOf(
+          'content://com.android.externalstorage.documents/document/primary%3AMovies%2Ffoo%3Abar.mkv',
+        ),
+        'foo:bar.mkv',
+      );
+    });
+
+    test('isPlaylistFile 识别 m3u / m3u8（含查询串与 content URI）', () {
+      expect(isPlaylistFile('/tmp/list.m3u'), isTrue);
+      expect(isPlaylistFile(r'C:\Users\a\LIST.M3U8'), isTrue);
+      expect(isPlaylistFile('/tmp/list.m3u?token=1'), isTrue);
+      expect(
+        isPlaylistFile(
+          'content://com.android.externalstorage.documents/document/primary%3AMovies%2Flist.m3u8',
+        ),
+        isTrue,
+      );
+      expect(isPlaylistFile('/tmp/movie.mp4'), isFalse);
+      expect(isPlaylistFile('/tmp/m3u'), isFalse);
     });
   });
 }

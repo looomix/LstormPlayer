@@ -15,10 +15,15 @@ extension PersistenceOps on PlayerController {
     if (_disposed) return;
     _ensureTicker();
     // 若启动期间用户已主动打开其他媒体（请求序号已变化），不再恢复旧队列。
-    final raw = _openGate.isCurrent(seq)
-        ? dedupePaths(_storage.readPlaylist().where((p) => p.isNotEmpty).toList())
+    final stored = _openGate.isCurrent(seq)
+        ? _storage.readPlaylist().where((p) => p.isNotEmpty).toList()
         : const <String>[];
-    if (raw.isEmpty) return;
+    if (!_openGate.isCurrent(seq)) return;
+    final raw = dedupePaths(stored);
+    if (raw.isEmpty) {
+      if (stored.isNotEmpty) _storage.writePlaylist(const <String>[]);
+      return;
+    }
     // 只有恢复列表里包含 MediaStore URI 时才申请媒体读取权限。
     await _ensureMediaAccess(raw);
     if (_disposed || !_openGate.isCurrent(seq)) return;
@@ -33,7 +38,14 @@ extension PersistenceOps on PlayerController {
     if (dropped > 0) {
       _notice(trArgs('已从恢复列表移除 {0} 个不存在的文件', [dropped]));
     }
-    if (saved.isEmpty) return;
+    // 清理结果写回存储，避免每次启动都重复加载/提示已不存在的条目。
+    if (saved.length != stored.length || dropped > 0) {
+      _storage.writePlaylist(saved);
+    }
+    if (saved.isEmpty) {
+      _storage.writeCurrentPath('');
+      return;
+    }
     // 定位到上次正在播放的项；找不到（已被移除）时回到第 1 项。
     final lastPath = _storage.readCurrentPath();
     final lastIndex = lastPath.isEmpty ? -1 : saved.indexOf(lastPath);
@@ -51,6 +63,8 @@ extension PersistenceOps on PlayerController {
           _skipNextPlayCount = false;
           // 某些文件可能已被移除，忽略恢复失败。
         }
+        if (_disposed || !_openGate.isCurrent(seq)) return;
+        await _restoreShuffleAfterOpen();
       });
     } catch (_) {
       _skipNextPlayCount = false;
@@ -97,22 +111,23 @@ extension PersistenceOps on PlayerController {
         liveVolume > 0 ? liveVolume.clamp(0, 100).toDouble() : _settings.volume;
     final liveRate = _player.state.rate;
     final temporary = _temporaryRate;
-    final rate = temporary != null && (liveRate - temporary).abs() < 0.01
-        ? _settings.rate
-        : liveRate;
+    if (temporary != null && (liveRate - temporary).abs() >= 0.01) {
+      // 临时倍速已结束（或播放器速率被其他途径改写）：退出临时态，避免一直屏蔽设置页倍速修改。
+      _temporaryRate = null;
+    }
+    final rate = _temporaryRate != null ? _settings.rate : liveRate;
     final mode =
         PlayerController._playlistModeToString(_player.state.playlistMode);
-    final shuffle = _player.state.shuffle;
+    // 随机播放状态由设置侧单一控制：打开新媒体时 media_kit 会临时重置实时
+    // shuffle 状态，若把实时值写回设置会反向篡改用户的持久化选择。
     // 仅在实时状态与已保存设置确实不同时才落盘，避免每 5 秒无意义写磁盘。
     if (volume != _settings.volume ||
         rate != _settings.rate ||
-        mode != _settings.playlistMode ||
-        shuffle != _settings.shuffle) {
+        mode != _settings.playlistMode) {
       _settings = _settings.copyWith(
         volume: volume,
         rate: rate,
         playlistMode: mode,
-        shuffle: shuffle,
       );
       _storage.writeSettings(_settings);
     }
