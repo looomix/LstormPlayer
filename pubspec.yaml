@@ -21,7 +21,7 @@ dependencies:
   shared_preferences: ^2.3.2
   path_provider: ^2.1.4
   # Desktop window management: borderless title bar, always on top, mini mode, fullscreen
-  window_manager: ^0.5.0
+  window_manager: ^0.7.2
   # Read monitor work areas so windows do not land off-screen after a secondary display is unplugged
   screen_retriever: ^0.2.2
   # Desktop drag-and-drop file opening
