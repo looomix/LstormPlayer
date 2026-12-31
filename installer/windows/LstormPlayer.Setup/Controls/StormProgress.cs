@@ -17,8 +17,8 @@ public enum StormProgressState
 }
 
 /// <summary>
-/// 自绘进度条：细线轨道 + 品牌蓝青渐变光带（#2EA8FF → #00D8FF）+ 流动能量虚线 + 彗星头光点 + 阶段节点。
-/// 配色全部取自 LstormPlayer「经典蓝」皮肤令牌，与主程序视觉保持一致。
+/// 自绘进度条：细线轨道 + 浅蓝流光渐变光带（#0F6FC6 → #2A9BE8）+ 流动能量虚线 + 彗星头光点 + 阶段节点。
+/// 配色全部取自 LstormPlayer「晴空蓝」皮肤令牌，与主程序视觉保持一致。
 /// </summary>
 public sealed class StormProgress : Control
 {
@@ -37,15 +37,15 @@ public sealed class StormProgress : Control
     private static readonly IReadOnlyList<string> DefaultLabels = new[] { "准备", "复制文件", "写入集成", "完成" };
 
     // LstormPlayer 主题令牌（lib/core/theme.dart → StormPalette.classicBlue）
-    private static readonly Color Accent = Color.Parse("#2EA8FF");
-    private static readonly Color AccentAlt = Color.Parse("#00D8FF");
-    private static readonly Color DeepBlue = Color.Parse("#1D74E0");
-    private static readonly Color Ice = Color.Parse("#E8FBFF");
-    private static readonly Color Danger = Color.Parse("#FF5C63");
-    private static readonly Color Coral = Color.Parse("#FF9A7A");
-    private static readonly Color Ink = Color.Parse("#07101C");
-    private static readonly Color TextActive = Color.Parse("#F1F6FF");
-    private static readonly Color TextIdle = Color.Parse("#5F7291");
+    private static readonly Color Accent = Color.Parse("#0F6FC6");
+    private static readonly Color AccentAlt = Color.Parse("#2A9BE8");
+    private static readonly Color DeepBlue = Color.Parse("#0B5FAE");
+    private static readonly Color Ice = Color.Parse("#F4FAFF");
+    private static readonly Color Danger = Color.Parse("#D93036");
+    private static readonly Color Coral = Color.Parse("#EF6C5A");
+    private static readonly Color Ink = Color.Parse("#12263A");
+    private static readonly Color TextActive = Color.Parse("#12263A");
+    private static readonly Color TextIdle = Color.Parse("#8EA5BA");
 
     private readonly DispatcherTimer _timer;
     private double _t;
@@ -132,12 +132,12 @@ public sealed class StormProgress : Control
         Color c3 = state == StormProgressState.Error ? Danger : AccentAlt;
         Color accent = state == StormProgressState.Error ? Danger : AccentAlt;
 
-        // ── 背景轨道：surfaceAlt #1A2A44 细线 + 顶部极淡高光 ──
+        // ── 背景轨道：surfaceAlt #D7E9FB 细线 + 顶部极淡高光 ──
         var trackRect = new Rect(x0, lineY - trackH / 2, span, trackH);
-        context.DrawRectangle(new SolidColorBrush(Color.Parse("#1A2A44")), null, trackRect, trackH / 2, trackH / 2);
+        context.DrawRectangle(new SolidColorBrush(Color.Parse("#D7E9FB")), null, trackRect, trackH / 2, trackH / 2);
         using (context.PushClip(new RoundedRect(trackRect, trackH / 2)))
         {
-            context.DrawRectangle(new SolidColorBrush(Color.Parse("#FFFFFF"), 0.045), null, new Rect(x0, lineY - trackH / 2, span, 1));
+            context.DrawRectangle(new SolidColorBrush(Color.Parse("#FFFFFF"), 0.55), null, new Rect(x0, lineY - trackH / 2, span, 1));
 
             double activeW = span * raw;
             if (raw <= 0.0008)
@@ -229,7 +229,7 @@ public sealed class StormProgress : Control
                 {
                     context.DrawEllipse(new SolidColorBrush(Danger, 0.12), null, new Point(tipX, lineY), 16, 16);
                     context.DrawEllipse(new SolidColorBrush(Danger, 0.28), null, new Point(tipX, lineY), 8.5, 8.5);
-                    context.DrawEllipse(new SolidColorBrush(Color.Parse("#FFF1F2")), null, new Point(tipX, lineY), 3.4, 3.4);
+                    context.DrawEllipse(new SolidColorBrush(Color.Parse("#FFF5F5")), null, new Point(tipX, lineY), 3.4, 3.4);
                 }
             }
         }
@@ -267,7 +267,7 @@ public sealed class StormProgress : Control
             }
             else
             {
-                context.DrawEllipse(new SolidColorBrush(Color.Parse("#0D1829")), new Pen(new SolidColorBrush(Color.Parse("#1E3050")), 1.25), new Point(nx, lineY), r, r);
+                context.DrawEllipse(new SolidColorBrush(Color.Parse("#FFFFFF")), new Pen(new SolidColorBrush(Color.Parse("#C7DDF2")), 1.25), new Point(nx, lineY), r, r);
             }
 
             string text = i < labels.Count ? labels[i] : string.Empty;

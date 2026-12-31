@@ -26,8 +26,8 @@ public partial class MainWindow : Window
     private static IReadOnlyList<string> InstallSteps => new[] { T("准备"), T("复制文件"), T("写入集成"), T("完成") };
     private static IReadOnlyList<string> UninstallSteps => new[] { T("准备"), T("移除文件"), T("清理登记"), T("完成") };
 
-    private static readonly IBrush MutedBrush = new SolidColorBrush(Color.Parse("#8FA3C0"));
-    private static readonly IBrush ErrorBrush = new SolidColorBrush(Color.Parse("#FF8A93"));
+    private static readonly IBrush MutedBrush = new SolidColorBrush(Color.Parse("#526B82"));
+    private static readonly IBrush ErrorBrush = new SolidColorBrush(Color.Parse("#C62828"));
 
     private readonly InstallerEngine _engine = new();
     private readonly bool _uninstallMode;

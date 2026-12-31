@@ -90,14 +90,14 @@ All packages are published on [GitHub Releases](https://github.com/looomix/Lstor
 - **Subtitles**: Automatic same-name subtitle matching, encoding auto-detection (UTF-8/16, GB18030, Big5, Shift_JIS) and manual override, font size / position / outline / font family / bold / color / delay, embedded ASS style preservation toggle, dual subtitles, LRC lyrics side-loading and overlay; safe whitelist import of `mpv.conf`.
 - **Picture quality**: Brightness / contrast / saturation / gamma / hue / sharpen / deinterlace with 4 presets, HDR tone mapping, GLSL shader presets, frame sync and motion smoothing.
 - **Library and playlist**: Folder scanning (background isolate), search, sorting, drag-to-reorder, deduplication, missing-file cleanup, M3U / M3U8 import and export, shuffle.
-- **Skins and languages**: 8 built-in skins (Classic Blue / Midnight / Porcelain / Aurora / Emerald / Sunset / Sakura / Ocean) plus custom theme JSON import/export; 10 UI languages (Simplified Chinese, Traditional Chinese, English, 한국어, 日本語, Русский, Deutsch, Français, Español, العربية with automatic RTL layout).
+- **Skins and languages**: 8 built-in skins (Sky Blue — default light-blue / Midnight / Porcelain / Aurora / Emerald / Sunset / Sakura / Ocean) plus custom theme JSON import/export; 10 UI languages (Simplified Chinese, Traditional Chinese, English, 한국어, 日本語, Русский, Deutsch, Français, Español, العربية with automatic RTL layout).
 - **Statistics and diagnostics**: Play count / duration statistics and local diagnostics export.
 - **Privacy**: The Android main manifest **does not request the `INTERNET` permission**; no ads, pop-ups, online resources, or auto-updates.
 
 ## UI and Brand
 
-- The logo and icons are original LstormPlayer designs (blue-cyan storm vortex + play button + English gradient wordmark), see `assets/logo.png` and `assets/logo_icon.png`; full-size Android / Windows / macOS icons have been generated.
-- The UI is an original dark media-player layout: side navigation plus Home playlist / Library / Settings; the player page supports gestures, keyboard shortcuts, and desktop mini mode.
+- The logo and icons are original LstormPlayer designs (light-blue film strip with a play button + sky-blue gradient wordmark), see `assets/logo.png` and `assets/logo_icon.png`; full-size Android / Windows / macOS icons have been generated.
+- The UI is an original light-blue media-player layout (default Sky Blue palette, with eight built-in skins), featuring side navigation plus Home playlist / Library / Settings; the player page supports gestures, keyboard shortcuts, and desktop mini mode.
 - This project is not affiliated with any third-party player brand or software. See the disclaimer below and [DISCLAIMER.md](DISCLAIMER.md).
 
 ## About

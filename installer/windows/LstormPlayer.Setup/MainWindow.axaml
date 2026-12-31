@@ -7,46 +7,46 @@
         CanResize="False"
         SystemDecorations="None"
         WindowStartupLocation="CenterScreen"
-        Background="#0A1220"
+        Background="#EAF4FF"
         FontFamily="Microsoft YaHei UI, Segoe UI, sans-serif"
         Title="LstormPlayer 安装程序">
   <Grid ClipToBounds="True">
-    <!-- 深蓝夜幕背景：沿用应用「经典蓝」皮肤的 background / titleBar / surface 色板 -->
+    <!-- 浅蓝晴空背景：沿用应用「晴空蓝」皮肤的 background / titleBar / surface 色板 -->
     <Border>
       <Border.Background>
         <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-          <GradientStop Color="#0D1B30" Offset="0" />
-          <GradientStop Color="#0A1220" Offset="0.52" />
-          <GradientStop Color="#080F1B" Offset="1" />
+          <GradientStop Color="#F7FBFF" Offset="0" />
+          <GradientStop Color="#EAF4FF" Offset="0.52" />
+          <GradientStop Color="#DCEEFF" Offset="1" />
         </LinearGradientBrush>
       </Border.Background>
     </Border>
     <Canvas ClipToBounds="True" IsHitTestVisible="False">
-      <!-- 风暴光晕：品牌色 accent #2EA8FF 与 accentAlt #00D8FF -->
+      <!-- 晴空光晕：品牌色 accent #0F6FC6 与 accentAlt #2A9BE8 -->
       <Ellipse Width="640" Height="640" Canvas.Left="-300" Canvas.Top="-380" Opacity="0.78">
         <Ellipse.Fill>
           <RadialGradientBrush Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="55%" RadiusY="55%">
-            <GradientStop Color="#4A2EA8FF" Offset="0" />
-            <GradientStop Color="#002EA8FF" Offset="1" />
+            <GradientStop Color="#552A9BE8" Offset="0" />
+            <GradientStop Color="#002A9BE8" Offset="1" />
           </RadialGradientBrush>
         </Ellipse.Fill>
       </Ellipse>
       <Ellipse Width="640" Height="640" Canvas.Left="450" Canvas.Top="280" Opacity="0.62">
         <Ellipse.Fill>
           <RadialGradientBrush Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="55%" RadiusY="55%">
-            <GradientStop Color="#3D00D8FF" Offset="0" />
-            <GradientStop Color="#0000D8FF" Offset="1" />
+            <GradientStop Color="#4D7CCBFA" Offset="0" />
+            <GradientStop Color="#007CCBFA" Offset="1" />
           </RadialGradientBrush>
         </Ellipse.Fill>
       </Ellipse>
-      <!-- 风暴漩涡弧环：呼应 Logo 的旋涡语言 -->
-      <Ellipse Width="560" Height="560" Canvas.Left="520" Canvas.Top="-230" Stroke="#182EA8FF" StrokeThickness="1.4" />
-      <Ellipse Width="400" Height="400" Canvas.Left="600" Canvas.Top="-150" Stroke="#1200D8FF" StrokeThickness="1.4" />
+      <!-- 胶片流光弧环：呼应新 Logo 的胶片与浅蓝流光语言 -->
+      <Ellipse Width="560" Height="560" Canvas.Left="520" Canvas.Top="-230" Stroke="#332A9BE8" StrokeThickness="1.4" />
+      <Ellipse Width="400" Height="400" Canvas.Left="600" Canvas.Top="-150" Stroke="#267CCBFA" StrokeThickness="1.4" />
       <!-- 斜向细线装饰：呼应进度条的流线语言 -->
-      <Line StartPoint="-20,188" EndPoint="820,18" Stroke="#142EA8FF" StrokeThickness="1" />
-      <Line StartPoint="-20,196" EndPoint="820,26" Stroke="#08FFFFFF" StrokeThickness="1" />
-      <Line StartPoint="440,610" EndPoint="840,470" Stroke="#0C00D8FF" StrokeThickness="1" />
-      <Line StartPoint="470,610" EndPoint="860,475" Stroke="#06FFFFFF" StrokeThickness="1" />
+      <Line StartPoint="-20,188" EndPoint="820,18" Stroke="#242A9BE8" StrokeThickness="1" />
+      <Line StartPoint="-20,196" EndPoint="820,26" Stroke="#40FFFFFF" StrokeThickness="1" />
+      <Line StartPoint="440,610" EndPoint="840,470" Stroke="#1F2A9BE8" StrokeThickness="1" />
+      <Line StartPoint="470,610" EndPoint="860,475" Stroke="#33FFFFFF" StrokeThickness="1" />
     </Canvas>
 
     <Grid RowDefinitions="48,*">
@@ -54,9 +54,9 @@
       <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Background="Transparent" PointerPressed="TitleBar_PointerPressed">
         <StackPanel Orientation="Horizontal" Spacing="10" Margin="26,0,0,0" VerticalAlignment="Center">
           <Image x:Name="LogoImage" Width="22" Height="22" />
-          <TextBlock x:Name="TitleBarText" Text="LstormPlayer Setup" FontSize="13" FontWeight="SemiBold" Foreground="#F1F6FF" VerticalAlignment="Center" />
-          <Border Background="#1A2A44" CornerRadius="11" Padding="10,3" VerticalAlignment="Center">
-            <TextBlock x:Name="VersionChip" Text="Windows x64" FontSize="11" Foreground="#8FA3C0" />
+          <TextBlock x:Name="TitleBarText" Text="LstormPlayer Setup" FontSize="13" FontWeight="SemiBold" Foreground="#12263A" VerticalAlignment="Center" />
+          <Border Background="#DDEEFF" CornerRadius="11" Padding="10,3" VerticalAlignment="Center">
+            <TextBlock x:Name="VersionChip" Text="Windows x64" FontSize="11" Foreground="#526B82" />
           </Border>
         </StackPanel>
         <Button x:Name="MinimizeButton" Grid.Column="1" Classes="chrome" Content="─" Click="Minimize_Click" ToolTip.Tip="最小化" />
@@ -67,21 +67,21 @@
       <Grid x:Name="MainContent" Grid.Row="1" RowDefinitions="Auto,Auto,*,Auto" IsVisible="False">
         <!-- 标题与副标题 -->
         <StackPanel Grid.Row="0" Margin="48,12,48,0">
-          <TextBlock x:Name="HeadlineText" Text="安装 LstormPlayer" FontSize="32" FontWeight="SemiBold" Foreground="#F1F6FF" TextWrapping="Wrap" />
-          <TextBlock x:Name="SubText" Margin="0,8,0,0" Text="纯粹 · 本地 · 全格式。开源离线影音播放器，支持全格式解码与硬件加速。" FontSize="13.5" Foreground="#8FA3C0" TextWrapping="Wrap" />
+          <TextBlock x:Name="HeadlineText" Text="安装 LstormPlayer" FontSize="32" FontWeight="SemiBold" Foreground="#12263A" TextWrapping="Wrap" />
+          <TextBlock x:Name="SubText" Margin="0,8,0,0" Text="纯粹 · 本地 · 全格式。开源离线影音播放器，支持全格式解码与硬件加速。" FontSize="13.5" Foreground="#526B82" TextWrapping="Wrap" />
         </StackPanel>
 
         <!-- 安装位置卡片 -->
-        <Border x:Name="DestinationCard" Grid.Row="1" Margin="48,22,48,0" CornerRadius="16" Padding="18,14,10,12" BorderThickness="1" BorderBrush="#1E3050" Background="#CC111D31">
+        <Border x:Name="DestinationCard" Grid.Row="1" Margin="48,22,48,0" CornerRadius="16" Padding="18,14,10,12" BorderThickness="1" BorderBrush="#C7DDF2" Background="#EBFFFFFF">
           <Grid RowDefinitions="Auto,Auto">
             <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
-              <TextBlock x:Name="DestinationLabel" Text="安装位置" FontSize="12" Foreground="#8FA3C0" VerticalAlignment="Center" Margin="0,0,14,0" />
-              <Border Grid.Column="1" Height="36" CornerRadius="9" Background="#0A1220" BorderThickness="1" BorderBrush="#1E3050">
-                <TextBlock x:Name="DestText" Margin="12,0" VerticalAlignment="Center" FontSize="13" Foreground="#E4EEFB" TextTrimming="CharacterEllipsis" />
+              <TextBlock x:Name="DestinationLabel" Text="安装位置" FontSize="12" Foreground="#526B82" VerticalAlignment="Center" Margin="0,0,14,0" />
+              <Border Grid.Column="1" Height="36" CornerRadius="9" Background="#F4F9FF" BorderThickness="1" BorderBrush="#C7DDF2">
+                <TextBlock x:Name="DestText" Margin="12,0" VerticalAlignment="Center" FontSize="13" Foreground="#12263A" TextTrimming="CharacterEllipsis" />
               </Border>
               <Button x:Name="ChangeDirButton" Grid.Column="2" Classes="link" Content="更改…" Click="ChangeDir_Click" Margin="6,0,0,0" ToolTip.Tip="选择安装位置：将在所选文件夹下自动创建 LstormPlayer 文件夹（选择已有的 LstormPlayer 文件夹则直接使用）" />
             </Grid>
-            <TextBlock x:Name="DestHint" Grid.Row="1" Margin="0,10,0,0" FontSize="11.5" Foreground="#6F84A1" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="DestHint" Grid.Row="1" Margin="0,10,0,0" FontSize="11.5" Foreground="#6A8198" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Border>
 
@@ -90,13 +90,13 @@
           <StackPanel>
             <Grid ColumnDefinitions="Auto,*">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
-                <TextBlock x:Name="PercentText" Text="0" FontSize="68" FontWeight="Light" Foreground="#F1F6FF" FontFamily="Segoe UI Variable Display, Segoe UI" />
-                <TextBlock Text="%" FontSize="22" FontWeight="Light" Foreground="#7BE9FF" VerticalAlignment="Bottom" Margin="5,0,0,12" />
+                <TextBlock x:Name="PercentText" Text="0" FontSize="68" FontWeight="Light" Foreground="#12263A" FontFamily="Segoe UI Variable Display, Segoe UI" />
+                <TextBlock Text="%" FontSize="22" FontWeight="Light" Foreground="#1F86D6" VerticalAlignment="Bottom" Margin="5,0,0,12" />
               </StackPanel>
               <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,8">
-                <TextBlock x:Name="StageText" Text="准备安装" FontSize="14" FontWeight="SemiBold" Foreground="#F1F6FF" HorizontalAlignment="Right" />
-                <TextBlock x:Name="BytesText" Text="" FontSize="11.5" Foreground="#8FA3C0" HorizontalAlignment="Right" Margin="0,5,0,0" />
-                <TextBlock x:Name="DetailText" Text="" FontSize="11.5" Foreground="#8FA3C0" HorizontalAlignment="Right" Margin="0,4,0,0" MaxWidth="420" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="StageText" Text="准备安装" FontSize="14" FontWeight="SemiBold" Foreground="#12263A" HorizontalAlignment="Right" />
+                <TextBlock x:Name="BytesText" Text="" FontSize="11.5" Foreground="#526B82" HorizontalAlignment="Right" Margin="0,5,0,0" />
+                <TextBlock x:Name="DetailText" Text="" FontSize="11.5" Foreground="#526B82" HorizontalAlignment="Right" Margin="0,4,0,0" MaxWidth="420" TextTrimming="CharacterEllipsis" />
               </StackPanel>
             </Grid>
             <controls:StormProgress x:Name="ProgressLine" Height="84" Margin="0,8,0,0" />
@@ -114,7 +114,7 @@
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <Button x:Name="OpenFolderButton" Classes="link" Content="打开安装目录" IsVisible="False" Click="OpenFolder_Click" TabIndex="4" Padding="0,4" />
               <Button x:Name="DefaultAppsButton" Classes="link" Content="设为默认播放器" IsVisible="False" Click="OpenDefaultApps_Click" TabIndex="4" Padding="0,4" />
-              <TextBlock x:Name="FootNote" Text="仅写入当前用户 · 无需管理员权限 · 完全离线" FontSize="11.5" Foreground="#60748F" VerticalAlignment="Center" />
+              <TextBlock x:Name="FootNote" Text="仅写入当前用户 · 无需管理员权限 · 完全离线" FontSize="11.5" Foreground="#7089A2" VerticalAlignment="Center" />
             </StackPanel>
             <Button x:Name="SecondaryButton" Grid.Column="1" Classes="secondary" Content="取消" Click="Secondary_Click" Margin="0,0,12,0" TabIndex="5" />
             <Button x:Name="PrimaryButton" Grid.Column="2" Classes="primary" Content="立即安装" Click="Primary_Click" TabIndex="6" />
@@ -124,13 +124,13 @@
 
       <!-- 首次打开安装包：先选择语言，再进入安装 -->
       <Grid x:Name="LanguageView" Grid.Row="1">
-        <Border Width="540" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="20" Padding="36,32,36,28" BorderThickness="1" BorderBrush="#1E3050" Background="#CC111D31">
+        <Border Width="540" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="20" Padding="36,32,36,28" BorderThickness="1" BorderBrush="#C7DDF2" Background="#EBFFFFFF">
           <StackPanel>
-            <TextBlock x:Name="LanguageHeadline" Text="选择语言" FontSize="30" FontWeight="SemiBold" Foreground="#F1F6FF" />
-            <TextBlock x:Name="LanguageSubText" Margin="0,10,0,0" Text="请选择安装程序使用的语言" FontSize="13.5" Foreground="#8FA3C0" TextWrapping="Wrap" />
+            <TextBlock x:Name="LanguageHeadline" Text="选择语言" FontSize="30" FontWeight="SemiBold" Foreground="#12263A" />
+            <TextBlock x:Name="LanguageSubText" Margin="0,10,0,0" Text="请选择安装程序使用的语言" FontSize="13.5" Foreground="#526B82" TextWrapping="Wrap" />
             <ComboBox x:Name="LanguageCombo" Margin="0,28,0,0" HorizontalAlignment="Stretch" Height="48" CornerRadius="10" SelectionChanged="LanguageCombo_SelectionChanged" />
             <Grid ColumnDefinitions="*,Auto" Margin="0,26,0,0">
-              <TextBlock x:Name="LanguageFootNote" Text="仅写入当前用户 · 无需管理员权限 · 完全离线" FontSize="11.5" Foreground="#60748F" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0" />
+              <TextBlock x:Name="LanguageFootNote" Text="仅写入当前用户 · 无需管理员权限 · 完全离线" FontSize="11.5" Foreground="#7089A2" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0" />
               <Button x:Name="LanguageContinueButton" Grid.Column="1" Classes="primary" Content="下一步" Click="LanguageContinue_Click" />
             </Grid>
           </StackPanel>

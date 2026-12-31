@@ -113,8 +113,19 @@ void main() {
     });
 
     test('浅色皮肤投影令牌与深色区分', () {
+      expect(StormPalette.classicBlue.cardShadow.a, greaterThan(0));
       expect(StormPalette.porcelain.cardShadow.a, greaterThan(0));
-      expect(StormPalette.classicBlue.cardShadow.a, 0);
+      expect(StormPalette.midnight.cardShadow.a, 0);
+    });
+
+    test('默认晴空蓝皮肤为浅蓝浅色主题并保持品牌色一致', () {
+      const p = StormPalette.classicBlue;
+      expect(p.label, '晴空蓝');
+      expect(p.isDark, isFalse);
+      expect(p.brightness, Brightness.light);
+      expect(p.accent, const Color(0xFF0F6FC6));
+      expect(p.accentAlt, const Color(0xFF2A9BE8));
+      expect(p.background, const Color(0xFFEAF4FF));
     });
   });
 
