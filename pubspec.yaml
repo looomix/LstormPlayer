@@ -16,7 +16,7 @@ dependencies:
   media_kit_video: ^2.0.1
   media_kit_libs_video: ^1.0.7
   # File / folder picking (SAF on Android, native dialogs on desktop)
-  file_picker: ^8.1.2
+  file_picker: ^13.6.3
   # Local persistence: preferences, resume positions, media library
   shared_preferences: ^2.3.2
   path_provider: ^2.1.4
