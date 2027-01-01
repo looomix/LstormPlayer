@@ -337,7 +337,7 @@ class _DesktopTitleBar extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Row(
                   children: [
-                    const LstormLogo(size: 22),
+                    const LstormLogo(size: 22, iconOnly: true),
                     const SizedBox(width: 8),
                     Text(
                       'LstormPlayer',
@@ -640,7 +640,7 @@ class _MiniModeView extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    const LstormLogo(size: 16),
+                    const LstormLogo(size: 16, iconOnly: true),
                     const SizedBox(width: 6),
                     Expanded(
                       child: StreamBuilder<Playlist>(
